@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://w2in.dev/schemas/0.1/manifest.schema.json",
+  "title": "W2IN package manifest",
+  "description": "manifest.json at the root of a .w2in ZIP. W2IN 0.1 Beta. Unknown properties are currently ignored by the reference runtime; they are allowed here for forward compatibility.",
+  "type": "object",
+  "required": [
+    "specVersion",
+    "id",
+    "name",
+    "version",
+    "entry",
+    "protocol",
+    "integrity"
+  ],
+  "properties": {
+    "specVersion": {
+      "type": "string",
+      "pattern": "^0\\.1(\\.\\d+)?$",
+      "description": "Package specification version."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*([._-][a-z0-9]+)*$",
+      "description": "Self-asserted package identifier."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\u0000-\\u001F]+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][A-Za-z0-9.-]+)?$"
+    },
+    "entry": {
+      "type": "string",
+      "maxLength": 180,
+      "pattern": "^(?!.*(?:^|/)\\.\\.?(?:/|$))content/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\\.html$",
+      "description": "HTML entry point under content/."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "publisher": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9]*([._-][a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": true,
+      "description": "Self-asserted publisher identity. Not authenticated by the manifest alone."
+    },
+    "permissions": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "input.keyboard",
+          "input.pointer",
+          "input.wheel",
+          "input.display-touch",
+          "storage.presets",
+          "session.disconnect"
+        ]
+      }
+    },
+    "protocol": {
+      "type": "object",
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "max": { "type": "integer", "minimum": 1, "maximum": 100 }
+      },
+      "additionalProperties": false
+    },
+    "integrity": {
+      "type": "object",
+      "required": ["algorithm", "files"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "files": {
+          "type": "object",
+          "description": "Every file under content/ exactly once. The entry must be included.",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^(?!.*(?:^|/)\\.\\.?(?:/|$))content/"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

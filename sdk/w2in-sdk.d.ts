@@ -1,0 +1,211 @@
+/**
+ * W2IN Web SDK 0.1 (Beta) — TypeScript definitions.
+ *
+ * The runtime serves this SDK as `https://w2in.local/__w2in/sdk.js`; packages
+ * should not bundle their own copy. Only the documented API below is stable.
+ */
+
+export as namespace W2IN;
+
+export type ScanCode = number | string;
+export type PointerButton = "left" | "right";
+export type TransportState = "disconnected" | "connecting" | "connected";
+
+export interface W2inErrorInfo {
+  code: string;
+  message: string;
+  requestId?: number | string;
+}
+
+export type Ack =
+  | { ok: true; error?: undefined }
+  | { ok: false; error: W2inErrorInfo };
+
+export interface DisplayConfig {
+  uiLanguage: string;
+  keyboardLayout: string;
+  theme: string;
+  cursorSpeed: number;
+  scrollSpeed: number;
+  naturalScroll: boolean;
+  scrollInertia: boolean;
+}
+
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface Viewport {
+  widthCss: number;
+  heightCss: number;
+  devicePixelRatio: number;
+  densityDpi: number;
+  orientation: string;
+  displayId: number;
+  insetsCss: Insets;
+}
+
+export interface PackageInfo {
+  id: string;
+  name: string;
+  version: string;
+  publisherId: string | null;
+  publisherName: string | null;
+  manifestSha256: string;
+  signatureVerified: boolean;
+  signerKeyId: string | null;
+}
+
+export interface SessionLimits {
+  maxMessageBytes: number;
+  maxHeldKeys: number;
+  maxTextCodePoints: number;
+  maxDelta: number;
+  maxWheel: number;
+  maxStorageValue: number;
+}
+
+export interface SessionReady {
+  v: 1;
+  type: "session.ready";
+  sessionId: string;
+  protocolVersion: 1;
+  specVersion: string;
+  package: PackageInfo;
+  transport: { kind: string; state: TransportState };
+  capabilities: string[];
+  permissions: string[];
+  requestedPermissions: string[];
+  viewport: Viewport;
+  limits: SessionLimits;
+  client: { requestedCapabilities: string[] };
+  display?: DisplayConfig;
+}
+
+export interface TransportStateEvent {
+  v: 1;
+  type: "transport.state";
+  state: TransportState;
+  kind?: string;
+  detail?: string | null;
+}
+
+export interface InputReleasedEvent {
+  v: 1;
+  type: "input.released";
+  reason: string;
+  count: number;
+  sent: number;
+}
+
+export interface StorageValueEvent {
+  v: 1;
+  type: "storage.value";
+  requestId: number | string;
+  key: string;
+  value: string | null;
+}
+
+export interface StorageAckEvent {
+  v: 1;
+  type: "storage.ack";
+  requestId: number | string;
+  ok: boolean;
+  key: string;
+}
+
+export interface W2inErrorEvent extends W2inErrorInfo {
+  v: 1;
+  type: "error";
+}
+
+export interface PongEvent {
+  v: 1;
+  type: "pong";
+  t: number;
+}
+
+export interface W2inEvents {
+  ready: SessionReady;
+  session: SessionReady;
+  config: DisplayConfig & { v: 1; type: "display.config" };
+  transport: TransportStateEvent;
+  viewport: Viewport & { v: 1; type: "viewport.changed" };
+  released: InputReleasedEvent;
+  storage: StorageValueEvent | StorageAckEvent;
+  error: W2inErrorEvent;
+  pong: PongEvent;
+}
+
+export interface W2inApi {
+  readonly __sdk: true;
+  readonly version: string;
+  readonly codes: Readonly<Record<string, number>>;
+  readonly ready: boolean;
+  readonly session: SessionReady | null;
+  readonly display: DisplayConfig | null;
+  readonly transport: TransportState;
+  readonly viewport: Viewport | null;
+  readonly heldModifiers: number[];
+
+  isExtended(code: ScanCode): boolean;
+
+  on<K extends keyof W2inEvents>(
+    type: K,
+    callback: (payload: W2inEvents[K]) => void,
+  ): W2inApi;
+  on(type: "*", callback: (type: string, payload: unknown) => void): W2inApi;
+  off<K extends keyof W2inEvents>(
+    type: K,
+    callback?: (payload: W2inEvents[K]) => void,
+  ): W2inApi;
+  off(type: "*", callback?: (type: string, payload: unknown) => void): W2inApi;
+
+  key: {
+    down(code: ScanCode): Ack;
+    up(code: ScanCode): Ack;
+    tap(code: ScanCode): Ack;
+    /** Press modifiers, tap `code`, release modifiers in reverse order. */
+    chord(modifiers: ScanCode[], code: ScanCode): Ack;
+  };
+
+  text(value: string): Ack;
+
+  pointer: {
+    move(dx: number, dy: number): Ack;
+    button(button: PointerButton, down: boolean): Ack;
+    click(button: PointerButton): Ack;
+    scroll(dx: number, dy: number): Ack;
+    wheel(dx: number, dy: number): Ack;
+  };
+
+  displayTouch(enabled: boolean): Ack;
+
+  /** Release every held key and button; also called automatically on window blur. */
+  releaseAll(): Ack;
+
+  /** Release held input, send the legacy disconnect frame, and close the socket. */
+  disconnect(): Ack;
+
+  storage: {
+    get(key: string): Promise<string | null>;
+    set(key: string, value: string): Promise<true>;
+  };
+
+  whenReady(): Promise<SessionReady>;
+}
+
+declare global {
+  interface Window {
+    W2IN: W2inApi;
+    W2INNative?: {
+      post(json: string): string;
+      log?(message: string): void;
+    };
+  }
+}
+
+export const W2IN: W2inApi;

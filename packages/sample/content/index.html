@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="color-scheme" content="dark light">
+  <title>W2IN Sample Pad</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="/__w2in/sdk.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">W2IN <span>Sample Pad</span></div>
+    <div id="transport" class="pill">TCP: --</div>
+    <div id="web" class="pill">web: --</div>
+    <button id="release" class="ghost" type="button" title="押下中の入力をすべて解放">Release</button>
+  </header>
+
+  <main class="layout">
+    <section id="trackpad" class="trackpad" aria-label="Trackpad">
+      <div class="trackpad-hint">
+        <strong>Trackpad</strong>
+        <span>1本指=移動 / タップ=左クリック / 2本指=スクロール / 長押し+Drag=ドラッグ / 長押し=右クリック</span>
+      </div>
+      <div id="gesture" class="gesture"></div>
+      <div id="cursor" class="cursor"></div>
+    </section>
+
+    <section class="keys" aria-label="Keyboard">
+      <div class="row">
+        <button class="key mod" data-mod="CTRL" type="button">Ctrl</button>
+        <button class="key mod" data-mod="SHIFT" type="button">Shift</button>
+        <button class="key mod" data-mod="ALT" type="button">Alt</button>
+        <button class="key mod" data-mod="WIN" type="button">Win</button>
+        <button class="key wide" data-code="ESC" type="button">Esc</button>
+        <button class="key wide" data-code="TAB" type="button">Tab</button>
+      </div>
+
+      <div class="row">
+        <button class="key" data-code="1" type="button">1</button>
+        <button class="key" data-code="2" type="button">2</button>
+        <button class="key" data-code="3" type="button">3</button>
+        <button class="key" data-code="4" type="button">4</button>
+        <button class="key" data-code="5" type="button">5</button>
+        <button class="key" data-code="6" type="button">6</button>
+        <button class="key" data-code="7" type="button">7</button>
+        <button class="key" data-code="8" type="button">8</button>
+        <button class="key" data-code="9" type="button">9</button>
+        <button class="key" data-code="0" type="button">0</button>
+        <button class="key wide" data-code="DELETE" type="button">Del</button>
+      </div>
+
+      <div class="row">
+        <button class="key" data-code="Q" type="button">Q</button>
+        <button class="key" data-code="W" type="button">W</button>
+        <button class="key" data-code="E" type="button">E</button>
+        <button class="key" data-code="R" type="button">R</button>
+        <button class="key" data-code="T" type="button">T</button>
+        <button class="key" data-code="Y" type="button">Y</button>
+        <button class="key" data-code="U" type="button">U</button>
+        <button class="key" data-code="I" type="button">I</button>
+        <button class="key" data-code="O" type="button">O</button>
+        <button class="key" data-code="P" type="button">P</button>
+        <button class="key wide danger" data-repeat="BACKSPACE" data-code="BACKSPACE" type="button">⌫</button>
+      </div>
+
+      <div class="row">
+        <button class="key" data-code="A" type="button">A</button>
+        <button class="key" data-code="S" type="button">S</button>
+        <button class="key" data-code="D" type="button">D</button>
+        <button class="key" data-code="F" type="button">F</button>
+        <button class="key" data-code="G" type="button">G</button>
+        <button class="key" data-code="H" type="button">H</button>
+        <button class="key" data-code="J" type="button">J</button>
+        <button class="key" data-code="K" type="button">K</button>
+        <button class="key" data-code="L" type="button">L</button>
+        <button class="key wide" data-code="ENTER" type="button">Enter</button>
+      </div>
+
+      <div class="row">
+        <button class="key" data-code="Z" type="button">Z</button>
+        <button class="key" data-code="X" type="button">X</button>
+        <button class="key" data-code="C" type="button">C</button>
+        <button class="key" data-code="V" type="button">V</button>
+        <button class="key" data-code="B" type="button">B</button>
+        <button class="key" data-code="N" type="button">N</button>
+        <button class="key" data-code="M" type="button">M</button>
+        <button class="key wide" data-code="SPACE" type="button">Space</button>
+        <button class="key" data-code="LEFT" type="button">←</button>
+        <button class="key" data-code="UP" type="button">↑</button>
+        <button class="key" data-code="DOWN" type="button">↓</button>
+        <button class="key" data-code="RIGHT" type="button">→</button>
+      </div>
+    </section>
+
+    <section class="tools">
+      <div class="shortcuts">
+        <button class="chip" data-chord="CTRL,C" type="button">Ctrl+C</button>
+        <button class="chip" data-chord="CTRL,V" type="button">Ctrl+V</button>
+        <button class="chip" data-chord="CTRL,Z" type="button">Ctrl+Z</button>
+        <button class="chip" data-chord="ALT,TAB" type="button">Alt+Tab</button>
+        <button class="chip" data-chord="CTRL,SHIFT,ESC" type="button">Ctrl+Shift+Esc</button>
+        <button class="chip" data-chord="WIN,D" type="button">Win+D</button>
+        <button class="chip" data-tap="PAGEUP" type="button">PgUp</button>
+        <button class="chip" data-tap="PAGEDOWN" type="button">PgDn</button>
+        <button class="chip" data-tap="HOME" type="button">Home</button>
+        <button class="chip" data-tap="END" type="button">End</button>
+      </div>
+
+      <div class="textrow">
+        <input id="text" type="text" maxlength="64" autocomplete="off" autocapitalize="off"
+               spellcheck="false" placeholder="Unicode text (BMP, 64 chars max)">
+        <button id="send-text" class="primary" type="button">送信</button>
+      </div>
+
+      <div class="actions">
+        <button id="selftest" class="secondary" type="button">Self-test</button>
+        <button id="touch-toggle" class="secondary" type="button">Display touch: on</button>
+        <button id="save" class="ghost" type="button">Save preset</button>
+        <button id="load" class="ghost" type="button">Load preset</button>
+        <button id="disconnect" class="danger" type="button">RDP切断</button>
+      </div>
+    </section>
+  </main>
+
+  <footer id="log" class="log" aria-live="polite"></footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
