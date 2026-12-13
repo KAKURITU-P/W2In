@@ -82,7 +82,7 @@
   function ackOk(ack) {
     if (!ack || ack.ok !== false) return true;
     var code = ack.error && ack.error.code ? ack.error.code : 'error';
-    if (code !== 'transport_unavailable') log('input rejected: ' + code, true);
+    if (code !== 'NOT_CONNECTED') log('input rejected: ' + code, true);
     return false;
   }
 
@@ -503,13 +503,30 @@
     log('released all held input');
   });
 
-  document.getElementById('disconnect').addEventListener('click', function () {
-    if (!window.confirm('RDP セッションを切断します。続行しますか？')) return;
+  var disconnectDialog = document.getElementById('disconnect-dialog');
+
+  function disconnectNow() {
     releaseLeft();
     clearMods();
     ackOk(W2IN.disconnect());
     log('RDP disconnect requested');
+  }
+
+  document.getElementById('disconnect').addEventListener('click', function () {
+    // Native JS dialogs are blocked by the runtime; use an HTML <dialog>.
+    if (disconnectDialog && typeof disconnectDialog.showModal === 'function') {
+      disconnectDialog.returnValue = '';
+      disconnectDialog.showModal();
+    } else {
+      disconnectNow();
+    }
   });
+
+  if (disconnectDialog) {
+    disconnectDialog.addEventListener('close', function () {
+      if (disconnectDialog.returnValue === 'confirm') disconnectNow();
+    });
+  }
 
   document.getElementById('save').addEventListener('click', function () {
     var preset = JSON.stringify({
@@ -718,7 +735,7 @@
   });
 
   W2IN.on('error', function (error) {
-    if (error.code === 'transport_unavailable') return;
+    if (error.code === 'NOT_CONNECTED') return;
     log('error ' + error.code + ': ' + error.message, true);
   });
 

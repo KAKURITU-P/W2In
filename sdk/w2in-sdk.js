@@ -17,6 +17,8 @@
   var display = null;
   var transport = 'disconnected';
   var viewport = null;
+  var permissions = [];
+  var capabilities = [];
   var heldMods = Object.create(null);
 
   var codes = {
@@ -93,7 +95,10 @@
     var value = normalizedCode(code);
     if (value < 0 || value > 127) {
       log('invalid key code: ' + code);
-      return { ok: false };
+      return {
+        ok: false,
+        error: { code: 'INVALID_ARGUMENT', detail: 'invalid_scancode', message: 'invalid key code' }
+      };
     }
     return post({ type: type, code: value, extended: !!extendedCodes[value] });
   }
@@ -106,6 +111,8 @@
     if (type === 'config' && display) setTimeout(function () { callback(display); }, 0);
     if (type === 'transport') setTimeout(function () { callback({ state: transport }); }, 0);
     if (type === 'viewport' && viewport) setTimeout(function () { callback(viewport); }, 0);
+    if (type === 'permissions') setTimeout(function () { callback({ permissions: permissions.slice(), revoked: [] }); }, 0);
+    if (type === 'capabilities') setTimeout(function () { callback(capabilities.slice()); }, 0);
     return api;
   }
 
@@ -152,23 +159,26 @@
       },
       chord: function (modifiers, code) {
         var pressed = [];
+        var firstError = null;
         (modifiers || []).forEach(function (modifier) {
           var value = normalizedCode(modifier);
           if (value < 0) return;
           if (!heldMods[value]) {
-            var ack = keyEvent('key.down', value);
+            var ack = api.key.down(value);
             if (ack && ack.ok) {
-              heldMods[value] = 1;
               pressed.push(value);
+            } else if (!firstError) {
+              firstError = ack;
             }
           }
         });
-        api.key.tap(code);
+        var tapAck = api.key.tap(code);
+        if ((!tapAck || tapAck.ok === false) && !firstError) firstError = tapAck;
         pressed.reverse().forEach(function (value) {
-          keyEvent('key.up', value);
-          delete heldMods[value];
+          var upAck = api.key.up(value);
+          if ((!upAck || upAck.ok === false) && !firstError) firstError = upAck;
         });
-        return { ok: true };
+        return firstError || { ok: true };
       }
     },
 
@@ -248,7 +258,11 @@
     get display() { return display; },
     get transport() { return transport; },
     get viewport() { return viewport; },
+    get permissions() { return permissions.slice(); },
+    get capabilities() { return capabilities.slice(); },
     get heldModifiers() { return Object.keys(heldMods).map(Number); },
+
+    hasPermission: function (id) { return permissions.indexOf(String(id)) >= 0; },
 
     whenReady: function () {
       return new Promise(function (resolve) {
@@ -272,9 +286,18 @@
         session = message;
         viewport = message.viewport || viewport;
         transport = message.transport ? message.transport.state : transport;
+        permissions = (message.permissions || []).slice();
+        capabilities = (message.capabilities || []).slice();
         if (message.display) display = message.display;
         emit('ready', message);
         emit('session', message);
+        emit('permissions', { permissions: permissions.slice(), revoked: [] });
+        emit('capabilities', capabilities.slice());
+        return;
+      }
+      if (type === 'permissions.changed') {
+        permissions = (message.permissions || []).slice();
+        emit('permissions', message);
         return;
       }
       if (type === 'display.config') {
@@ -330,10 +353,10 @@
     post({
       type: 'client.hello',
       protocolVersion: 1,
+      // Client features, not permission grants. The manifest declares permissions.
       capabilities: [
-        'input.keyboard', 'input.pointer', 'input.wheel',
-        'input.display-touch', 'storage.presets', 'session.disconnect',
-        'text.unicode'
+        'text.unicode', 'pointer.relative', 'wheel.axis',
+        'display.touch', 'storage.kv', 'session.disconnect'
       ]
     });
   }

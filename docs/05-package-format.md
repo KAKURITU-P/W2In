@@ -6,6 +6,13 @@ Status: Beta。機械可読スキーマは `schemas/manifest.schema.json`。
 
 `.w2in` は ZIP である。拡張子以外に独自ヘッダは無い。
 
+最小構成は次の 2 つだけ。
+
+- `manifest.json`（ルート直下）
+- `manifest.entry` が指す HTML
+
+参照実装の配置:
+
 ```
 sample.w2in
 ├── manifest.json              (必須、ルート直下)
@@ -18,8 +25,11 @@ sample.w2in
     └── publisher.sig
 ```
 
-- ルート直下に置けるのは `manifest.json` のみ。
-- `content/` と `META-INF/` 以外のパスは拒否。
+- `manifest.json` はルート直下に 1 つ。
+- entry と資産は任意の安全な相対パスに置ける（ルート直下でもよい）。
+- `META-INF/` は署名メタデータ用、`.w2in/` は展開後のランタイム
+  メタデータ用、`__w2in/` はランタイム配信 SDK 用として予約する。
+  パッケージ内に `.w2in/` や `__w2in/` を含めてはならない。
 - ディレクトリエントリは許可するが内容は持たない。
 - 重複エントリ、`..`、絶対パス、`\`、`:`、NUL を含むパスは拒否。
 
@@ -40,13 +50,21 @@ sample.w2in
 ```json
 {
   "specVersion": "0.1",
-  "id": "dev.w2in.sample",
-  "name": "W2IN Sample Pad",
+  "id": "dev.w2in.fx",
+  "name": "W2IN FX Pad",
   "version": "0.1.0",
   "entry": "content/index.html",
   "description": "…",
   "publisher": { "id": "dev.w2in", "name": "W2IN Reference" },
-  "permissions": ["input.keyboard", "input.pointer"],
+  "developer": { "name": "W2IN Reference", "url": "https://…" },
+  "permissions": {
+    "required": [
+      { "id": "input.keyboard", "reason": "Grid keys and modifiers." }
+    ],
+    "optional": [
+      { "id": "storage.private", "reason": "Save presets." }
+    ]
+  },
   "protocol": { "min": 1, "max": 1 },
   "integrity": { "algorithm": "sha256", "files": { "content/index.html": "…64 hex…" } }
 }
@@ -58,30 +76,57 @@ sample.w2in
 | `id` | ◯ | `^[a-z][a-z0-9]*([._-][a-z0-9]+)*$`、3..64 文字 |
 | `name` | ◯ | 1..64 文字、制御文字なし |
 | `version` | ◯ | `X.Y.Z`（`+build` / `-pre` 可） |
-| `entry` | ◯ | `content/` 配下の `.html` |
-| `description` | 任意 | 最大 280 文字 |
-| `publisher` | 任意 | `{id, name}`。id は package id と同じ規則 |
-| `permissions` | 任意 | 既知の権限のみ、重複不可 |
+| `entry` | ◯ | パッケージ内の安全な相対パスで `.html`。`META-INF/` と `.w2in/` は不可 |
+| `description` | 任意 | 最大 280 文字。無い場合はランタイムが代替文を表示 |
+| `publisher` | 任意 | `{id, name}`。自己申告 |
+| `developer` | 任意 | `{name, contact, url}`。自己申告 |
+| `permissions` | 任意 | 配列（旧形式、すべて required）または `{required, optional}` |
 | `protocol` | ◯ | `min >= 1`、`max >= min`、現在の protocol を含む |
-| `integrity` | ◯ | `algorithm` は `sha256` 固定 |
+| `integrity` | 任意 | `algorithm` は `sha256`。ある場合は content 全件を検証 |
 
-`publisher` は**自己申告**である。値の正しさをランタイムは検証できない。
+`publisher` と `developer` は**自己申告**である。値の正しさをランタイムは
+検証できない。
 
-## 5.4 整合性
+## 5.4 権限宣言
 
-- `integrity.files` は `content/` 配下の**全ファイル**を過不足なく列挙する。
-  欠落も余剰も拒否する。
+新形式:
+
+```json
+"permissions": {
+  "required": [
+    { "id": "input.keyboard", "reason": "Save, load, and skip." }
+  ],
+  "optional": [
+    { "id": "storage.private", "reason": "Save presets." }
+  ]
+}
+```
+
+- `required` と `optional` を区別する。
+- 各項目は文字列または `{id, reason}`。
+- `reason` は最大 280 文字。推奨だが必須ではない。
+- 同じ権限を required と optional の両方に置けない。
+- 未知の権限は拒否。
+- 旧形式の配列は「すべて required、理由なし」として解釈する。
+
+## 5.5 整合性
+
+- `integrity` は任意。
+- ある場合、`integrity.files` は `manifest.json` と `META-INF/` を除く
+  **全ファイル**を過不足なく列挙する。欠落も余剰も拒否。
 - 各値は小文字 64 桁の SHA-256。
 - `entry` は必ず含まれる。
 - 整合性は「ZIP 内の内容が manifest の記述と一致すること」だけを保証する。
   署名が無い場合、manifest ごと差し替えられた改変は検出できない。
+- 整合性が無いパッケージは、明示的なユーザー承認がある場合のみインストールできる。
+- 署名がある場合は整合性を必須とする（manifest だけの署名は内容を守らない）。
 
-## 5.5 署名（任意）
+## 5.6 署名（任意）
 
 `META-INF/publisher.json`:
 
 ```json
-{ "algorithm": "ed25519", "keyId": "dev.w2in.sample", "publicKey": "<base64 32 bytes>" }
+{ "algorithm": "ed25519", "keyId": "dev.w2in.reference", "publicKey": "<base64 32 bytes>" }
 ```
 
 `META-INF/publisher.sig`: `manifest.json` の**バイト列そのもの**に対する
@@ -97,10 +142,13 @@ Ed25519 署名（64 バイト、生バイナリ）。
   **「この manifest がこの鍵の持ち主によって作られた」**ことと
   **「manifest が改変されていない」**ことを示すが、
   **発行者が誰か**は保証しない（trust anchor が未定義）。
-- Beta では鍵の配布・失効・信頼ストアを規定しない。詳細は
-  `docs/06-auth-permissions.md` と `docs/10-limitations.md`。
+- 参照ランタイムは署名鍵の SHA-256 指紋を承認に束縛し、初回承認時に
+  TOFU でピン留めする。鍵が変わった場合は再承認を要求する。
+- 中央認証局は前提にしない。ストア署名・組織ポリシー・鍵失効は
+  将来の trust provider として追加できる。
+- 詳細は `docs/06-auth-permissions.md` と `docs/10-limitations.md`。
 
-## 5.6 ビルドの決定性
+## 5.7 ビルドの決定性
 
 `tools` の `build` は次を行う。
 
@@ -114,23 +162,28 @@ Ed25519 署名（64 バイト、生バイナリ）。
 同じ入力と鍵からは同じバイト列の `.w2in` が得られる。
 
 ```powershell
-.\gradlew.bat :tools:run --args="build packages/sample dist/sample.w2in --key tools/keys/dev.w2in.sample.private --key-id dev.w2in.sample"
-.\gradlew.bat :tools:run --args="inspect dist/sample.w2in"
+.\gradlew.bat :tools:run --args="build packages/fx dist/fx.w2in --key tools/keys/dev.w2in.reference.private --key-id dev.w2in.reference"
+.\gradlew.bat :tools:run --args="inspect dist/fx.w2in"
 ```
 
-## 5.7 インストール時の展開
+## 5.8 インストール時の展開
 
 参照ランタイム `PackageStore`:
 
 - `PackageReader` で全検証を終えてから書き込む。
-- `filesDir/packages/<packageId>/` に staging → rename。
+- `filesDir/packages/<packageId>/<packageSha256>/` に staging → rename。
 - パッケージ間でファイルを共有しない。
-- 既存版の更新は、ユーザー承認後にディレクトリを置換する。
-- 展開後の `content/` 以外（manifest、署名）は実行時に公開しない。
+- 既存版の更新は、新しい package fingerprint に対する承認後に切り替える。
+- パッケージ内容はそのまま展開し、manifest・署名・source・fingerprint は
+  `.w2in/` に置く。WebView は `.w2in/`、`META-INF/`、旧配置の予約ファイルを
+  配信しない。
 
-## 5.8 サンプル
+## 5.9 参照パッケージ
 
-`packages/sample/` が参照実装。`dist/sample.w2in` は
-`dev.w2in.sample` 0.1.0、全 6 権限、Ed25519 署名付き。
-`app/src/main/assets/sample.w2in` に同梱され、初回起動時に
-インポートできる。
+| パッケージ | 内容 |
+| --- | --- |
+| `packages/sample/` | 全入力プリミティブ、自己テスト、切断クリーンアップ |
+| `packages/vn/` | VN 操作互換: 420 ms 長押し、タップ判定、フリック、プリセット |
+| `packages/fx/` | FX 互換: 20×24 グリッド、上 2 行、最大 3 エントリ、Trackpad/Scroll、FX JSON 取込 |
+
+VN/FX は `docs/12-vn-fx-ports.md` を参照。

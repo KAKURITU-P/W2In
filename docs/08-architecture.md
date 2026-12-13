@@ -41,27 +41,33 @@ JVM 上で単体テストでき、SWingRDP のような別ホストにもその�
 
 ## 8.2 実行時の流れ
 
-1. **起動**: `PackageStore` が同梱サンプルを検証・展開。
-2. **選択**: ユーザーがパッケージを選び、要求権限を確認。
-3. **セッション生成**: `W2inSession(identity, requested, granted,
-   transport, storage, listener, viewport)`。
+1. **起動**: `PackageStore` が同梱サンプルを検証・展開（版と package
+   fingerprint が同じなら再利用）。
+2. **選択**: ユーザーがパッケージを選び、開発者の主張・ランタイム検証情報・
+   要求権限を確認する。
+3. **セッション生成**: `W2inSession(identity, declaredPermissions,
+   approvedPermissions, transport, storage, listener, viewport)`。
 4. **トランスポート接続**: `LegacyTcpTransport.start()` →
-   `hello` 送信 → `config` 受信 → `display.config` イベント。
-5. **WebView ロード**: `https://w2in.local/content/index.html`。
-   `sdk.js` が `client.hello` を送信。
+   `hello` 送信 → `config` 受信。`display.info` が承認済みの場合だけ
+   `display.config` イベントとして公開する。
+5. **WebView ロード**: `https://p-<hash>.w2in.local/content/index.html`。
+   パッケージごとに別 origin。`sdk.js` が `client.hello` を送信。
 6. **入力**: JS → `W2INNative.post` → `Session.handleWebMessage`
-   → 検証 → 台帳 → `InputTransport.send` → legacy frame。
+   → セッション/引数/宣言/承認/実装/接続の検証 → 台帳 →
+   `InputTransport.send` → legacy frame。未認可なら転送しない。
 7. **終了**: 解放 → flush → stop。WebView 破棄。
 
 ## 8.3 押下台帳
 
 `InputLedger` は key（スキャンコード + extended）とボタンを保持する。
 
-- down は冪等。上限（キー 16、ボタン 2）超過は `input_limit`。
+- down は冪等。上限（キー 16、ボタン 2）超過は `INVALID_ARGUMENT`
+  (`input_limit`)。
 - up は保持していない場合無視。
 - 一括解放は「キーを後ろから、次にボタンを後ろから」。
-- 送信失敗時は台帳をロールバックし、`transport_unavailable`。
-- トランスポートが切断済みなら台帳だけ破棄（再送しない）。
+- 送信失敗時は台帳をロールバックし、`NOT_CONNECTED`。
+- トランスポートが切断済みなら台帳だけ破棄し、`input.released` に
+  `sent:0` を記録する（再送しない）。
 
 `Session.releaseAll` は解放イベントを送り、`input.released` に
 `count` と `sent` を入れる。`sent` は実際に送れた数であり、
@@ -71,15 +77,26 @@ JVM 上で単体テストでき、SWingRDP のような別ホストにもその�
 
 `WebRuntime` の要点:
 
-- オリジンは `https://w2in.local` 固定。`WebViewAssetLoader` で
-  `content/` のみをマップ。
-- `settings.cacheMode = LOAD_NO_CACHE`、JS/DOM storage は必要最小限。
-- ナビゲーションは同一オリジンの `content/` 配下のみ許可。
+- オリジンは `https://p-<sha256(packageId)[0..16]>.w2in.local`。
+  パッケージごとに別 origin なので `localStorage` などの origin 単位の
+  状態が共有されない。
+- `shouldInterceptRequest` でパッケージの `content/` のみをマップし、
+  canonical path 検証を行う。`WebViewAssetLoader` は使っていない。
+- `settings.cacheMode = LOAD_NO_CACHE`、DOM storage は有効、
+  データベースは無効。Cookie は拒否。
+- ナビゲーションは同一パッケージ origin のみ許可。
   `file://`、`content://`、`javascript:`、外部 URL は拒否。
-- CSP: `default-src 'none'` を基本に、self の script/style/img/font と
-  `connect-src 'none'`。
+- CSP: `default-src 'self'` を基本に、self の script/style/img/font と
+  `connect-src 'none'`、`frame-src 'none'`、`object-src 'none'`。
 - JS bridge は `W2INNative.post(json)` と `log(text)` だけ。
+- ファイル選択、カメラ/マイク、位置情報、ネイティブ JS ダイアログは拒否。
+  HTML `<dialog>` は許可する。さらに HTML 配信時にランタイム所有の
+  shim を先頭へ注入し、`navigator.clipboard` / `geolocation` /
+  `mediaDevices` / `getUserMedia` と copy/cut/paste の `execCommand` を
+  無効化する（多層防御）。
 - 画面回転・マルチウィンドウで `viewport.changed` を送る。
+- `grant_all` などのテストフックは debug source set にだけ存在し、
+  release には intent 経路が無い。
 
 ## 8.5 トランスポート境界
 
@@ -117,6 +134,10 @@ Beta では legacy TCP だけを実装する。将来の transport は
 
 APK 仮想化や Android 互換レイヤは不要。`runtime-core` が
 Android クラスを参照しないことが条件で、テストで担保する。
+
+VN/FX はランタイムの分岐ではなく、通常の `.w2in` パッケージとして実装する。
+FX の `fx-model.js` は DOM に依存せず、W2IN Creator が同じグリッド・プリセット
+変換コードを再利用できる。Creator は `docs/12-vn-fx-ports.md` を参照。
 
 ## 8.7 設計上の非目標
 

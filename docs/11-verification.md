@@ -1,6 +1,7 @@
 # 11. 検証レポート（0.1 Beta）
 
-Status: 実機検証あり。**RDP セッションへの最終注入は未検証**。
+Status: 実機証跡あり（legacy transport / Display 受信まで）。
+**RDP セッションへの最終注入は未検証**。
 「コンパイルできた」「ソケットが繋がった」だけでは成功としない方針に従い、
 WingRDP Display が実際に受信・解釈したイベント列を証跡とする。
 
@@ -8,14 +9,17 @@ WingRDP Display が実際に受信・解釈したイベント列を証跡とす�
 
 | 項目 | 値 |
 | --- | --- |
-| 端末 | LG WING `A142`（シリアル `00053245B000332`） |
-| Android | 16（API 36） |
+| 端末 | A142（device codename `Pacman`）、Android 16 / API 36 |
 | 画面 | 1084 × 2412、密度 420 dpi |
 | ホスト | WingRDP `com.wingrdp.main` 1.4.2（minSdk 28 / target 34） |
-| ランタイム | `dev.w2in.reference` 0.1.0-beta.1（APK 2,681,350 bytes） |
-| パッケージ | `dev.w2in.sample` 0.1.0（`dist/sample.w2in` 10,318 bytes、署名済み） |
+| ランタイム | `dev.w2in.reference` 0.1.0-beta.2（debug APK） |
+| パッケージ | `dev.w2in.sample` 0.1.1 / `dev.w2in.vn` 0.1.0 / `dev.w2in.fx` 0.1.0 |
 | トランスポート | legacy TCP `127.0.0.1:3390` |
 | ビルド | JDK 17、Gradle 8.7、AGP 8.4.2、Kotlin 1.9.23、SDK 34 |
+
+A142 は **LG WING ではない**。manufacturer/brand は端末情報で空、
+model は `A142`、device は `Pacman`、product は `PacmanJPN`。
+端末シリアルは文書・証跡から除外している。
 
 ## 11.2 自動テスト（JVM）
 
@@ -26,37 +30,42 @@ WingRDP Display が実際に受信・解釈したイベント列を証跡とす�
 すべて成功。主なテスト:
 
 - `InputLedgerTest`: 逆順解放、extended の区別、二重 down/up の冪等性
-- `ManifestParserTest`: 不正 protocol 範囲、entry の `content/` 外、
-  未知権限、重複権限、トラバーサル
+- `ManifestParserTest`: required/optional、理由の長さ、旧配列形式、
+  developer 情報、integrity 任意、未知権限、重複、トラバーサル
 - `PackageReaderTest`: ハッシュ不一致、不完全署名、トラバーサル、
-  integrity 未列挙、許可外レイアウト
-- `SessionTest`: hello 前の拒否、権限拒否、保存の往復、
-  **解放 → flush → stop の順序**、切断時の台帳ロールバック
+  integrity 未列挙、integrity 無しの未署名パッケージ
+- `SessionTest`: hello 前の拒否、未宣言/未承認/剥奪の区別、
+  未認可入力が transport に転送されないこと、前面/背面、
+  bye による実行認可取消、保存の往復、
+  **解放 → flush → stop の順序**、切断時の台帳ロールバックと `sent:0`
 - `LegacyTcpTransportTest`: hello/config、各フレームの形、
   再接続、`flush` 後の全フレーム書き込み
 
-`flush` の追加後、`session.disconnect` が
-`send → send → send → flush → stop` の順で実行されることを
-テストで固定した（`flushesReleasedInputBeforeDisconnecting`）。
-
-## 11.3 実機: 入力到達（セルフテスト）
-
-APK をインストールし、WingRDP Display を起動した状態で:
+## 11.3 JSON Schema / パッケージ
 
 ```powershell
-adb -s 00053245B000332 shell am start -n dev.w2in.reference/.MainActivity --ez grant_all true --ez selftest true
+python tools/validate_schemas.py
 ```
 
-W2IN 側ログ:
+manifest、protocol の代表メッセージ、preset export の例がすべて成功。
 
-```
-[state] transport=CONNECTED
-[web] session ready: proto 1 caps=input.display-touch,input.keyboard,...
-[web] config: layout=auto theme=auto naturalScroll=false
-self-test PASSED (session 603cddc4)
-```
+ビルド済みパッケージ:
 
-WingRDP Display の受信ログ（`captures/display-selftest-uiautomator.xml`）:
+| パッケージ | ファイル | 署名鍵 |
+| --- | --- | --- |
+| `dev.w2in.sample` 0.1.1 | `dist/sample.w2in` | `dev.w2in.sample` |
+| `dev.w2in.vn` 0.1.0 | `dist/vn.w2in` | `dev.w2in.reference` |
+| `dev.w2in.fx` 0.1.0 | `dist/fx.w2in` | `dev.w2in.reference` |
+
+APK: `app/build/outputs/apk/debug/app-debug.apk`。
+debug 署名であり、release 署名鍵は未確定。
+
+## 11.4 実機: 入力到達（Display 受信）
+
+以前の制御されたテスト区間（`11ddfc5` 時点のランタイム）で、
+未変更 WingRDP Display を起動し、debug のテストフックでセルフテストを
+実行した。Display の画面ログ（`captures/display-selftest-uiautomator.xml`）
+には次のイベントが記録された。
 
 ```
 [0:32] ● WingPad 接続（TCP）
@@ -97,7 +106,7 @@ WingRDP Display の受信ログ（`captures/display-selftest-uiautomator.xml`）
 [0:32] BTN left UP
 ```
 
-これで次を確認した:
+これで次を確認した。
 
 - キー down/up と同時押し（Shift + A、Ctrl + Alt + Del、Enter）
 - マウス移動（W2IN の 12,12 が Display 側で 24,12 として受信され、
@@ -108,25 +117,10 @@ WingRDP Display の受信ログ（`captures/display-selftest-uiautomator.xml`）
 - Display タッチのトグル
 - 長押し repeat（Backspace ×3）と長押しドラッグ
 
-## 11.4 実機: 切断時の保持入力解放
+## 11.5 実機: 切断時の保持入力解放
 
-意図的に A・Shift・左ボタンを保持したまま切断するテスト:
-
-```powershell
-adb -s 00053245B000332 shell am start -n dev.w2in.reference/.MainActivity --ez grant_all true --ez disconnect_test true
-```
-
-W2IN 側ログ:
-
-```
-[web] disconnect test: holding A, Shift, left button
-[info] released 3 held inputs (session.disconnect)
-[web] disconnect test: release and disconnect requested
-[web] native released 3 input(s): session.disconnect
-[state] transport=DISCONNECTED detail=stopped
-```
-
-WingRDP Display の受信ログ（`captures/display-disconnect-uiautomator.xml`）:
+同じく以前の制御区間で、A・Shift・左ボタンを保持したまま切断する
+テストを実行した（`captures/display-disconnect-uiautomator.xml`）。
 
 ```
 [0:38] ● WingPad 接続（TCP）
@@ -147,19 +141,37 @@ WingRDP Display の受信ログ（`captures/display-disconnect-uiautomator.xml`�
 - `disconnect` の後に TCP が閉じている。
 - 押下が残らない（Display 側に UP が記録されている）。
 
-スクリーンショット: `captures/display-receipt-disconnect.png`。
+証跡は UI ダンプ `captures/display-disconnect-uiautomator.xml` を保持する。
+（画面スクリーンショットは個人情報を含み得るためリポジトリに含めない。）
 
-## 11.5 ソケット / プロセス確認
+## 11.6 現在のランタイムの再検証状況
 
-- Display の `127.0.0.1:3390` が LISTEN（`/proc/net/tcp6` に
-  v4-mapped `0D3E` として表示）。
-- W2IN プロセス（`dev.w2in.reference`）と Display
-  （`com.wingrdp.main`）が同時に存在し、両方向の ESTABLISHED
+0.1.0-beta.2 は権限モデル、セッション有効性ゲート、パッケージ別 origin、
+承認 UI、鍵連続性を追加した。JVM テストとビルドは成功しているが、
+**A142 がセキュアロック状態**にあり、新しい UI フローの実機再検証は
+ロック解除待ちである。
+
+- `locksettings set-disabled true` は設定値を変えるが、既に表示中の
+  keyguard / bouncer は解除しなかった。
+- 端末は `AlternateBouncerView`（PIN 入力）を表示しており、
+  PIN は取得していない。
+- したがって、§11.4 / §11.5 の証跡を「現在の権限ゲートを含む証跡」と
+  して流用してはならない。
+- 実機のロック解除、または再起動の許可が得られた時点で、
+  selftest / disconnect test / VN / FX を再実行する。
+
+## 11.7 ソケット / プロセス確認
+
+以前の制御区間で確認した内容:
+
+- Display の `127.0.0.1:3390` が LISTEN
+  （`/proc/net/tcp6` に v4-mapped `0D3E` として表示）。
+- W2IN プロセスと Display が同時に存在し、両方向の ESTABLISHED
   エントリを確認。
 - Display の logcat に
   `tcp input client connected (untrusted, RDP only)` を確認。
 
-## 11.6 証跡の限界
+## 11.8 証跡の限界
 
 - Display の画面ログは、RDP セッションが無いときに
   `formatEvent(json)` で受信イベントを表示したものである。
@@ -168,19 +180,14 @@ WingRDP Display の受信ログ（`captures/display-disconnect-uiautomator.xml`�
 - 実 RDP セッションへの E2E は未実施。ホストの Windows RDP
   (TermService) は 3389 で待ち受けているが、既存コンソール
   セッションを切断するため、今回の検証では使っていない。
-- セルフテストは `grant_all`（テスト専用）で権限ダイアログを
-  省略している。UI 同意フローは別途手動で確認したが、自動証跡は
-  取得していない。
-- 実機テスト前にユーザーが手動操作した区間があるため、
-  `logcat` をクリアし、制御したテストだけを上記に採用した。
-  Display の画面ログには 00:30 の手動操作も残っている。
-- 端末のロック画面は検証のため一時的に無効化し、検証後に
-  `locksettings set-disabled false` で戻した（`get-disabled=false` を確認）。
-- バックグラウンド freezer を検証中だけ無効化し、検証後に
-  `settings delete global cached_apps_freezer` で戻した
-  （`settings get` が `null` を返すことを確認）。
+- 以前のセルフテストはテスト専用フックで権限ダイアログを省略している。
+  現在の版ではそのフックは debug source set にだけ存在する。
+- 実機テスト前にユーザーが手動操作した区間があるため、`logcat` を
+  クリアし、制御したテストだけを上記に採用した。
+- 現在の端末ロック設定は検証後に元へ戻す。
+- VN/FX の実機操作互換は未検証（ロック解除待ち）。
 
-## 11.7 再現手順（要約）
+## 11.9 再現手順（要約）
 
 1. `.\gradlew.bat :runtime-core:test :transport-legacy:test`
 2. `.\gradlew.bat :tools:run --args="build packages/sample dist/sample.w2in --key tools/keys/dev.w2in.sample.private --key-id dev.w2in.sample"`
@@ -188,19 +195,21 @@ WingRDP Display の受信ログ（`captures/display-disconnect-uiautomator.xml`�
 4. `.\gradlew.bat :app:assembleDebug`
 5. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 6. Display を起動 → W2IN を起動
-7. セルフテスト / 切断テストを intent extra で実行
+7. debug APK のみ: セルフテスト / 切断テストを intent extra で実行
 8. Display のログを `uiautomator dump` で取得し、上記の行を確認
 
-## 11.8 判定
+## 11.10 判定
 
 | 受入項目 | 判定 | 根拠 |
 | --- | --- | --- |
-| 未変更 WingRDP が W2IN を TCP 入力として認識 | 合格 | `WingPad 接続（TCP）`、hello 受理 |
-| 実際の入力到達 | 合格（Display ハンドラまで） | §11.3 の受信ログ |
-| キー down/up | 合格 | §11.3 |
-| 同時押し | 合格 | Shift+A、Ctrl+Alt+Del |
-| 長押し | 合格 | Backspace ×3、長押しドラッグ |
-| マウス移動/ボタン/スクロール | 合格 | §11.3 |
-| 切断 + 保持入力の解放 | 合格 | §11.4 |
-| RDP セッションへの最終注入 | **未検証** | §11.6 |
+| 未変更 WingRDP が W2IN を TCP 入力として認識 | 合格（以前の版） | `WingPad 接続（TCP）`、hello 受理 |
+| 実際の入力到達 | 合格（Display ハンドラまで、以前の版） | §11.4 |
+| キー down/up | 合格（以前の版） | §11.4 |
+| 同時押し | 合格（以前の版） | Shift+A、Ctrl+Alt+Del |
+| 長押し | 合格（以前の版） | Backspace ×3、長押しドラッグ |
+| マウス移動/ボタン/スクロール | 合格（以前の版） | §11.4 |
+| 切断 + 保持入力の解放 | 合格（以前の版） | §11.5 |
+| 権限ゲート・承認 UI | JVM テスト合格、実機再検証待ち | §11.6 |
+| VN/FX 参照パッケージ | ビルド・スキーマ合格、実機検証待ち | §11.3 |
+| RDP セッションへの最終注入 | **未検証** | §11.8 |
 | インストール可能 APK | 合格 | `app/build/outputs/apk/debug/app-debug.apk` |

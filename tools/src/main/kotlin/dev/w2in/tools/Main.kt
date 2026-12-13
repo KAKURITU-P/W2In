@@ -109,19 +109,22 @@ private fun build(args: Array<String>) {
         keyId = keyFile.name.substringBeforeLast('.')
     }
 
-    val contentDir = File(sourceDir, "content")
-    if (!contentDir.isDirectory) throw IllegalArgumentException("content/ is missing")
-    val files = contentDir.walkTopDown()
+    val files = sourceDir.walkTopDown()
         .filter { it.isFile }
-        .sortedBy { it.relativeTo(sourceDir).invariantSeparatorsPath }
         .associateBy { it.relativeTo(sourceDir).invariantSeparatorsPath }
-    if (files.isEmpty()) throw IllegalArgumentException("content/ has no files")
+        .filterKeys {
+            it != "manifest.json" &&
+                !it.startsWith("META-INF/") &&
+                !it.startsWith(".w2in/")
+        }
+        .toSortedMap()
+    if (files.isEmpty()) throw IllegalArgumentException("package has no files besides manifest.json")
     if (files.size > W2in.MAX_ENTRIES - 8) throw IllegalArgumentException("too many files")
 
     val manifestFile = File(sourceDir, "manifest.json")
     val manifest = JSONObject(manifestFile.readText(StandardCharsets.UTF_8))
     val entry = manifest.optString("entry")
-    if (entry !in files) throw IllegalArgumentException("entry is not present under content/: $entry")
+    if (entry !in files) throw IllegalArgumentException("entry is not present in the package: $entry")
 
     val integrity = JSONObject().put("algorithm", "sha256")
     val hashes = JSONObject()

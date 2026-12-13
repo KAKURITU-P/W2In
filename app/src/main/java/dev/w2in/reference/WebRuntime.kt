@@ -6,13 +6,20 @@ import android.content.Context
 import android.net.Uri
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import dev.w2in.core.WebOriginPolicy
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -32,9 +39,13 @@ class WebRuntime(
     private val webView: WebView,
     private val bridgeHandler: (String) -> JSONObject,
     private val onLog: (level: String, message: String) -> Unit,
+    private val onRendererGone: () -> Unit = {},
 ) {
     private var packageDirectory: File? = null
+    private var packageId: String = ""
     private var entryPath: String = ""
+    private var packageHost: String = WebOriginPolicy.BASE_HOST
+    private var packageOrigin: String = "https://${WebOriginPolicy.BASE_HOST}"
     private var destroyed = false
     private var pageReadyCallback: (() -> Unit)? = null
 
@@ -47,6 +58,7 @@ class WebRuntime(
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
+        settings.databaseEnabled = false
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         settings.allowFileAccessFromFileURLs = false
@@ -71,6 +83,8 @@ class WebRuntime(
         webView.setBackgroundColor(0xFF101418.toInt())
         webView.overScrollMode = View.OVER_SCROLL_NEVER
         webView.isVerticalScrollBarEnabled = false
+        webView.isFocusableInTouchMode = true
+        webView.requestFocus(View.FOCUS_DOWN)
         webView.addJavascriptInterface(Bridge(), "W2INNative")
         webView.webViewClient = RuntimeClient()
         webView.webChromeClient = object : WebChromeClient() {
@@ -80,6 +94,54 @@ class WebRuntime(
                 isUserGesture: Boolean,
                 resultMsg: android.os.Message,
             ): Boolean = false
+
+            // Package-controlled native dialogs could impersonate trusted runtime UI.
+            // Packages must use HTML <dialog> or CSS popups inside their own viewport.
+            override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean {
+                onLog("warn", "blocked JS alert; use an HTML dialog")
+                result?.cancel()
+                return true
+            }
+
+            override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean {
+                onLog("warn", "blocked JS confirm; use an HTML dialog")
+                result?.cancel()
+                return true
+            }
+
+            override fun onJsPrompt(
+                view: WebView?,
+                url: String?,
+                message: String?,
+                defaultValue: String?,
+                result: JsPromptResult?,
+            ): Boolean {
+                onLog("warn", "blocked JS prompt; use an HTML dialog")
+                result?.cancel()
+                return true
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?,
+            ): Boolean {
+                onLog("warn", "blocked file chooser")
+                filePathCallback?.onReceiveValue(null)
+                return true
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                onLog("warn", "denied WebView permission request")
+                request?.deny()
+            }
+
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?,
+                callback: GeolocationPermissions.Callback?,
+            ) {
+                callback?.invoke(origin, false, false)
+            }
 
             override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
                 onLog("console", "${message.message()} (${message.lineNumber()})")
@@ -93,9 +155,14 @@ class WebRuntime(
 
     fun load(installed: PackageStore.Installed, onPageReady: () -> Unit) {
         packageDirectory = installed.directory
+        packageId = installed.identity.id
         entryPath = installed.manifest.entry
         pageReadyCallback = onPageReady
-        val url = "$ORIGIN/$entryPath"
+        // A distinct origin per package isolates localStorage, IndexedDB, and any
+        // other origin-scoped WebView state between packages.
+        packageHost = WebOriginPolicy.packageHost(packageId)
+        packageOrigin = WebOriginPolicy.origin(packageId)
+        val url = "$packageOrigin/$entryPath"
         onLog("info", "loading $url")
         webView.loadUrl(url)
     }
@@ -176,7 +243,7 @@ class WebRuntime(
             request: WebResourceRequest,
         ): WebResourceResponse? {
             val url = request.url ?: return blocked("bad request")
-            if (url.scheme != "https" || url.host != HOST) {
+            if (!WebOriginPolicy.isAllowedRequest(packageId, url.scheme, url.host)) {
                 onLog("warn", "blocked request: ${url.scheme}://${url.host}")
                 return blocked("external network is disabled")
             }
@@ -187,7 +254,7 @@ class WebRuntime(
                 return blocked("bad path")
             }
 
-            if (decoded == "/__w2in/sdk.js") {
+            if (decoded == WebOriginPolicy.SDK_PATH) {
                 return response(
                     "application/javascript",
                     sdkScript.toByteArray(Charsets.UTF_8),
@@ -200,13 +267,20 @@ class WebRuntime(
                 decoded == "/" || decoded.isEmpty() -> entryPath
                 else -> decoded.removePrefix("/")
             }
-            if (relative.isEmpty() || relative.contains('\\') || relative.split('/').any { it == ".." || it == "." }) {
+            if (relative.isEmpty() ||
+                relative.contains('\\') ||
+                relative.split('/').any { it.isEmpty() || it == ".." || it == "." }
+            ) {
                 return blocked("unsafe path")
             }
+            // Runtime metadata and legacy metadata locations are never web-visible.
+            if (WebOriginPolicy.isReservedPath(relative)) {
+                return notFound()
+            }
 
-            val contentRoot = File(dir, "content").canonicalFile
-            val file = File(contentRoot, relative.removePrefix("content/")).canonicalFile
-            if (!file.path.startsWith(contentRoot.path + File.separator) || !file.isFile) {
+            val packageRoot = dir.canonicalFile
+            val file = File(packageRoot, relative).canonicalFile
+            if (!file.path.startsWith(packageRoot.path + File.separator) || !file.isFile) {
                 return notFound()
             }
 
@@ -222,9 +296,15 @@ class WebRuntime(
             request: WebResourceRequest,
         ): Boolean {
             val url: Uri = request.url
-            if (url.scheme == "https" && url.host == HOST) return false
+            if (url.scheme == "https" && url.host == packageHost) return false
             onLog("warn", "blocked navigation: ${url.scheme}://${url.host}")
             return true
+        }
+
+        override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+            onRendererGone()
+            onLog("error", "WebView renderer gone (crashed=${detail?.didCrash()})")
+            return true // keep the runtime process and the separate RDP session alive
         }
 
         override fun onPageFinished(view: WebView, url: String) {
@@ -260,9 +340,29 @@ class WebRuntime(
                 "base-uri 'none'; " +
                 "form-action 'none'"
         }
-        return WebResourceResponse(mime, "UTF-8", ByteArrayInputStream(bytes)).apply {
+        val body = if (csp && mime == "text/html") injectRestrictions(bytes) else bytes
+        return WebResourceResponse(mime, "UTF-8", ByteArrayInputStream(body)).apply {
             setResponseHeaders(headers)
         }
+    }
+
+    /**
+     * Runs before package scripts. It removes capabilities that 0.1 does not
+     * expose even though WebView may implement them (clipboard, location,
+     * camera/microphone). The WebChromeClient denies the native side as well.
+     */
+    private fun injectRestrictions(htmlBytes: ByteArray): ByteArray {
+        val html = String(htmlBytes, Charsets.UTF_8)
+        fun afterTag(name: String): Int {
+            val match = Regex("<$name\\b", RegexOption.IGNORE_CASE).find(html) ?: return -1
+            val end = html.indexOf('>', match.range.last)
+            return if (end >= 0) end + 1 else -1
+        }
+        val insertAt = afterTag("head").takeIf { it >= 0 }
+            ?: afterTag("html").takeIf { it >= 0 }
+            ?: 0
+        return (html.substring(0, insertAt) + RESTRICTION_SHIM + html.substring(insertAt))
+            .toByteArray(Charsets.UTF_8)
     }
 
     private fun blocked(reason: String): WebResourceResponse {
@@ -305,7 +405,37 @@ class WebRuntime(
     }
 
     companion object {
-        const val HOST = "w2in.local"
-        const val ORIGIN = "https://$HOST"
+        const val HOST = WebOriginPolicy.BASE_HOST
+
+        private val RESTRICTION_SHIM = """
+            <script>(function(){
+              'use strict';
+              function hide(target, name) {
+                try {
+                  Object.defineProperty(target, name, {
+                    configurable: false,
+                    enumerable: false,
+                    get: function () { return undefined; }
+                  });
+                } catch (_) {}
+              }
+              hide(Navigator.prototype, 'clipboard');
+              hide(Navigator.prototype, 'geolocation');
+              hide(Navigator.prototype, 'mediaDevices');
+              hide(Navigator.prototype, 'getUserMedia');
+              hide(Navigator.prototype, 'webkitGetUserMedia');
+              try {
+                var original = Document.prototype.execCommand;
+                Object.defineProperty(Document.prototype, 'execCommand', {
+                  configurable: false,
+                  writable: false,
+                  value: function (command) {
+                    if (/^(copy|cut|paste)$/i.test(String(command))) return false;
+                    return original.apply(this, arguments);
+                  }
+                });
+              } catch (_) {}
+            })();</script>
+        """.trimIndent()
     }
 }

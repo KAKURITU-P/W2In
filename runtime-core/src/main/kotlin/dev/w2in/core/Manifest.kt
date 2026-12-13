@@ -9,6 +9,22 @@ class PackageFormatException(message: String) : Exception(message)
 
 data class PublisherIdentity(val id: String, val name: String)
 
+/** Developer-supplied contact information. It is a claim, not a verified identity. */
+data class DeveloperInfo(
+    val name: String?,
+    val contact: String?,
+    val url: String?,
+)
+
+/** One permission declaration. `reason` is developer-supplied and may be empty. */
+data class PermissionRequest(
+    val permission: W2inPermission,
+    val required: Boolean,
+    val reason: String,
+) {
+    val id: String get() = permission.wire
+}
+
 data class ProtocolRange(val min: Int, val max: Int) {
     fun supports(version: Int): Boolean = version in min..max
 }
@@ -23,10 +39,19 @@ data class W2inManifest(
     val entry: String,
     val description: String,
     val publisher: PublisherIdentity?,
-    val permissions: Set<W2inPermission>,
+    val developer: DeveloperInfo?,
+    val permissionRequests: List<PermissionRequest>,
     val protocol: ProtocolRange,
-    val integrity: IntegrityManifest,
+    /** Optional. A package without integrity can still be installed with explicit approval. */
+    val integrity: IntegrityManifest?,
 ) {
+    val permissions: Set<W2inPermission> get() = permissionRequests.map { it.permission }.toSet()
+    val requiredPermissions: List<PermissionRequest> get() = permissionRequests.filter { it.required }
+    val optionalPermissions: List<PermissionRequest> get() = permissionRequests.filterNot { it.required }
+
+    fun requestFor(permission: W2inPermission): PermissionRequest? =
+        permissionRequests.firstOrNull { it.permission == permission }
+
     fun requestedCapabilities(): List<String> = permissions.map { it.wire }.sorted()
 }
 
@@ -37,6 +62,7 @@ data class PackageIdentity(
     val publisherId: String?,
     val publisherName: String?,
     val manifestSha256: String,
+    val packageSha256: String = "",
     val signatureVerified: Boolean,
     val signerKeyId: String?,
 )
@@ -77,8 +103,14 @@ object ManifestParser {
             throw PackageFormatException("invalid package version")
         }
         val entry = json.optString("entry")
-        if (!isSafeRelativePath(entry) || !entry.startsWith("content/") || !entry.endsWith(".html")) {
-            throw PackageFormatException("entry must be an HTML file under content/")
+        if (!isSafeRelativePath(entry) ||
+            !entry.endsWith(".html") ||
+            entry == "manifest.json" ||
+            entry.startsWith("META-INF/") ||
+            entry.startsWith(".w2in/") ||
+            entry.startsWith("__w2in/")
+        ) {
+            throw PackageFormatException("entry must be an HTML file inside the package")
         }
         val description = json.optString("description", "").takeIf { it.isNotBlank() } ?: ""
         if (description.length > 280) throw PackageFormatException("description is too long")
@@ -95,17 +127,27 @@ object ManifestParser {
             PublisherIdentity(pid, pname)
         }
 
-        val permissionsJson = json.optJSONArray("permissions") ?: JSONArray()
-        if (permissionsJson.length() > 16) throw PackageFormatException("too many permissions")
-        val permissions = LinkedHashSet<W2inPermission>()
-        for (i in 0 until permissionsJson.length()) {
-            val wire = permissionsJson.optString(i, "")
-            val permission = W2inPermission.fromWire(wire)
-                ?: throw PackageFormatException("unknown permission: $wire")
-            if (!permissions.add(permission)) {
-                throw PackageFormatException("duplicate permission: $wire")
+        val developer = if (json.has("developer") && json.get("developer") != JSONObject.NULL) {
+            val obj = json.optJSONObject("developer")
+                ?: throw PackageFormatException("developer must be an object")
+            fun text(name: String, max: Int): String? {
+                val value = obj.optString(name, "").trim()
+                if (value.isEmpty()) return null
+                if (value.length > max || value.any { it.code < 0x20 }) {
+                    throw PackageFormatException("invalid developer.$name")
+                }
+                return value
             }
+            DeveloperInfo(
+                name = text("name", 64),
+                contact = text("contact", 160),
+                url = text("url", 200),
+            )
+        } else {
+            null
         }
+
+        val permissionRequests = parsePermissions(json)
 
         val protocolJson = json.optJSONObject("protocol")
             ?: throw PackageFormatException("missing protocol")
@@ -116,27 +158,37 @@ object ManifestParser {
             throw PackageFormatException("package does not support protocol ${W2in.PROTOCOL_VERSION}")
         }
 
-        val integrityJson = json.optJSONObject("integrity")
-            ?: throw PackageFormatException("missing integrity")
-        val algorithm = integrityJson.optString("algorithm")
-        if (algorithm != "sha256") throw PackageFormatException("unsupported integrity algorithm")
-        val filesJson = integrityJson.optJSONObject("files")
-            ?: throw PackageFormatException("missing integrity.files")
-        val files = LinkedHashMap<String, String>()
-        val keys = filesJson.keys()
-        while (keys.hasNext()) {
-            val path = keys.next()
-            if (!isSafeRelativePath(path) || !path.startsWith("content/")) {
-                throw PackageFormatException("integrity path must be under content/: $path")
+        val integrity = if (json.has("integrity") && json.get("integrity") != JSONObject.NULL) {
+            val integrityJson = json.optJSONObject("integrity")
+                ?: throw PackageFormatException("integrity must be an object")
+            val algorithm = integrityJson.optString("algorithm")
+            if (algorithm != "sha256") throw PackageFormatException("unsupported integrity algorithm")
+            val filesJson = integrityJson.optJSONObject("files")
+                ?: throw PackageFormatException("missing integrity.files")
+            val files = LinkedHashMap<String, String>()
+            val keys = filesJson.keys()
+            while (keys.hasNext()) {
+                val path = keys.next()
+                if (!isSafeRelativePath(path) ||
+                    path == "manifest.json" ||
+                    path.startsWith("META-INF/") ||
+                    path.startsWith(".w2in/") ||
+                    path.startsWith("__w2in/")
+                ) {
+                    throw PackageFormatException("invalid integrity path: $path")
+                }
+                val hash = filesJson.optString(path)
+                if (!Regex("^[0-9a-f]{64}$").matches(hash)) {
+                    throw PackageFormatException("invalid sha256 for $path")
+                }
+                files[path] = hash
             }
-            val hash = filesJson.optString(path)
-            if (!Regex("^[0-9a-f]{64}$").matches(hash)) {
-                throw PackageFormatException("invalid sha256 for $path")
+            if (!files.containsKey(entry)) {
+                throw PackageFormatException("entry is not covered by integrity.files")
             }
-            files[path] = hash
-        }
-        if (!files.containsKey(entry)) {
-            throw PackageFormatException("entry is not covered by integrity.files")
+            IntegrityManifest(algorithm, files)
+        } else {
+            null
         }
 
         return W2inManifest(
@@ -147,10 +199,63 @@ object ManifestParser {
             entry = entry,
             description = description,
             publisher = publisher,
-            permissions = permissions,
+            developer = developer,
+            permissionRequests = permissionRequests,
             protocol = ProtocolRange(min, max),
-            integrity = IntegrityManifest(algorithm, files),
+            integrity = integrity,
         )
+    }
+
+    private fun parsePermissions(json: JSONObject): List<PermissionRequest> {
+        if (!json.has("permissions") || json.get("permissions") == JSONObject.NULL) return emptyList()
+        val result = ArrayList<PermissionRequest>()
+        val seen = LinkedHashSet<W2inPermission>()
+
+        fun add(value: Any?, required: Boolean) {
+            val permission: W2inPermission
+            val reason: String
+            when (value) {
+                is String -> {
+                    permission = W2inPermission.fromWire(value)
+                        ?: throw PackageFormatException("unknown permission: $value")
+                    reason = ""
+                }
+                is JSONObject -> {
+                    val wire = value.optString("id")
+                    permission = W2inPermission.fromWire(wire)
+                        ?: throw PackageFormatException("unknown permission: $wire")
+                    reason = value.optString("reason", "").trim()
+                    if (reason.length > 280 || reason.any { it.code < 0x20 && it != '\t' }) {
+                        throw PackageFormatException("invalid permission reason for $wire")
+                    }
+                }
+                else -> throw PackageFormatException("permission entry must be a string or object")
+            }
+            if (!seen.add(permission)) {
+                throw PackageFormatException("duplicate permission: ${permission.wire}")
+            }
+            result += PermissionRequest(permission, required, reason)
+        }
+
+        when (val value = json.get("permissions")) {
+            is JSONArray -> {
+                if (value.length() > 16) throw PackageFormatException("too many permissions")
+                for (i in 0 until value.length()) add(value.opt(i), true)
+            }
+            is JSONObject -> {
+                fun list(name: String, required: Boolean) {
+                    if (!value.has(name) || value.get(name) == JSONObject.NULL) return
+                    val array = value.optJSONArray(name)
+                        ?: throw PackageFormatException("permissions.$name must be an array")
+                    for (i in 0 until array.length()) add(array.opt(i), required)
+                }
+                list("required", true)
+                list("optional", false)
+                if (result.size > 16) throw PackageFormatException("too many permissions")
+            }
+            else -> throw PackageFormatException("permissions must be an array or object")
+        }
+        return result
     }
 
     fun isSafeRelativePath(path: String): Boolean {

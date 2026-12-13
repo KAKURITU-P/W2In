@@ -1,10 +1,10 @@
 # 02. VN / FX 互換性マトリクス
 
 目的: W2IN の参照パッケージで VN/FX の操作感をどこまで再現するかを
-事前に切り分ける。ここに挙げた差異は Runtime の例外ではなく、
+切り分ける。ここに挙げた差異は Runtime の例外ではなく、
 パッケージ側の実装で吸収する。
 
-凡例: ◯ = 再現対象、△ = 部分再現 / 設計判断が必要、— = 対象外。
+凡例: ◯ = 実装済み、△ = 部分実装 / 設計判断が必要、— = 対象外。
 
 ## 2.1 入力機能
 
@@ -13,25 +13,27 @@
 | キー down/up | ◯ | ◯ | ◯ | Set-1 スキャンコード |
 | 同時押し（修飾キー） | ◯ | ◯ | ◯ | 明示的な down/up |
 | キーコード表 | 独自 | 独自 | SDK `codes` | パッケージが選択 |
-| Unicode テキスト | ◯ | ◯ | ◯（BMP のみ） | `text` |
+| Unicode テキスト | ◯ | ◯ | ◯（BMP のみ） | `input.text` |
 | マウス移動 | ◯ | ◯ | ◯ | ±2048 / メッセージ |
 | 左/右クリック | ◯ | ◯ | ◯ | `left`/`right` |
 | ドラッグ（ボタン保持） | ◯ | ◯ | ◯ | button down → move → up |
 | 垂直ホイール | ◯ | ◯ | ◯ | ±1200 / メッセージ |
 | 水平ホイール | △ | ◯ | ◯ | VN は限定 |
-| Display タッチ | ◯ | ◯ | ◯ | `input.display-touch` |
-| 切断要求 | ◯ | ◯ | ◯ | `session.disconnect` |
+| Display タッチ | ◯ | ◯ | ◯ | `input.display-touch`（ホスト拡張） |
+| 切断要求 | ◯ | ◯ | ◯ | `session.disconnect`（ホスト拡張） |
 
 ## 2.2 操作感（ジェスチャ）
 
-| 項目 | VN | FX | W2IN 参照パッケージ (予定) |
+| 項目 | VN | FX | W2IN 参照パッケージ |
 | --- | --- | --- | --- |
-| トラックパッド長押し | 420 ms | 独自 | 420 ms を初期値に設定可能 |
-| タップ判定 | ≤24 px / ≤280 ms | 独自 | 同値を設定で再現 |
-| ホイール刻み | ±120 / 34 dp | スクロールモード | ±120、累積しきい値 34 CSS px |
-| フリックページング | PageUp/PageDown | なし | VN パッケージで再現 |
-| 連打（repeat） | 長押し repeat | 独自 | パッケージ側タイマー |
+| トラックパッド長押し | 420 ms | 独自 | VN: 420 ms、FX overlay: 500 ms |
+| タップ判定 | ≤24 px / ≤280 ms | 独自 | VN: 同値、FX: ≤24 px / ≤280 ms |
+| ホイール刻み | ±120 / 34 dp | スクロールモード | 両方: ±120、累積 34 CSS px |
+| フリックページング | PageUp/PageDown | なし | VN で実装（260 ms / 60 px） |
+| 連打（repeat） | 長押し repeat | 独自 | パッケージ側タイマー（55 ms、420 ms 後） |
 | キーリピート速度 | 端末依存 | 端末依存 | OS/Display に委譲（W2IN は repeat を生成しない） |
+| 2 本指スクロール | ◯ | スクロールモード | VN: 2 本指、FX: overlay の SCROLL モード |
+| ボタン複数エントリ | なし | 最大 3 | FX: tap / long press / double tap |
 
 ## 2.3 レイアウト
 
@@ -40,22 +42,24 @@
 | 実装方式 | XML View | Canvas | HTML/CSS（任意） |
 | ステータスバー比 | 0.18 | 上部 2 行 | CSS で自由 |
 | 左右分割 | 0.38 / 0.62 | グリッド | CSS で自由 |
-| グリッド | なし | 20×24 | CSS Grid で再現可能 |
-| 1 ボタン複数エントリ | なし | 最大 3 | パッケージ側データ構造 |
-| 明暗テーマ | color resource | Canvas 色 | `prefers-color-scheme` + display.config |
-| フォント | システム | Canvas | Web フォントは同梱のみ（外部取得不可） |
+| グリッド | なし | 20×24 | FX パッケージで CSS Grid |
+| 上 2 行システム領域 | なし | ◯ | FX の system row |
+| 1 ボタン複数エントリ | なし | 最大 3 | FX モデルで最大 3 |
+| 明暗テーマ | color resource | Canvas 色 | `display.info` + body class |
+| フォント | システム | Canvas | 同梱フォントのみ（外部取得不可） |
 
 ## 2.4 プリセット / 保存
 
 | 項目 | VN | FX | W2IN 0.1 |
 | --- | --- | --- | --- |
-| 保存先 | アプリ内 | アプリ内 | `storage.presets`（キー/値、合計 256 KiB） |
-| export 形式 | `app:"WingRDPad-VN", version:2` | `app:"WingRDPad-FX", version:1` | パッケージ独自 + JSON Schema 例 |
-| インポート | 自形式 | 自形式 | 自形式（Runtime は関与しない） |
-| VN/FX 形式の取込 | — | — | 参照パッケージで変換を実装（次フェーズ） |
+| 保存先 | アプリ内 | アプリ内 | `storage.private`（キー/値、合計 256 KiB） |
+| export 形式 | `app:"WingRDPad-VN", version:2` | `app:"WingRDPad-FX", version:1` | W2IN canonical + パッケージ独自 |
+| インポート | 自形式 | 自形式 | VN: canonical/互換 shortcuts、FX: FX shared JSON |
+| VN/FX 形式の取込 | — | — | 参照パッケージで変換（FX は実装、VN は部分） |
 
-VN/FX の export JSON はアプリ名と version を持つ自己記述形式なので、
-W2IN パッケージ側で読み替え可能。Runtime にアプリ名判定を入れない。
+FX の `fx-model.js` は `WingRDPad-FX` shared JSON を正規化し、
+W2IN canonical と FX shared の両方へ書き出せる。Runtime にアプリ名判定は
+入れない。
 
 ## 2.5 プロトコル差
 
@@ -73,3 +77,14 @@ W2IN パッケージ側で読み替え可能。Runtime にアプリ名判定を�
   `untrusted` 経路のみを使う。
 - Binder / LocalSocket の信頼経路。Runtime Core の対象外。
 - VN/FX の内部データ構造そのもの。互換は「操作結果」で評価する。
+- VN/FX の完全なピクセル一致。CSS による機能互換を目標とする。
+
+## 2.7 参照パッケージの状態
+
+| パッケージ | ソース | ビルド | スキーマ | 実機 |
+| --- | --- | --- | --- | --- |
+| `packages/vn` | ◯ | ◯ `dist/vn.w2in` | ◯ | ロック解除待ち |
+| `packages/fx` | ◯ | ◯ `dist/fx.w2in` | ◯ | ロック解除待ち |
+
+VN/FX は Runtime の特別扱いを受けない。どちらも通常の `.w2in` として
+同じ SDK と同じ権限モデルを使う。

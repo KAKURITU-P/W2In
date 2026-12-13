@@ -1,0 +1,58 @@
+{
+  "specVersion": "0.1",
+  "id": "dev.w2in.vn",
+  "name": "W2IN VN Pad",
+  "version": "0.1.0",
+  "entry": "content/index.html",
+  "description": "Functional W2IN port of the WingRDPad-VN interaction model: trackpad with 420 ms hold, tap/flick gestures, preset shortcuts, and a Japanese visual-novel oriented key pad.",
+  "publisher": {
+    "id": "dev.w2in",
+    "name": "W2IN Reference"
+  },
+  "developer": {
+    "name": "W2IN Reference",
+    "url": "https://github.com/KAKURITU-P/W2In"
+  },
+  "permissions": {
+    "required": [
+      {
+        "id": "input.keyboard",
+        "reason": "Visual-novel keys, modifiers, and text input."
+      },
+      {
+        "id": "input.pointer",
+        "reason": "Trackpad movement, clicks, and drag."
+      },
+      {
+        "id": "input.scroll",
+        "reason": "Two-finger scrolling and wheel shortcuts."
+      },
+      {
+        "id": "input.text",
+        "reason": "Send Japanese text to the remote text field."
+      },
+      {
+        "id": "storage.private",
+        "reason": "Save the active VN preset."
+      },
+      {
+        "id": "display.info",
+        "reason": "Follow the host theme and scroll settings."
+      }
+    ],
+    "optional": [
+      {
+        "id": "session.disconnect",
+        "reason": "Close the input transport from the VN pad."
+      }
+    ]
+  },
+  "protocol": {
+    "min": 1,
+    "max": 1
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": {}
+  }
+}

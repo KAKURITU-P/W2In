@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://w2in.dev/schemas/0.1/manifest.schema.json",
   "title": "W2IN package manifest",
-  "description": "manifest.json at the root of a .w2in ZIP. W2IN 0.1 Beta. Unknown properties are currently ignored by the reference runtime; they are allowed here for forward compatibility.",
+  "description": "manifest.json at the root of a .w2in ZIP. W2IN 0.1 Beta. Only specVersion, id, name, version, entry and protocol are structurally required; integrity and permissions are optional. Unknown properties are currently ignored by the reference runtime.",
   "type": "object",
   "required": [
     "specVersion",
@@ -10,8 +10,7 @@
     "name",
     "version",
     "entry",
-    "protocol",
-    "integrity"
+    "protocol"
   ],
   "properties": {
     "specVersion": {
@@ -39,8 +38,8 @@
     "entry": {
       "type": "string",
       "maxLength": 180,
-      "pattern": "^(?!.*(?:^|/)\\.\\.?(?:/|$))content/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\\.html$",
-      "description": "HTML entry point under content/."
+      "pattern": "^(?!manifest\\.json$)(?!META-INF/)(?!\\.w2in/)(?!__w2in/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\\.html$",
+      "description": "HTML entry point declared by the package. It may live at the root or in any safe subdirectory."
     },
     "description": {
       "type": "string",
@@ -65,20 +64,42 @@
       "additionalProperties": true,
       "description": "Self-asserted publisher identity. Not authenticated by the manifest alone."
     },
+    "developer": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 64 },
+        "contact": { "type": "string", "maxLength": 160 },
+        "url": { "type": "string", "maxLength": 200 }
+      },
+      "additionalProperties": true,
+      "description": "Developer-supplied contact information. A claim, not a verified identity."
+    },
     "permissions": {
-      "type": "array",
-      "maxItems": 16,
-      "uniqueItems": true,
-      "items": {
-        "enum": [
-          "input.keyboard",
-          "input.pointer",
-          "input.wheel",
-          "input.display-touch",
-          "storage.presets",
-          "session.disconnect"
-        ]
-      }
+      "description": "Legacy array form means all entries are required. Object form separates required and optional declarations with developer reasons.",
+      "oneOf": [
+        {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/permissionId" }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "array",
+              "maxItems": 16,
+              "items": { "$ref": "#/$defs/permissionEntry" }
+            },
+            "optional": {
+              "type": "array",
+              "maxItems": 16,
+              "items": { "$ref": "#/$defs/permissionEntry" }
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
     },
     "protocol": {
       "type": "object",
@@ -96,10 +117,10 @@
         "algorithm": { "const": "sha256" },
         "files": {
           "type": "object",
-          "description": "Every file under content/ exactly once. The entry must be included.",
+          "description": "Every package file except manifest.json and META-INF/ exactly once. The entry must be included.",
           "minProperties": 1,
           "propertyNames": {
-            "pattern": "^(?!.*(?:^|/)\\.\\.?(?:/|$))content/"
+            "pattern": "^(?!manifest\\.json$)(?!META-INF/)(?!\\.w2in/)(?!__w2in/)(?!.*(?:^|/)\\.\\.?(?:/|$))[^\\u0000]+$"
           },
           "additionalProperties": {
             "type": "string",
@@ -107,8 +128,37 @@
           }
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Optional. If omitted, the package is installable only with explicit user approval and cannot be signed safely."
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "$defs": {
+    "permissionId": {
+      "enum": [
+        "input.keyboard",
+        "input.pointer",
+        "input.scroll",
+        "input.text",
+        "storage.private",
+        "display.info",
+        "input.display-touch",
+        "session.disconnect"
+      ]
+    },
+    "permissionEntry": {
+      "oneOf": [
+        { "$ref": "#/$defs/permissionId" },
+        {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "$ref": "#/$defs/permissionId" },
+            "reason": { "type": "string", "maxLength": 280 }
+          },
+          "additionalProperties": true
+        }
+      ]
+    }
+  }
 }

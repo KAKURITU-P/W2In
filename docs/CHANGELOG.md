@@ -1,5 +1,59 @@
 # CHANGELOG
 
+## 0.1.0-beta.2 — 2026-12-14
+
+権限モデルとパッケージ形式の追加仕様への照合、VN/FX 参照パッケージ、
+テスト専用経路の分離。
+
+### Added
+
+- required / optional 権限と、権限ごとの開発者理由
+  (`permissions: {required, optional}`)。
+- コア権限 `input.scroll`, `input.text`, `storage.private`, `display.info`
+  （旧 `input.wheel`, `storage.presets` を置換）。
+- `developer` manifest 情報。
+- 実効権限 = 宣言 ∩ 承認 ∩ 実装、および前面の実行セッション必須化。
+- 構造化 ack: `PERMISSION_NOT_DECLARED`, `PERMISSION_DENIED`,
+  `PERMISSION_REVOKED`, `NOT_SUPPORTED`, `NOT_CONNECTED`, `NOT_ACTIVE`,
+  `INVALID_ARGUMENT`（詳細は `detail`）。
+- 実行中の権限変更 (`permissions.changed`) と剥奪時の保持入力解放。
+- ランタイム集約セキュリティ通知バナー。
+- 承認 UI: パッケージ指紋、署名検証、鍵指紋の TOFU 連続性、
+  開発者の主張とランタイム検証情報の区別、リスク警告。
+- パッケージごとの WebView origin
+  (`https://p-<hash>.w2in.local`) による origin 単位の分離。
+- ネイティブ JS ダイアログ、ファイル選択、カメラ/マイク、位置情報の拒否。
+- `packages/vn/` と `dist/vn.w2in`。
+- `packages/fx/` と `dist/fx.w2in`。`fx-model.js` は Creator 再利用可能。
+- `docs/12-vn-fx-ports.md`。
+- debug/release source set の `TestHooks`。release にはテスト用 intent 経路が無い。
+
+### Changed
+
+- `integrity` を任意化。署名付きパッケージは integrity 必須。
+- `PackageStore` は package fingerprint をディレクトリと承認に使用。
+- 同梱サンプルは version と fingerprint が変わった場合に再展開。
+- APK versionCode 2 / versionName 0.1.0-beta.2、sample 0.1.1。
+- 検証文書の端末情報を A142 / `Pacman` / Android 16 に修正
+  （LG WING ではない）。シリアル番号を文書から削除。
+- 署名の信頼は中央認証局ではなく、鍵指紋の TOFU ピン留めと
+  更新時の再承認を参照実装とする。
+
+### Fixed
+
+- `session.disconnect` は解放フレームの書き込み完了を待ってから切断する。
+- 切断検出時に台帳を破棄し、`input.released` に `sent:0` を記録する。
+- バックグラウンド中のパッケージタイマーが入力を送れないよう、
+  前面/背面をセッションに反映する。
+
+### Known limitations
+
+- 実 RDP セッションへの最終注入は未検証。
+- 新ランタイムの実機 UI 再検証は端末ロック解除待ち。
+- VN/FX の実機操作互換比較は未実施。
+- 署名の trust provider、鍵ローテーション、失効は未実装。
+- legacy TCP は認証・ack・自動解放を持たない。
+
 ## 0.1.0-beta.1 — 2026-12-14
 
 初回 Beta。仕様・参照実装・実機検証。
@@ -15,20 +69,7 @@
   - WebView サンドボックス、CSP、ローカル配信
   - パッケージ承認、権限表示・剥奪、ログ
 - 公式 JS SDK と TypeScript 定義
-- サンプルパッケージ `dev.w2in.sample` 0.1.0（全 6 権限）
+- サンプルパッケージ `dev.w2in.sample`
 - JSON Schema（manifest / protocol / preset export）と検証スクリプト
 - 実機検証（入力到達、同時押し、長押し、マウス、ホイール、
   切断時の保持入力解放）
-
-### Changed
-
-- `session.disconnect` / `reconnect` / `stop` は、解放フレームの
-  書き込み完了を `InputTransport.flush` で待ってから切断する。
-- legacy adapter に送信完了カウンタを追加し、`flush` を実装。
-
-### Known limitations
-
-- 実 RDP セッションへの最終注入は未検証。
-- 署名の trust anchor、鍵失効、更新ポリシーは未実装。
-- legacy TCP は認証・ack・自動解放を持たない。
-- VN/FX の参照パッケージ移植は次フェーズ。

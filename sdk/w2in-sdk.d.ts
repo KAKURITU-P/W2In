@@ -15,6 +15,8 @@ export interface W2inErrorInfo {
   code: string;
   message: string;
   requestId?: number | string;
+  permission?: string;
+  detail?: string;
 }
 
 export type Ack =
@@ -55,8 +57,20 @@ export interface PackageInfo {
   publisherId: string | null;
   publisherName: string | null;
   manifestSha256: string;
+  packageSha256: string;
   signatureVerified: boolean;
   signerKeyId: string | null;
+}
+
+export interface PermissionDetail {
+  id: string;
+  required: boolean;
+  reason: string | null;
+  runtimeDescription: string;
+  declared: true;
+  supported: boolean;
+  granted: boolean;
+  revoked: boolean;
 }
 
 export interface SessionLimits {
@@ -79,6 +93,9 @@ export interface SessionReady {
   capabilities: string[];
   permissions: string[];
   requestedPermissions: string[];
+  requiredPermissions: string[];
+  optionalPermissions: string[];
+  permissionDetails: PermissionDetail[];
   viewport: Viewport;
   limits: SessionLimits;
   client: { requestedCapabilities: string[] };
@@ -99,6 +116,13 @@ export interface InputReleasedEvent {
   reason: string;
   count: number;
   sent: number;
+}
+
+export interface PermissionsChangedEvent {
+  v: 1;
+  type: "permissions.changed";
+  permissions: string[];
+  revoked: string[];
 }
 
 export interface StorageValueEvent {
@@ -134,6 +158,8 @@ export interface W2inEvents {
   config: DisplayConfig & { v: 1; type: "display.config" };
   transport: TransportStateEvent;
   viewport: Viewport & { v: 1; type: "viewport.changed" };
+  permissions: PermissionsChangedEvent;
+  capabilities: string[];
   released: InputReleasedEvent;
   storage: StorageValueEvent | StorageAckEvent;
   error: W2inErrorEvent;
@@ -149,9 +175,12 @@ export interface W2inApi {
   readonly display: DisplayConfig | null;
   readonly transport: TransportState;
   readonly viewport: Viewport | null;
+  readonly permissions: string[];
+  readonly capabilities: string[];
   readonly heldModifiers: number[];
 
   isExtended(code: ScanCode): boolean;
+  hasPermission(id: string): boolean;
 
   on<K extends keyof W2inEvents>(
     type: K,

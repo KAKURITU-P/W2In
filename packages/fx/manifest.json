@@ -1,0 +1,62 @@
+{
+  "specVersion": "0.1",
+  "id": "dev.w2in.fx",
+  "name": "W2IN FX Pad",
+  "version": "0.1.0",
+  "entry": "content/index.html",
+  "description": "Functional W2IN port of the WingRDPad-FX grid model: 20x24 grid, system rows, multi-entry buttons, trackpad and trackpad-scroll modes, and FX shared-JSON preset import. The grid and preset modules are reusable by W2IN Creator.",
+  "publisher": {
+    "id": "dev.w2in",
+    "name": "W2IN Reference"
+  },
+  "developer": {
+    "name": "W2IN Reference",
+    "url": "https://github.com/KAKURITU-P/W2In"
+  },
+  "permissions": {
+    "required": [
+      {
+        "id": "input.keyboard",
+        "reason": "Grid keys, modifiers, and macros."
+      },
+      {
+        "id": "input.pointer",
+        "reason": "Trackpad movement and mouse buttons."
+      },
+      {
+        "id": "input.scroll",
+        "reason": "Trackpad scroll mode and wheel actions."
+      },
+      {
+        "id": "input.text",
+        "reason": "Text entries and the text input field."
+      },
+      {
+        "id": "storage.private",
+        "reason": "Save the FX grid preset."
+      },
+      {
+        "id": "display.info",
+        "reason": "Follow host theme, layout, and scroll settings."
+      }
+    ],
+    "optional": [
+      {
+        "id": "input.display-touch",
+        "reason": "The FX system row can toggle display touch."
+      },
+      {
+        "id": "session.disconnect",
+        "reason": "Close the input transport from the FX pad."
+      }
+    ]
+  },
+  "protocol": {
+    "min": 1,
+    "max": 1
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": {}
+  }
+}

@@ -25,8 +25,9 @@ class PackageStore(private val context: Context) {
         val manifest: W2inManifest,
         val identity: PackageIdentity,
         val signature: SignatureInfo,
+        /** Where the package came from, when the runtime knows it. */
+        val source: String?,
     ) {
-        val contentDirectory: File get() = File(directory, "content")
         val entryFile: File get() = File(directory, manifest.entry)
     }
 
@@ -34,30 +35,39 @@ class PackageStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("w2in_packages", Context.MODE_PRIVATE)
 
     fun installBundledSampleIfNeeded() {
-        if (findById("dev.w2in.sample") != null) return
         val bytes = context.assets.open("sample.w2in").use { it.readBytes() }
-        install(bytes)
+        val bundled = PackageReader.read(bytes)
+        val existing = findById(bundled.manifest.id)
+        if (existing != null &&
+            existing.manifest.version == bundled.manifest.version &&
+            existing.identity.packageSha256 == bundled.packageSha256
+        ) {
+            return
+        }
+        install(bytes, "bundled asset: sample.w2in")
     }
 
-    fun install(bytes: ByteArray): Installed {
+    fun install(bytes: ByteArray, source: String? = null): Installed {
         val loaded = PackageReader.read(bytes)
-        val sha = loaded.manifestSha256
+        val sha = loaded.packageSha256
         val id = loaded.manifest.id
         val target = File(File(root, id), sha)
 
         if (!target.isDirectory) {
             val staging = File(root, ".staging/${UUID.randomUUID()}")
             try {
-                val contentRoot = File(staging, "content")
                 for ((path, data) in loaded.files) {
-                    if (!path.startsWith("content/")) continue
                     val file = File(staging, path)
                     file.parentFile?.mkdirs()
                     file.writeBytes(data)
                 }
-                check(contentRoot.isDirectory) { "package has no content directory" }
-                File(staging, "manifest.json").writeBytes(loaded.manifestBytes)
-                File(staging, "signature.json").writeText(signatureJson(loaded.signature).toString())
+                check(File(staging, loaded.manifest.entry).isFile) { "package entry is missing" }
+                // Runtime metadata is kept out of the HTML-visible package root.
+                val meta = File(staging, ".w2in").apply { mkdirs() }
+                File(meta, "manifest.json").writeBytes(loaded.manifestBytes)
+                File(meta, "package.sha256").writeText(loaded.packageSha256)
+                File(meta, "signature.json").writeText(signatureJson(loaded.signature).toString())
+                source?.let { File(meta, "source.txt").writeText(it) }
                 target.parentFile?.mkdirs()
                 if (!staging.renameTo(target)) {
                     staging.copyRecursively(target, overwrite = true)
@@ -105,13 +115,18 @@ class PackageStore(private val context: Context) {
         }
     }
 
+    private fun metadata(directory: File, name: String): File {
+        val nested = File(File(directory, ".w2in"), name)
+        return if (nested.isFile) nested else File(directory, name)
+    }
+
     private fun readInstalled(directory: File): Installed? {
         return try {
-            val manifestBytes = File(directory, "manifest.json").readBytes()
+            val manifestBytes = metadata(directory, "manifest.json").readBytes()
             val manifest = ManifestParser.parse(manifestBytes)
             if (!File(directory, manifest.entry).isFile) return null
             val signatureJson = try {
-                JSONObject(File(directory, "signature.json").readText())
+                JSONObject(metadata(directory, "signature.json").readText())
             } catch (_: Exception) {
                 JSONObject()
             }
@@ -122,17 +137,29 @@ class PackageStore(private val context: Context) {
                 publicKeyBase64 = signatureJson.optString("publicKey").takeIf { it.isNotBlank() },
                 algorithm = signatureJson.optString("algorithm").takeIf { it.isNotBlank() },
             )
+            val manifestSha256 = dev.w2in.core.sha256Hex(manifestBytes)
+            val packageSha256 = try {
+                metadata(directory, "package.sha256").readText().trim()
+            } catch (_: Exception) {
+                manifestSha256
+            }
             val identity = PackageIdentity(
                 id = manifest.id,
                 name = manifest.name,
                 version = manifest.version,
                 publisherId = manifest.publisher?.id,
                 publisherName = manifest.publisher?.name,
-                manifestSha256 = dev.w2in.core.sha256Hex(manifestBytes),
+                manifestSha256 = manifestSha256,
+                packageSha256 = packageSha256,
                 signatureVerified = signature.verified,
                 signerKeyId = signature.keyId,
             )
-            Installed(directory, manifest, identity, signature)
+            val source = try {
+                metadata(directory, "source.txt").readText().takeIf { it.isNotBlank() }
+            } catch (_: Exception) {
+                null
+            }
+            Installed(directory, manifest, identity, signature, source)
         } catch (_: Exception) {
             null
         }

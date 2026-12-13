@@ -2,21 +2,53 @@
   "specVersion": "0.1",
   "id": "dev.w2in.sample",
   "name": "W2IN Sample Pad",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "entry": "content/index.html",
-  "description": "Reference input pad demonstrating keyboard, pointer, wheel, text, storage, and cleanup behaviour.",
+  "description": "Reference input pad demonstrating keyboard, pointer, scroll, text, private storage, display information, and cleanup behaviour.",
   "publisher": {
     "id": "dev.w2in",
     "name": "W2IN Reference"
   },
-  "permissions": [
-    "input.keyboard",
-    "input.pointer",
-    "input.wheel",
-    "input.display-touch",
-    "storage.presets",
-    "session.disconnect"
-  ],
+  "developer": {
+    "name": "W2IN Reference",
+    "url": "https://github.com/KAKURITU-P/W2In"
+  },
+  "permissions": {
+    "required": [
+      {
+        "id": "input.keyboard",
+        "reason": "Every key on the sample pad, including modifiers and long-press repeat."
+      },
+      {
+        "id": "input.pointer",
+        "reason": "Trackpad movement, left/right clicks, and drag gestures."
+      },
+      {
+        "id": "input.scroll",
+        "reason": "Two-finger scrolling on the trackpad."
+      },
+      {
+        "id": "input.text",
+        "reason": "The text field sends printable Unicode text."
+      },
+      {
+        "id": "storage.private",
+        "reason": "Save and load the sample preset."
+      },
+      {
+        "id": "display.info",
+        "reason": "Adapt the pad to the host theme, layout, and scroll settings."
+      },
+      {
+        "id": "input.display-touch",
+        "reason": "The sample includes the host display-touch toggle."
+      },
+      {
+        "id": "session.disconnect",
+        "reason": "The cleanup test releases held input and disconnects the transport."
+      }
+    ]
+  },
   "protocol": {
     "min": 1,
     "max": 1

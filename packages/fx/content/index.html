@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="color-scheme" content="dark light">
+  <title>W2IN FX Pad</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="/__w2in/sdk.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">W2IN <span>FX Pad</span></div>
+    <div id="transport" class="pill">TCP: --</div>
+    <div id="web" class="pill">web: --</div>
+    <button id="preset-open" class="ghost" type="button">Preset</button>
+    <button id="edit-toggle" class="ghost" type="button">Edit</button>
+    <button id="help" class="ghost" type="button">Help</button>
+    <button id="disconnect" class="danger" type="button">Disc</button>
+  </header>
+
+  <div id="system-row" class="system-row" aria-label="FX system rows"></div>
+
+  <main class="fx-main">
+    <div id="grid-wrap" class="grid-wrap">
+      <div id="grid" class="grid" aria-label="FX 20 by 24 grid"></div>
+      <div id="trackpad-overlay" class="trackpad-overlay" hidden>
+        <div class="overlay-hint">Trackpad mode: tap=click / drag=move / long press=drag button</div>
+        <div id="overlay-cursor" class="overlay-cursor"></div>
+      </div>
+    </div>
+
+    <div class="textrow">
+      <input id="text" type="text" maxlength="64" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="Text entry (BMP, 64 chars)">
+      <button id="send-text" class="primary" type="button">Send</button>
+    </div>
+  </main>
+
+  <dialog id="preset-dialog" class="dialog">
+    <form method="dialog">
+      <h2>FX preset</h2>
+      <p class="muted">FX shared JSON を取り込めます。W2IN canonical / FX shared の両方を書き出せます。</p>
+      <textarea id="preset-text" spellcheck="false"></textarea>
+      <menu>
+        <button id="preset-export-w2in" value="w2in" type="button">Export W2IN</button>
+        <button id="preset-export-fx" value="fx" type="button">Export FX</button>
+        <button id="preset-import" value="import" type="button" class="primary">Import</button>
+        <button value="close" type="submit">Close</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="button-dialog" class="dialog">
+    <form method="dialog">
+      <h2 id="button-title">Edit button</h2>
+      <label class="field">Label
+        <input id="edit-label" type="text" maxlength="24" autocomplete="off">
+      </label>
+      <div id="entry-editors"></div>
+      <menu>
+        <button id="edit-delete" value="delete" type="button" class="danger">Delete</button>
+        <button id="edit-save" value="save" type="button" class="primary">Save</button>
+        <button value="cancel" type="submit">Cancel</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="disconnect-dialog" class="dialog">
+    <form method="dialog">
+      <p>入力セッションを切断します。続行しますか？</p>
+      <menu>
+        <button value="cancel" type="submit">Cancel</button>
+        <button value="confirm" class="danger" type="submit">切断</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="help-dialog" class="dialog">
+    <form method="dialog">
+      <h2>FX Pad</h2>
+      <p>WingRDPad-FX の 20×24 グリッド、上 2 行のシステム領域、ボタンあたり最大 3 エントリ、Trackpad / Trackpad Scroll を W2IN SDK だけで再現した参照パッケージです。</p>
+      <ul>
+        <li>Tap: entry 1 / long press: entry 2 / double tap: entry 3。</li>
+        <li>Edit を有効にすると、グリッドのボタンを編集できます。</li>
+        <li>TRACKPAD / SCROLL はシステム行で切り替えます。</li>
+        <li><code>fx-model.js</code> は DOM 非依存で、W2IN Creator から再利用できます。</li>
+      </ul>
+      <menu><button value="close" type="submit">Close</button></menu>
+    </form>
+  </dialog>
+
+  <footer id="log" class="log" aria-live="polite"></footer>
+
+  <script src="fx-model.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

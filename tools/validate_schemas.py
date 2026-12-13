@@ -2,7 +2,9 @@
 """Validate W2IN schemas against the built sample and protocol examples.
 
 Usage:
-    python tools/validate_schemas.py [dist/sample.w2in]
+    python tools/validate_schemas.py [package.w2in ...]
+
+With no arguments, validates every dist/*.w2in that exists.
 
 Requires: pip install jsonschema
 This is a development check; the reference runtime performs its own validation.
@@ -38,18 +40,23 @@ def check(label: str, schema: dict, instance: object) -> None:
 
 
 def main() -> None:
-    package = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "sample.w2in"
+    packages = [Path(arg) for arg in sys.argv[1:]]
+    if not packages:
+        packages = sorted((ROOT / "dist").glob("*.w2in"))
+    if not packages:
+        raise SystemExit("no .w2in packages found")
     manifest_schema = load("manifest.schema.json")
     protocol_schema = load("protocol.schema.json")
     preset_schema = load("preset-export.schema.json")
 
-    with zipfile.ZipFile(package) as archive:
-        manifest = json.loads(archive.read("manifest.json"))
-    check(f"manifest {package.name}", manifest_schema, manifest)
+    for package in packages:
+        with zipfile.ZipFile(package) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+        check(f"manifest {package.name}", manifest_schema, manifest)
 
     messages = [
         {"v": 1, "type": "client.hello", "protocolVersion": 1,
-         "capabilities": ["input.keyboard", "text.unicode"]},
+         "capabilities": ["text.unicode", "pointer.relative", "wheel.axis"]},
         {"v": 1, "type": "key.down", "code": 42, "extended": False},
         {"v": 1, "type": "key.tap", "code": 30},
         {"v": 1, "type": "text", "text": "W2IN"},
@@ -60,12 +67,27 @@ def main() -> None:
         {"v": 1, "type": "session.disconnect"},
         {"v": 1, "type": "transport.state", "state": "connected", "detail": None},
         {"v": 1, "type": "input.released", "reason": "blur", "count": 2, "sent": 2},
-        {"v": 1, "type": "error", "code": "permission_denied", "message": "denied"},
+        {"v": 1, "type": "permissions.changed",
+         "permissions": ["input.keyboard"], "revoked": ["input.pointer"]},
+        {"v": 1, "type": "error", "code": "PERMISSION_DENIED",
+         "permission": "input.keyboard", "message": "denied"},
+        {"v": 1, "type": "error", "code": "INVALID_ARGUMENT",
+         "detail": "invalid_scancode", "message": "bad code"},
         {"v": 1, "type": "session.ready", "sessionId": "s", "protocolVersion": 1,
          "specVersion": "0.1",
-         "package": {"id": "dev.w2in.sample", "name": "Sample", "version": "0.1.0"},
+         "package": {"id": "dev.w2in.sample", "name": "Sample", "version": "0.1.1",
+                     "packageSha256": "0" * 64},
          "transport": {"kind": "legacy-tcp-v1", "state": "connected"},
-         "capabilities": ["input.keyboard"], "permissions": ["input.keyboard"],
+         "capabilities": ["input.keyboard", "text.unicode"],
+         "permissions": ["input.keyboard"],
+         "requestedPermissions": ["input.keyboard"],
+         "requiredPermissions": ["input.keyboard"],
+         "optionalPermissions": [],
+         "permissionDetails": [{
+             "id": "input.keyboard", "required": True, "reason": "keys",
+             "runtimeDescription": "Generate keyboard events.", "declared": True,
+             "supported": True, "granted": True, "revoked": False,
+         }],
          "viewport": {"widthCss": 400, "heightCss": 800, "devicePixelRatio": 2.5,
                       "densityDpi": 420, "orientation": "portrait", "displayId": 0}},
     ]

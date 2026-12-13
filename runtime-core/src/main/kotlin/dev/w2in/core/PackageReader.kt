@@ -18,6 +18,7 @@ data class LoadedPackage(
     val manifest: W2inManifest,
     val manifestBytes: ByteArray,
     val manifestSha256: String,
+    val packageSha256: String,
     val files: Map<String, ByteArray>,
     val signature: SignatureInfo,
 ) {
@@ -29,6 +30,7 @@ data class LoadedPackage(
             publisherId = manifest.publisher?.id,
             publisherName = manifest.publisher?.name,
             manifestSha256 = manifestSha256,
+            packageSha256 = packageSha256,
             signatureVerified = signature.verified,
             signerKeyId = signature.keyId,
         )
@@ -63,15 +65,23 @@ object PackageReader {
         val manifestBytes = files[MANIFEST]
             ?: throw PackageFormatException("manifest.json is missing")
         val manifest = ManifestParser.parse(manifestBytes)
+        if (!files.containsKey(manifest.entry)) {
+            throw PackageFormatException("entry is missing: ${manifest.entry}")
+        }
 
         validateAllowedLayout(files)
         verifyIntegrity(files, manifest)
         val signature = verifySignature(files, manifestBytes)
+        if (signature.present && manifest.integrity == null) {
+            // A signature over the manifest alone does not protect the content files.
+            throw PackageFormatException("signed packages must declare integrity")
+        }
 
         return LoadedPackage(
             manifest = manifest,
             manifestBytes = manifestBytes,
             manifestSha256 = sha256Hex(manifestBytes),
+            packageSha256 = sha256Hex(bytes),
             files = files.filterKeys { it != MANIFEST && !it.startsWith("META-INF/") },
             signature = signature,
         )
@@ -122,28 +132,28 @@ object PackageReader {
 
     private fun validateAllowedLayout(files: Map<String, ByteArray>) {
         for (name in files.keys) {
-            val allowed = name == MANIFEST ||
-                name.startsWith("content/") ||
-                name.startsWith("META-INF/")
-            if (!allowed) throw PackageFormatException("unexpected package path: $name")
-        }
-        if (files.keys.none { it.startsWith("content/") }) {
-            throw PackageFormatException("package has no content/ files")
+            // .w2in/ is runtime metadata; __w2in/ is the runtime-served SDK namespace.
+            if (name.startsWith(".w2in/") || name.startsWith("__w2in/")) {
+                throw PackageFormatException("reserved package path: $name")
+            }
         }
     }
 
     private fun verifyIntegrity(files: Map<String, ByteArray>, manifest: W2inManifest) {
-        val actualContent = files.keys.filter { it.startsWith("content/") }.toSet()
-        val declared = manifest.integrity.files.keys
+        val integrity = manifest.integrity ?: return
+        val actualContent = files.keys
+            .filterNot { it == MANIFEST || it.startsWith("META-INF/") }
+            .toSet()
+        val declared = integrity.files.keys
         if (actualContent != declared) {
             val missing = actualContent - declared
             val extra = declared - actualContent
             throw PackageFormatException(
-                "integrity.files must list every content file " +
+                "integrity.files must list every package file " +
                     "(missing=${missing.take(3)}, unknown=${extra.take(3)})"
             )
         }
-        for ((path, expected) in manifest.integrity.files) {
+        for ((path, expected) in integrity.files) {
             val data = files[path] ?: throw PackageFormatException("missing file: $path")
             if (sha256Hex(data) != expected) {
                 throw PackageFormatException("integrity mismatch: $path")

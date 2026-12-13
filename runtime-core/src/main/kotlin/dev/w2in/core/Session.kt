@@ -5,10 +5,35 @@ import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 
+enum class SecurityNoticeKind {
+    /** The package used an operation it never declared in its manifest. */
+    UNDECLARED_CAPABILITY,
+
+    /** The package declared the operation, but the user has not approved it. */
+    DECLARED_BUT_DENIED,
+
+    /** The user approved the operation earlier and then revoked it. */
+    REVOKED,
+
+    /** The runtime or transport does not implement the operation. */
+    UNSUPPORTED,
+
+    /** Ordinary connection or lifecycle state, not a security decision. */
+    LIFECYCLE,
+}
+
+data class SecurityNotice(
+    val kind: SecurityNoticeKind,
+    val permission: String?,
+    val message: String,
+)
+
 class SessionException(
     val code: String,
     message: String,
     val requestId: Any? = null,
+    val permission: String? = null,
+    val detail: String? = null,
 ) : Exception(message)
 
 /**
@@ -17,11 +42,15 @@ class SessionException(
  * - WebView / SDK からのメッセージを検証し、権限と押下台帳を適用する。
  * - 実際の入力送出は [InputTransport] に委譲する（Beta では LegacyTcpTransport）。
  * - RDP 資格情報には一切触れない。Display の設定は config として受け取るだけ。
+ *
+ * 権限の実効値は「パッケージ宣言 ∩ ユーザー承認 ∩ ランタイム実装」。
+ * さらに入力の送出には有効な実行セッション（hello 済み・前面・停止していない）
+ * を必要とする。
  */
 class W2inSession(
     private val identity: PackageIdentity,
-    requestedPermissions: Set<W2inPermission>,
-    grantedPermissions: Set<W2inPermission>,
+    declaredPermissions: List<PermissionRequest>,
+    approvedPermissions: Set<W2inPermission>,
     private val transport: InputTransport,
     private val storage: PackageStorage,
     private val listener: Listener,
@@ -33,11 +62,28 @@ class W2inSession(
         fun toWeb(message: JSONObject)
         fun onTransportState(state: TransportState, detail: String?)
         fun onLog(level: String, message: String)
+
+        /**
+         * ランタイムが単独でユーザーへ出せるセキュリティ通知。
+         * 実装は集約・間引きを行うこと。権限付与ダイアログを自動で出してはならない。
+         */
+        fun onSecurityNotice(notice: SecurityNotice) {}
     }
 
     private val sessionId: String = UUID.randomUUID().toString()
-    private val requested: Set<W2inPermission> = requestedPermissions.toSet()
-    private val granted: Set<W2inPermission> = grantedPermissions.intersect(requested)
+
+    private val declarationOrder: List<W2inPermission> =
+        declaredPermissions.map { it.permission }.distinct()
+    private val declared: Map<W2inPermission, PermissionRequest> =
+        declaredPermissions.associateBy { it.permission }
+
+    @Volatile
+    private var granted: Set<W2inPermission> =
+        approvedPermissions.intersect(declared.keys).toSet()
+
+    @Volatile
+    private var revoked: Set<W2inPermission> = emptySet()
+
     private val ledger = InputLedger()
 
     @Volatile
@@ -50,6 +96,12 @@ class W2inSession(
     private var webReady = false
 
     @Volatile
+    private var active = false
+
+    @Volatile
+    private var foreground = true
+
+    @Volatile
     private var stopped = false
 
     private var tokenBucket = W2in.MESSAGE_BURST.toDouble()
@@ -59,7 +111,21 @@ class W2inSession(
         override fun onState(state: TransportState, detail: String?) {
             if (state == TransportState.DISCONNECTED) {
                 // 送れないので台帳だけ破棄する。再接続時に押下を再生しない（安全側）。
-                ledger.clear()
+                val held = synchronized(this@W2inSession) {
+                    val count = ledger.heldKeyCount + ledger.heldButtonCount
+                    ledger.clear()
+                    count
+                }
+                if (held > 0) {
+                    emit(
+                        "input.released",
+                        JSONObject()
+                            .put("reason", "transport.disconnected")
+                            .put("count", held)
+                            .put("sent", 0),
+                    )
+                    listener.onLog("warn", "discarded $held held input(s) after transport loss")
+                }
             }
             listener.onTransportState(state, detail)
             emit(
@@ -73,7 +139,9 @@ class W2inSession(
 
         override fun onConfig(config: DisplayConfig) {
             displayConfig = config
-            emit("display.config", configToJson(config))
+            if (W2inPermission.DISPLAY_INFO in granted) {
+                emit("display.config", configToJson(config))
+            }
         }
     }
 
@@ -101,6 +169,8 @@ class W2inSession(
 
     fun isWebReady(): Boolean = webReady
 
+    fun isActive(): Boolean = active && foreground && !stopped
+
     fun transportState(): TransportState = transport.state
 
     fun setViewport(next: Viewport) {
@@ -108,10 +178,50 @@ class W2inSession(
         emit("viewport.changed", viewportToJson(next))
     }
 
-    fun availableCapabilities(): List<String> {
-        val supported = Capabilities.native.toSet()
-        return requested.map { it.wire }.filter { it in supported }.sorted()
+    /**
+     * アプリの前面/背面を反映する。背面では入力を解放し、以後の送出を拒否する。
+     * RDP セッションや WebView は維持する。
+     */
+    fun setForeground(value: Boolean) {
+        if (foreground == value) return
+        foreground = value
+        if (!value) releaseAll("background")
     }
+
+    fun grantedPermissions(): Set<W2inPermission> = granted
+
+    fun revokedPermissions(): Set<W2inPermission> = revoked
+
+    /**
+     * 実行中の許可を更新する（剥奪・再許可）。剥奪時は保持入力を解放する。
+     * セッションの再作成は不要。
+     */
+    fun updateGrants(next: Set<W2inPermission>) {
+        synchronized(this) {
+            val oldGranted = granted
+            val sanitized = next.intersect(declared.keys).toSet()
+            val removed = oldGranted - sanitized
+            granted = sanitized
+            revoked = (revoked + removed) - sanitized
+            if (removed.any { it.controlsInput() }) {
+                releaseAll("permission revoked")
+            }
+            if (W2inPermission.DISPLAY_INFO in sanitized &&
+                W2inPermission.DISPLAY_INFO !in oldGranted
+            ) {
+                displayConfig?.let { emit("display.config", configToJson(it)) }
+            }
+            emit(
+                "permissions.changed",
+                JSONObject()
+                    .put("permissions", JSONArray(sanitized.map { it.wire }.sorted()))
+                    .put("revoked", JSONArray(revoked.map { it.wire }.sorted())),
+            )
+        }
+    }
+
+    fun availableCapabilities(): List<String> =
+        (Capabilities.native + "transport.${transport.kind}").distinct().sorted()
 
     /** WebView の準備完了時に呼ぶ。client.hello 前でも state を確認できる。 */
     fun snapshot(): JSONObject = sessionReady(JSONObject())
@@ -119,10 +229,11 @@ class W2inSession(
     fun stop(reason: String) {
         if (stopped) return
         stopped = true
+        active = false
+        webReady = false
         releaseAll(reason)
         transport.flush(1000)
         transport.stop()
-        webReady = false
         listener.onLog("info", "session stopped: $reason")
     }
 
@@ -152,7 +263,7 @@ class W2inSession(
      */
     fun handleWebMessage(raw: String): JSONObject = synchronized(this) {
         try {
-            if (stopped) throw SessionException("session_closed", "session is closed")
+            if (stopped) throw SessionException("NOT_ACTIVE", "session is closed")
             val rawBytes = raw.toByteArray(StandardCharsets.UTF_8)
             if (rawBytes.size > W2in.MAX_WEB_MESSAGE_BYTES) {
                 throw SessionException("message_too_large", "message exceeds the size limit")
@@ -178,11 +289,19 @@ class W2inSession(
 
             when (type) {
                 "client.hello" -> handleHello(message)
-                "client.bye" -> releaseAll("client.bye")
+                "client.bye" -> {
+                    releaseAll("client.bye")
+                    active = false
+                    webReady = false
+                }
+                // Releasing input is always safe, even before hello or after revocation.
+                "input.releaseAll" -> releaseAll("web request")
+                "ping" -> {
+                    if (!webReady) throw SessionException("handshake_required", "send client.hello first")
+                    emit("pong", JSONObject().put("t", message.opt("t") ?: 0L))
+                }
                 else -> {
-                    if (!webReady) {
-                        throw SessionException("handshake_required", "send client.hello first")
-                    }
+                    requireActiveSession()
                     handleInput(type, message)
                 }
             }
@@ -192,13 +311,16 @@ class W2inSession(
                 .put("code", e.code)
                 .put("message", e.message ?: e.code)
             if (e.requestId != null) error.put("requestId", e.requestId)
+            if (e.permission != null) error.put("permission", e.permission)
+            if (e.detail != null) error.put("detail", e.detail)
             emit("error", error)
             listener.onLog("warn", "rejected ${e.code}: ${e.message}")
             JSONObject().put("ok", false).put("error", error)
         } catch (e: InputLimitException) {
             val error = JSONObject()
-                .put("code", "input_limit")
+                .put("code", "INVALID_ARGUMENT")
                 .put("message", e.message ?: "input limit reached")
+                .put("detail", "input_limit")
             emit("error", error)
             JSONObject().put("ok", false).put("error", error)
         } catch (e: Exception) {
@@ -211,6 +333,7 @@ class W2inSession(
     }
 
     private fun handleHello(message: JSONObject) {
+        if (stopped) throw SessionException("NOT_ACTIVE", "session is closed")
         val version = message.optInt("protocolVersion", -1)
         if (version != W2in.PROTOCOL_VERSION) {
             throw SessionException(
@@ -222,8 +345,17 @@ class W2inSession(
             throw SessionException("handshake_duplicate", "client.hello was already sent")
         }
         webReady = true
+        active = true
         emit("session.ready", sessionReady(message))
         listener.onLog("info", "web client hello accepted")
+    }
+
+    private fun requireActiveSession() {
+        if (stopped) throw SessionException("NOT_ACTIVE", "session is closed")
+        if (!webReady) throw SessionException("handshake_required", "send client.hello first")
+        if (!active || !foreground) {
+            throw SessionException("NOT_ACTIVE", "input is not active in the foreground")
+        }
     }
 
     private fun sessionReady(hello: JSONObject): JSONObject {
@@ -240,13 +372,28 @@ class W2inSession(
                     .put("publisherId", identity.publisherId ?: JSONObject.NULL)
                     .put("publisherName", identity.publisherName ?: JSONObject.NULL)
                     .put("manifestSha256", identity.manifestSha256)
+                    .put("packageSha256", identity.packageSha256)
                     .put("signatureVerified", identity.signatureVerified)
                     .put("signerKeyId", identity.signerKeyId ?: JSONObject.NULL),
             )
-            .put("transport", JSONObject().put("kind", transport.kind).put("state", transport.state.name.lowercase()))
+            .put(
+                "transport",
+                JSONObject()
+                    .put("kind", transport.kind)
+                    .put("state", transport.state.name.lowercase()),
+            )
             .put("capabilities", JSONArray(availableCapabilities()))
             .put("permissions", JSONArray(granted.map { it.wire }.sorted()))
-            .put("requestedPermissions", JSONArray(requested.map { it.wire }.sorted()))
+            .put("requestedPermissions", JSONArray(declared.keys.map { it.wire }.sorted()))
+            .put(
+                "requiredPermissions",
+                JSONArray(declarationOrder.filter { declared[it]?.required == true }.map { it.wire }),
+            )
+            .put(
+                "optionalPermissions",
+                JSONArray(declarationOrder.filter { declared[it]?.required == false }.map { it.wire }),
+            )
+            .put("permissionDetails", permissionDetailsJson())
             .put("viewport", viewportToJson(viewport))
             .put(
                 "limits",
@@ -258,9 +405,36 @@ class W2inSession(
                     .put("maxWheel", W2in.MAX_WHEEL)
                     .put("maxStorageValue", W2in.MAX_STORAGE_VALUE),
             )
-            .put("client", JSONObject().put("requestedCapabilities", hello.optJSONArray("capabilities") ?: JSONArray()))
-        displayConfig?.let { body.put("display", configToJson(it)) }
+            .put(
+                "client",
+                JSONObject().put(
+                    "requestedCapabilities",
+                    hello.optJSONArray("capabilities") ?: JSONArray(),
+                ),
+            )
+        if (displayConfig != null && W2inPermission.DISPLAY_INFO in granted) {
+            body.put("display", configToJson(displayConfig!!))
+        }
         return body
+    }
+
+    private fun permissionDetailsJson(): JSONArray {
+        val array = JSONArray()
+        for (permission in declarationOrder) {
+            val request = declared[permission] ?: continue
+            val item = JSONObject()
+                .put("id", permission.wire)
+                .put("required", request.required)
+                .put("runtimeDescription", permission.runtimeDescription)
+                .put("declared", true)
+                .put("supported", Capabilities.supports(permission))
+                .put("granted", permission in granted)
+                .put("revoked", permission in revoked)
+            if (request.reason.isBlank()) item.put("reason", JSONObject.NULL)
+            else item.put("reason", request.reason)
+            array.put(item)
+        }
+        return array
     }
 
     private fun handleInput(type: String, message: JSONObject) {
@@ -289,7 +463,7 @@ class W2inSession(
                 val code = readScanCode(message)
                 val extended = message.optBoolean("extended", false)
                 if (ledger.isKeyHeld(code, extended)) {
-                    throw SessionException("key_already_held", "key is already held")
+                    throw invalid("key_already_held", "key is already held")
                 }
                 ledger.keyDown(code, extended)
                 if (!transport.send(InputEvent.Key(code, true, extended))) {
@@ -301,16 +475,22 @@ class W2inSession(
                 }
             }
             "text" -> {
-                requirePermission(W2inPermission.INPUT_KEYBOARD)
+                requirePermission(W2inPermission.INPUT_TEXT)
                 val text = message.optString("text", "")
-                if (text.isEmpty()) throw SessionException("empty_text", "text is empty")
+                if (text.isEmpty()) throw invalid("empty_text", "text is empty")
                 val codePoints = text.codePoints().toArray()
                 if (codePoints.size > W2in.MAX_TEXT_CODE_POINTS) {
-                    throw SessionException("text_too_long", "text exceeds ${W2in.MAX_TEXT_CODE_POINTS} characters")
+                    throw invalid(
+                        "text_too_long",
+                        "text exceeds ${W2in.MAX_TEXT_CODE_POINTS} characters",
+                    )
                 }
                 for (codePoint in codePoints) {
                     if (codePoint > 0xFFFF || codePoint < 0x20) {
-                        throw SessionException("text_unsupported", "only printable BMP characters are supported")
+                        throw invalid(
+                            "text_unsupported",
+                            "only printable BMP characters are supported",
+                        )
                     }
                 }
                 for (codePoint in codePoints) {
@@ -339,12 +519,12 @@ class W2inSession(
                 requirePermission(W2inPermission.INPUT_POINTER)
                 val button = readButton(message)
                 if (ledger.isButtonHeld(button)) {
-                    throw SessionException("button_already_held", "button is already held")
+                    throw invalid("button_already_held", "button is already held")
                 }
                 if (!transport.send(InputEvent.PointerClick(button))) unavailable()
             }
             "wheel" -> {
-                requirePermission(W2inPermission.INPUT_WHEEL)
+                requirePermission(W2inPermission.INPUT_SCROLL)
                 val dx = readWheel(message, "dx")
                 val dy = readWheel(message, "dy")
                 if (!transport.send(InputEvent.Wheel(dx, dy))) unavailable()
@@ -354,24 +534,21 @@ class W2inSession(
                 val enabled = message.optBoolean("enabled", true)
                 if (!transport.send(InputEvent.DisplayTouch(enabled))) unavailable()
             }
-            "input.releaseAll" -> releaseAll("web request")
             "session.disconnect" -> {
                 requirePermission(W2inPermission.SESSION_DISCONNECT)
                 releaseAll("session.disconnect")
                 transport.send(InputEvent.Disconnect)
-                // 送信キューを閉じる前に release と disconnect を書き切る。
-                transport.flush(1000)
-                transport.stop()
+                // stop() flushes the release + disconnect frames before closing.
+                stop("session.disconnect")
             }
             "storage.get" -> handleStorageGet(message)
             "storage.set" -> handleStorageSet(message)
-            "ping" -> emit("pong", JSONObject().put("t", message.optLong("t", 0L)))
             else -> throw SessionException("unknown_message_type", "unknown message type: $type")
         }
     }
 
     private fun handleStorageGet(message: JSONObject) {
-        requirePermission(W2inPermission.STORAGE_PRESETS)
+        requirePermission(W2inPermission.STORAGE_PRIVATE)
         val requestId = readRequestId(message)
         val key = readStorageKey(message)
         val value = storage.get(key)
@@ -385,34 +562,34 @@ class W2inSession(
     }
 
     private fun handleStorageSet(message: JSONObject) {
-        requirePermission(W2inPermission.STORAGE_PRESETS)
+        requirePermission(W2inPermission.STORAGE_PRIVATE)
         val requestId = readRequestId(message)
         val key = readStorageKey(message)
         val value = message.optString("value", "")
         if (value.toByteArray(StandardCharsets.UTF_8).size > W2in.MAX_STORAGE_VALUE) {
-            throw SessionException("storage_value_too_large", "storage value is too large", requestId)
+            throw invalid("storage_value_too_large", "storage value is too large", requestId)
         }
         val ok = storage.put(key, value)
         emit("storage.ack", JSONObject().put("requestId", requestId).put("ok", ok).put("key", key))
-        if (!ok) throw SessionException("storage_full", "storage limit reached", requestId)
+        if (!ok) throw invalid("storage_full", "storage limit reached", requestId)
     }
 
     private fun readScanCode(message: JSONObject): Int {
         val code = message.optInt("code", -1)
-        if (code !in 0..0x7F) throw SessionException("invalid_scancode", "code must be 0..127")
+        if (code !in 0..0x7F) throw invalid("invalid_scancode", "code must be 0..127")
         return code
     }
 
     private fun readButton(message: JSONObject): PointerButton {
         val wire = message.optString("button", "")
         return PointerButton.fromWire(wire)
-            ?: throw SessionException("invalid_button", "button must be left or right")
+            ?: throw invalid("invalid_button", "button must be left or right")
     }
 
     private fun readDelta(message: JSONObject, name: String): Int {
         val value = message.optInt(name, Int.MIN_VALUE)
         if (value == Int.MIN_VALUE || kotlin.math.abs(value) > W2in.MAX_DELTA) {
-            throw SessionException("invalid_delta", "$name is out of range")
+            throw invalid("invalid_delta", "$name is out of range")
         }
         return value
     }
@@ -420,35 +597,110 @@ class W2inSession(
     private fun readWheel(message: JSONObject, name: String): Int {
         val value = message.optInt(name, Int.MIN_VALUE)
         if (value == Int.MIN_VALUE || kotlin.math.abs(value) > W2in.MAX_WHEEL) {
-            throw SessionException("invalid_wheel", "$name is out of range")
+            throw invalid("invalid_wheel", "$name is out of range")
         }
         return value
     }
 
     private fun readRequestId(message: JSONObject): Any {
-        return message.opt("requestId")
-            ?: throw SessionException("missing_request_id", "requestId is required")
+        val value = message.opt("requestId")
+        if (value == null || value == JSONObject.NULL) {
+            throw invalid("missing_request_id", "requestId is required")
+        }
+        return when (value) {
+            is Int, is Long, is String -> value
+            is Number -> value.toLong()
+            else -> throw invalid("invalid_request_id", "requestId must be a number or string")
+        }
     }
 
     private fun readStorageKey(message: JSONObject): String {
         val key = message.optString("key", "")
         if (!Regex("^[A-Za-z0-9._-]{1,64}$").matches(key)) {
-            throw SessionException("invalid_storage_key", "invalid storage key")
+            throw invalid("invalid_storage_key", "invalid storage key")
         }
         return key
     }
 
     private fun requirePermission(permission: W2inPermission) {
-        if (permission !in granted) {
+        val request = declared[permission]
+        if (request == null) {
+            notify(
+                SecurityNoticeKind.UNDECLARED_CAPABILITY,
+                permission,
+                "blocked an operation that was not declared: ${permission.wire}",
+            )
             throw SessionException(
-                "permission_denied",
+                "PERMISSION_NOT_DECLARED",
+                "permission is not declared by the package: ${permission.wire}",
+                permission = permission.wire,
+            )
+        }
+        if (!Capabilities.supports(permission)) {
+            notify(
+                SecurityNoticeKind.UNSUPPORTED,
+                permission,
+                "runtime does not support: ${permission.wire}",
+            )
+            throw SessionException(
+                "NOT_SUPPORTED",
+                "runtime does not support: ${permission.wire}",
+                permission = permission.wire,
+            )
+        }
+        if (permission in revoked) {
+            notify(
+                SecurityNoticeKind.REVOKED,
+                permission,
+                "permission was revoked: ${permission.wire}",
+            )
+            throw SessionException(
+                "PERMISSION_REVOKED",
+                "permission was revoked: ${permission.wire}",
+                permission = permission.wire,
+            )
+        }
+        if (permission !in granted) {
+            notify(
+                SecurityNoticeKind.DECLARED_BUT_DENIED,
+                permission,
+                "permission is declared but not approved: ${permission.wire}",
+            )
+            throw SessionException(
+                "PERMISSION_DENIED",
                 "permission is not granted: ${permission.wire}",
+                permission = permission.wire,
             )
         }
     }
 
+    private fun notify(kind: SecurityNoticeKind, permission: W2inPermission, message: String) {
+        try {
+            listener.onSecurityNotice(SecurityNotice(kind, permission.wire, message))
+        } catch (_: Exception) {
+            // A notification failure must never change the authorization decision.
+        }
+    }
+
     private fun unavailable() {
-        throw SessionException("transport_unavailable", "input transport is not connected")
+        throw SessionException(
+            "NOT_CONNECTED",
+            "input transport is not connected",
+            detail = "transport_unavailable",
+        )
+    }
+
+    private fun invalid(detail: String, message: String, requestId: Any? = null): SessionException =
+        SessionException("INVALID_ARGUMENT", message, requestId = requestId, detail = detail)
+
+    private fun W2inPermission.controlsInput(): Boolean = when (this) {
+        W2inPermission.INPUT_KEYBOARD,
+        W2inPermission.INPUT_POINTER,
+        W2inPermission.INPUT_SCROLL,
+        W2inPermission.INPUT_TEXT,
+        W2inPermission.INPUT_DISPLAY_TOUCH,
+        -> true
+        else -> false
     }
 
     private fun consumeToken(): Boolean {

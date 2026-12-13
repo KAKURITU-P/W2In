@@ -25,6 +25,7 @@
     { "$ref": "#/$defs/transportState" },
     { "$ref": "#/$defs/viewportChanged" },
     { "$ref": "#/$defs/inputReleased" },
+    { "$ref": "#/$defs/permissionsChanged" },
     { "$ref": "#/$defs/storageValue" },
     { "$ref": "#/$defs/storageAck" },
     { "$ref": "#/$defs/pong" },
@@ -228,6 +229,7 @@
             "publisherId": { "type": ["string", "null"] },
             "publisherName": { "type": ["string", "null"] },
             "manifestSha256": { "type": "string" },
+            "packageSha256": { "type": "string" },
             "signatureVerified": { "type": "boolean" },
             "signerKeyId": { "type": ["string", "null"] }
           },
@@ -256,6 +258,20 @@
           "type": "array",
           "items": { "type": "string" },
           "uniqueItems": true
+        },
+        "requiredPermissions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "optionalPermissions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "permissionDetails": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/permissionDetail" }
         },
         "viewport": { "$ref": "#/$defs/viewport" },
         "limits": {
@@ -364,6 +380,39 @@
       "required": ["reason", "count"],
       "additionalProperties": true
     },
+    "permissionDetail": {
+      "type": "object",
+      "required": ["id", "required", "runtimeDescription", "declared", "supported", "granted", "revoked"],
+      "properties": {
+        "id": { "type": "string" },
+        "required": { "type": "boolean" },
+        "reason": { "type": ["string", "null"] },
+        "runtimeDescription": { "type": "string" },
+        "declared": { "const": true },
+        "supported": { "type": "boolean" },
+        "granted": { "type": "boolean" },
+        "revoked": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "permissionsChanged": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "properties": {
+        "type": { "const": "permissions.changed" },
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "revoked": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        }
+      },
+      "required": ["permissions"],
+      "additionalProperties": true
+    },
     "storageValue": {
       "allOf": [{ "$ref": "#/$defs/base" }],
       "properties": {
@@ -400,6 +449,13 @@
         "type": { "const": "error" },
         "code": {
           "enum": [
+            "PERMISSION_NOT_DECLARED",
+            "PERMISSION_DENIED",
+            "PERMISSION_REVOKED",
+            "NOT_SUPPORTED",
+            "NOT_CONNECTED",
+            "NOT_ACTIVE",
+            "INVALID_ARGUMENT",
             "session_closed",
             "message_too_large",
             "rate_limited",
@@ -429,7 +485,9 @@
           ]
         },
         "message": { "type": "string" },
-        "requestId": { "$ref": "#/$defs/requestId" }
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "permission": { "type": "string" },
+        "detail": { "type": "string" }
       },
       "required": ["code", "message"],
       "additionalProperties": true

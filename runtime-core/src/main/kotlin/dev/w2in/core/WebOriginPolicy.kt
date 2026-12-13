@@ -1,0 +1,41 @@
+package dev.w2in.core
+
+import java.nio.charset.StandardCharsets
+
+/**
+ * Origin and path policy for package content served to a WebView.
+ *
+ * This is deliberately free of Android types so the allow/deny decisions can
+ * be tested on the JVM. The WebView still has to enforce the same decisions.
+ */
+object WebOriginPolicy {
+    const val BASE_HOST = "w2in.local"
+    const val SDK_PATH = "/__w2in/sdk.js"
+
+    private val RESERVED_ROOT_FILES = setOf(
+        "manifest.json",
+        "signature.json",
+        "package.sha256",
+        "source.txt",
+    )
+
+    /** A stable, package-specific DNS label. The package id is not used verbatim. */
+    fun packageHost(packageId: String): String =
+        "p-" + sha256Hex(packageId.toByteArray(StandardCharsets.UTF_8)).take(16) + "." + BASE_HOST
+
+    fun origin(packageId: String): String = "https://" + packageHost(packageId)
+
+    fun isAllowedRequest(packageId: String, scheme: String?, host: String?): Boolean =
+        scheme == "https" && host == packageHost(packageId)
+
+    /** Runtime metadata, signature metadata, and the SDK namespace are never package content. */
+    fun isReservedPath(relative: String): Boolean {
+        if (relative.startsWith(".w2in/") ||
+            relative.startsWith("META-INF/") ||
+            relative.startsWith("__w2in/")
+        ) {
+            return true
+        }
+        return relative in RESERVED_ROOT_FILES
+    }
+}

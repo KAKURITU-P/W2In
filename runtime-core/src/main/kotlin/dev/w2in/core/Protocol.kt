@@ -26,29 +26,75 @@ object W2in {
     const val MESSAGE_BURST = 200
 }
 
-/** パッケージが要求できる権限。未知の名前はインストール時に拒否する。 */
-enum class W2inPermission(val wire: String) {
-    INPUT_KEYBOARD("input.keyboard"),
-    INPUT_POINTER("input.pointer"),
-    INPUT_WHEEL("input.wheel"),
-    INPUT_DISPLAY_TOUCH("input.display-touch"),
-    STORAGE_PRESETS("storage.presets"),
-    SESSION_DISCONNECT("session.disconnect"),
+/**
+ * パッケージが要求できる権限。未知の名前はインストール時に拒否する。
+ *
+ * `core` は W2IN 仕様の共通権限、`core == false` はホストアダプタ固有の
+ * 拡張権限である。拡張権限も同じ「宣言 ∩ 承認 ∩ 実装」の規則に従う。
+ */
+enum class W2inPermission(
+    val wire: String,
+    val core: Boolean,
+    val runtimeDescription: String,
+) {
+    INPUT_KEYBOARD(
+        "input.keyboard",
+        true,
+        "Generate keyboard key press and release events.",
+    ),
+    INPUT_POINTER(
+        "input.pointer",
+        true,
+        "Move the pointer and press or release mouse buttons.",
+    ),
+    INPUT_SCROLL(
+        "input.scroll",
+        true,
+        "Send mouse wheel or scroll events.",
+    ),
+    INPUT_TEXT(
+        "input.text",
+        true,
+        "Send printable text as Unicode code points.",
+    ),
+    STORAGE_PRIVATE(
+        "storage.private",
+        true,
+        "Read and write storage private to this package.",
+    ),
+    DISPLAY_INFO(
+        "display.info",
+        true,
+        "Read host display configuration such as layout, theme, and speed.",
+    ),
+    INPUT_DISPLAY_TOUCH(
+        "input.display-touch",
+        false,
+        "Enable or disable the host display's touch input mode.",
+    ),
+    SESSION_DISCONNECT(
+        "session.disconnect",
+        false,
+        "Release held input and disconnect the input transport.",
+    ),
     ;
 
     companion object {
         val all: List<W2inPermission> = values().toList()
+        val core: List<W2inPermission> = all.filter { it.core }
         fun fromWire(value: String): W2inPermission? = all.firstOrNull { it.wire == value }
     }
 }
 
-/** Runtime が実装している能力。パッケージ要求・ユーザー許可との積が実際に使える。 */
+/** Runtime が実装している能力。権限とは別に、機能の有無を発見するために使う。 */
 object Capabilities {
     const val INPUT_KEYBOARD = "input.keyboard"
     const val INPUT_POINTER = "input.pointer"
-    const val INPUT_WHEEL = "input.wheel"
+    const val INPUT_SCROLL = "input.scroll"
+    const val INPUT_TEXT = "input.text"
+    const val STORAGE_PRIVATE = "storage.private"
+    const val DISPLAY_INFO = "display.info"
     const val INPUT_DISPLAY_TOUCH = "input.display-touch"
-    const val STORAGE_PRESETS = "storage.presets"
     const val SESSION_DISCONNECT = "session.disconnect"
     const val TEXT_UNICODE = "text.unicode"
     const val TRANSPORT_LEGACY_TCP = "transport.legacy-tcp-v1"
@@ -56,12 +102,16 @@ object Capabilities {
     val native: List<String> = listOf(
         INPUT_KEYBOARD,
         INPUT_POINTER,
-        INPUT_WHEEL,
+        INPUT_SCROLL,
+        INPUT_TEXT,
+        STORAGE_PRIVATE,
+        DISPLAY_INFO,
         INPUT_DISPLAY_TOUCH,
-        STORAGE_PRESETS,
         SESSION_DISCONNECT,
         TEXT_UNICODE,
     )
+
+    fun supports(permission: W2inPermission): Boolean = permission.wire in native
 
     fun wireOf(permission: W2inPermission): String = permission.wire
 }

@@ -24,3 +24,9 @@ dependencies {
 application {
     mainClass.set("dev.w2in.tools.MainKt")
 }
+
+// Keep relative paths in the README and scripts anchored at the repository root,
+// not at tools/.
+tasks.withType<JavaExec>().configureEach {
+    workingDir = rootProject.projectDir
+}

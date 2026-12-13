@@ -123,6 +123,16 @@
     </section>
   </main>
 
+  <dialog id="disconnect-dialog" class="confirm-dialog">
+    <form method="dialog">
+      <p>RDP セッションを切断します。続行しますか？</p>
+      <menu>
+        <button value="cancel" type="submit">Cancel</button>
+        <button value="confirm" class="danger" type="submit">切断</button>
+      </menu>
+    </form>
+  </dialog>
+
   <footer id="log" class="log" aria-live="polite"></footer>
 
   <script src="app.js"></script>

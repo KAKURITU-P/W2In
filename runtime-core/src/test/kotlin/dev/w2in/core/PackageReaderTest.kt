@@ -29,6 +29,8 @@ class PackageReaderTest {
         content: Map<String, String> = mapOf("content/index.html" to "<html>ok</html>"),
         permissions: List<String> = listOf("input.keyboard"),
         signature: Pair<ByteArray, ByteArray>? = null,
+        includeIntegrity: Boolean = true,
+        entry: String = "content/index.html",
     ): ByteArray {
         val contentBytes = content.mapValues { it.value.toByteArray(StandardCharsets.UTF_8) }
         val hashes = JSONObject()
@@ -38,14 +40,15 @@ class PackageReaderTest {
             .put("id", "dev.w2in.test")
             .put("name", "Test Pad")
             .put("version", "1.0.0")
-            .put("entry", "content/index.html")
+            .put("entry", entry)
             .put("permissions", org.json.JSONArray(permissions))
             .put("protocol", JSONObject().put("min", 1).put("max", 1))
-            .put("integrity", JSONObject().put("algorithm", "sha256").put("files", hashes))
-            .toString(2)
-            .toByteArray(StandardCharsets.UTF_8)
+        if (includeIntegrity) {
+            manifest.put("integrity", JSONObject().put("algorithm", "sha256").put("files", hashes))
+        }
+        val manifestBytes = manifest.toString(2).toByteArray(StandardCharsets.UTF_8)
         val entries = LinkedHashMap<String, ByteArray>()
-        entries["manifest.json"] = manifest
+        entries["manifest.json"] = manifestBytes
         entries.putAll(contentBytes)
         if (signature != null) {
             val (publicKey, sig) = signature
@@ -67,6 +70,33 @@ class PackageReaderTest {
         assertTrue(loaded.files.containsKey("content/index.html"))
         assertFalse(loaded.signature.present)
         assertEquals("dev.w2in.test", loaded.identity.id)
+    }
+
+    @Test
+    fun acceptsEntryAtPackageRoot() {
+        val loaded = PackageReader.read(
+            packageBytes(
+                content = mapOf("index.html" to "<html>root</html>", "pad.js" to "1"),
+                entry = "index.html",
+            ),
+        )
+        assertEquals("index.html", loaded.manifest.entry)
+        assertTrue(loaded.files.containsKey("pad.js"))
+    }
+
+    @Test
+    fun rejectsEntryThatIsNotInTheArchive() {
+        assertThrows(PackageFormatException::class.java) {
+            PackageReader.read(packageBytes(entry = "content/missing.html", includeIntegrity = false))
+        }
+    }
+
+    @Test
+    fun acceptsUnsignedPackageWithoutIntegrity() {
+        val loaded = PackageReader.read(packageBytes(includeIntegrity = false))
+        assertEquals("dev.w2in.test", loaded.manifest.id)
+        assertFalse(loaded.signature.present)
+        assertEquals(64, loaded.packageSha256.length)
     }
 
     @Test
@@ -125,6 +155,36 @@ class PackageReaderTest {
             ),
         )
         assertThrows(PackageFormatException::class.java) { PackageReader.read(bytes) }
+    }
+
+    @Test
+    fun rejectsOversizedPackageBeforeParsing() {
+        assertThrows(PackageFormatException::class.java) {
+            PackageReader.read(ByteArray(W2in.MAX_PACKAGE_BYTES + 1))
+        }
+    }
+
+    @Test
+    fun rejectsTooManyZipEntries() {
+        val entries = LinkedHashMap<String, ByteArray>()
+        for (i in 0..W2in.MAX_ENTRIES) entries["content/$i.js"] = ByteArray(1)
+        assertThrows(PackageFormatException::class.java) { PackageReader.read(zip(entries)) }
+    }
+
+    @Test
+    fun rejectsOversizedZipEntry() {
+        val entries = LinkedHashMap<String, ByteArray>()
+        entries["manifest.json"] = "{}".toByteArray()
+        entries["content/huge.bin"] = ByteArray(W2in.MAX_ENTRY_BYTES + 1)
+        assertThrows(PackageFormatException::class.java) { PackageReader.read(zip(entries)) }
+    }
+
+    @Test
+    fun rejectsReservedRuntimePaths() {
+        val entries = LinkedHashMap<String, ByteArray>()
+        entries["manifest.json"] = "{}".toByteArray()
+        entries["__w2in/sdk.js"] = "x".toByteArray()
+        assertThrows(PackageFormatException::class.java) { PackageReader.read(zip(entries)) }
     }
 
     @Test

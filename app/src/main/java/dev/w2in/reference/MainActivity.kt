@@ -13,6 +13,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -20,6 +21,8 @@ import android.widget.TextView
 import android.widget.Toast
 import dev.w2in.core.DisplayConfig
 import dev.w2in.core.PackageStorage
+import dev.w2in.core.PermissionRequest
+import dev.w2in.core.SecurityNotice
 import dev.w2in.core.TransportState
 import dev.w2in.core.Viewport
 import dev.w2in.core.W2in
@@ -30,13 +33,21 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
+import java.util.Base64
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
+internal data class TestRequest(
+    val grantAll: Boolean,
+    val selfTest: Boolean,
+    val disconnectTest: Boolean,
+)
+
 class MainActivity : Activity() {
 
     private lateinit var statusView: TextView
+    private lateinit var securityView: TextView
     private lateinit var connectButton: Button
     private lateinit var webView: WebView
     private lateinit var logView: TextView
@@ -51,6 +62,7 @@ class MainActivity : Activity() {
     private var webRuntime: WebRuntime? = null
 
     private val logLines = ArrayDeque<String>()
+    private val securityCounts = LinkedHashMap<String, Int>()
     private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
     private val prefs by lazy { getSharedPreferences("w2in_runtime", MODE_PRIVATE) }
 
@@ -72,11 +84,13 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Bundled sample failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
 
-        if (BuildConfig.DEBUG && intent?.getBooleanExtra("grant_all", false) == true) {
-            grantAllForTest()
+        // Debug builds provide TestHooks; release builds return null and have no
+        // intent path that can silently grant permissions or launch test flows.
+        TestHooks.request(intent)?.let { test ->
+            if (test.grantAll) grantAllForTest()
+            selfTestRequested = test.selfTest
+            disconnectTestRequested = test.disconnectTest
         }
-        selfTestRequested = intent?.getBooleanExtra("selftest", false) == true
-        disconnectTestRequested = intent?.getBooleanExtra("disconnect_test", false) == true
 
         val view = intent?.data
         if (view != null) {
@@ -94,11 +108,16 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        webView.onResume()
+        session?.setForeground(true)
         updateStatus()
     }
 
     override fun onPause() {
-        session?.releaseAll("activity paused")
+        // Releasing held input and rejecting further input while in the background
+        // keeps package timers from driving the remote computer off-screen.
+        session?.setForeground(false)
+        webView.onPause()
         super.onPause()
     }
 
@@ -138,9 +157,22 @@ class MainActivity : Activity() {
             setTextColor(0xFF1A2027.toInt())
             setBackgroundColor(0xFFD8E2EC.toInt())
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            text = "WingRDPad-W2IN 0.1.0-beta.1"
+            text = "WingRDPad-W2IN ${BuildConfig.VERSION_NAME}"
         }
         root.addView(statusView, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        securityView = TextView(this).apply {
+            textSize = 11f
+            setTextColor(0xFF7A1F1F.toInt())
+            setBackgroundColor(0xFFFFE1E1.toInt())
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            visibility = View.GONE
+            setOnClickListener {
+                securityCounts.clear()
+                renderSecurityBanner()
+            }
+        }
+        root.addView(securityView, LinearLayout.LayoutParams(MATCH, WRAP))
 
         root.addView(buttonRow(
             listOf(
@@ -227,9 +259,9 @@ class MainActivity : Activity() {
     private fun openPackage(next: PackageStore.Installed) {
         store.select(next)
         installed = next
-        val requested = next.manifest.permissions
+        val requests = next.manifest.permissionRequests
         val decided = prefs.getBoolean(consentKey(next), false)
-        if (requested.isNotEmpty() && !decided) {
+        if (requests.isNotEmpty() && !decided) {
             showConsentDialog(next)
             return
         }
@@ -237,7 +269,10 @@ class MainActivity : Activity() {
     }
 
     private fun grantedPermissions(installed: PackageStore.Installed): Set<W2inPermission> =
-        installed.manifest.permissions.filter { prefs.getBoolean(permissionKey(installed, it), false) }.toSet()
+        installed.manifest.permissionRequests
+            .map { it.permission }
+            .filter { prefs.getBoolean(permissionKey(installed, it), false) }
+            .toSet()
 
     private fun loadWithPermissions(
         pkg: PackageStore.Installed,
@@ -248,6 +283,8 @@ class MainActivity : Activity() {
         webRuntime?.stopPage()
         webRuntime = null
         pageReady = false
+        securityCounts.clear()
+        renderSecurityBanner()
 
         val tcp = LegacyTcpTransport()
         val packageStorage = PrefsPackageStorage(this, pkg.identity.id)
@@ -256,8 +293,8 @@ class MainActivity : Activity() {
 
         val nextSession = W2inSession(
             identity = pkg.identity,
-            requestedPermissions = pkg.manifest.permissions,
-            grantedPermissions = granted,
+            declaredPermissions = pkg.manifest.permissionRequests,
+            approvedPermissions = granted,
             transport = tcp,
             storage = packageStorage,
             listener = sessionListener,
@@ -273,6 +310,7 @@ class MainActivity : Activity() {
                 session?.handleWebMessage(message) ?: bridgeUnavailable()
             },
             onLog = { level, message -> appendLog(level, message) },
+            onRendererGone = { session?.releaseAll("webview renderer gone") },
         )
         runtime.configure()
         webRuntime = runtime
@@ -338,7 +376,7 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val bytes = readLimited(uri, W2in.MAX_PACKAGE_BYTES)
-                val next = store.install(bytes)
+                val next = store.install(bytes, uri.toString())
                 runOnUiThread {
                     appendLog("info", "installed ${next.identity.id} ${next.identity.version}")
                     Toast.makeText(this, "Installed ${next.identity.name}", Toast.LENGTH_SHORT).show()
@@ -360,7 +398,12 @@ class MainActivity : Activity() {
     }
 
     private fun readLimited(uri: Uri, limit: Int): ByteArray {
-        val input = contentResolver.openInputStream(uri) ?: throw IOException("cannot open package")
+        val input = if (uri.scheme == "file") {
+            val path = uri.path ?: throw IOException("invalid file URI")
+            File(path).inputStream()
+        } else {
+            contentResolver.openInputStream(uri) ?: throw IOException("cannot open package")
+        }
         input.use {
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(64 * 1024)
@@ -380,85 +423,238 @@ class MainActivity : Activity() {
 
     private fun grantAllForTest() {
         val pkg = store.active() ?: store.findById("dev.w2in.sample") ?: return
-        prefs.edit().putBoolean(consentKey(pkg), true).apply()
-        for (permission in pkg.manifest.permissions) {
-            prefs.edit().putBoolean(permissionKey(pkg, permission), true).apply()
+        val editor = prefs.edit().putBoolean(consentKey(pkg), true)
+        for (request in pkg.manifest.permissionRequests) {
+            editor.putBoolean(permissionKey(pkg, request.permission), true)
         }
+        keyFingerprint(pkg)?.let { editor.putString(keyPinKey(pkg), it) }
+        editor.apply()
         appendLog("warn", "test mode: granted all requested permissions to ${pkg.identity.id}")
     }
 
     private fun showConsentDialog(pkg: PackageStore.Installed) {
-        val permissions = pkg.manifest.permissions.toList()
+        val requests = pkg.manifest.permissionRequests
         val message = buildString {
             appendLine("${pkg.identity.name} ${pkg.identity.version}")
-            appendLine("Publisher: ${pkg.identity.publisherName ?: "unknown"}")
+            appendLine("Package ID: ${pkg.identity.id}")
+            appendLine()
+            appendLine("DEVELOPER-SUPPLIED INFORMATION (claims, not verified)")
             appendLine(
-                "Signature: " + when {
-                    pkg.signature.verified -> "verified (${pkg.signature.keyId})"
-                    pkg.signature.present -> "present but unverified"
-                    else -> "not signed"
-                },
+                "Publisher: " + (
+                    pkg.manifest.publisher?.let { "${it.name} (${it.id})" }
+                        ?: "Developer information is unavailable."
+                    ),
+            )
+            pkg.manifest.developer?.let { developer ->
+                val contact = listOfNotNull(developer.contact, developer.url).joinToString(", ")
+                if (developer.name != null || contact.isNotEmpty()) {
+                    appendLine("Developer: ${developer.name ?: "unnamed"}${if (contact.isNotEmpty()) " / $contact" else ""}")
+                }
+            }
+            appendLine(
+                "Description: " + (
+                    pkg.manifest.description.ifBlank {
+                        "No description has been provided. The intended purpose of this Input cannot be sufficiently determined."
+                    }
+                    ),
             )
             appendLine()
-            appendLine("This package requests:")
-            for (permission in permissions) appendLine("• ${permissionLabel(permission)}")
+            appendLine("RUNTIME-VERIFIED INFORMATION")
+            appendLine("Source: ${pkg.source ?: "The package source could not be verified."}")
+            appendLine("Package SHA-256: ${pkg.identity.packageSha256}")
+            appendLine("Manifest SHA-256: ${pkg.identity.manifestSha256}")
+            appendLine("Signature: ${signatureSummary(pkg)}")
+            appendLine("Signing-key trust: ${signatureTrustSummary(pkg)}")
+            appendLine(
+                "Content integrity: " +
+                    if (pkg.manifest.integrity != null) "SHA-256 hashes declared"
+                    else "NOT declared",
+            )
             appendLine()
-            append("Input is limited to the active RDP session. The package cannot access RDP credentials, Android input injection, the network, or other packages.")
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Allow package permissions?")
-            .setMessage(message)
-            .setCancelable(false)
-            .setPositiveButton("Allow all") { _, _ ->
-                prefs.edit().putBoolean(consentKey(pkg), true).apply()
-                for (permission in permissions) {
-                    prefs.edit().putBoolean(permissionKey(pkg, permission), true).apply()
+            appendLine("REQUESTED CAPABILITIES")
+            if (requests.isEmpty()) {
+                appendLine("None.")
+            } else {
+                for (request in requests) {
+                    appendLine(
+                        "• ${permissionLabel(request.permission)} " +
+                            "[${if (request.required) "required" else "optional"}]",
+                    )
+                    appendLine(
+                        "  Developer reason: " + request.reason.ifBlank {
+                            "The developer has not provided a reason for requesting this capability."
+                        },
+                    )
+                    appendLine("  Runtime description: ${request.permission.runtimeDescription}")
                 }
-                loadWithPermissions(pkg, permissions.toSet())
+            }
+            appendLine()
+            appendLine("WARNINGS")
+            appendLine("• Authorized Input can generate operations without direct physical user interaction.")
+            appendLine("• Malicious Input may cause unintended operations or data loss on the remote computer.")
+            appendLine("• A valid signature does not guarantee safe behavior.")
+            appendLine("• Developer descriptions do not guarantee actual behavior.")
+            append("• Permissions are limited to this Input session; RDP credentials and Android input injection are never exposed.")
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+        }
+        container.addView(TextView(this).apply {
+            text = message
+            textSize = 12f
+            setTextColor(0xFF1A2027.toInt())
+        })
+
+        val optionalChecks = ArrayList<Pair<PermissionRequest, CheckBox>>()
+        val optional = requests.filterNot { it.required }
+        if (optional.isNotEmpty()) {
+            container.addView(TextView(this).apply {
+                text = "Optional permissions"
+                textSize = 13f
+                setPadding(0, dp(12), 0, dp(2))
+            })
+            for (request in optional) {
+                val check = CheckBox(this).apply {
+                    text = permissionLabel(request.permission)
+                    textSize = 12f
+                    isChecked = prefs.getBoolean(permissionKey(pkg, request.permission), false)
+                }
+                container.addView(check)
+                optionalChecks += request to check
+            }
+        }
+
+        val scroll = ScrollView(this).apply { addView(container) }
+        AlertDialog.Builder(this)
+            .setTitle("Review Input before running")
+            .setView(scroll)
+            .setCancelable(false)
+            .setPositiveButton("Allow selected") { _, _ ->
+                val selected = LinkedHashSet<W2inPermission>()
+                for (request in requests) if (request.required) selected += request.permission
+                for ((request, check) in optionalChecks) {
+                    if (check.isChecked) selected += request.permission
+                }
+                persistConsent(pkg, selected, pinKey = true)
+                loadWithPermissions(pkg, selected)
             }
             .setNegativeButton("Deny") { _, _ ->
-                prefs.edit().putBoolean(consentKey(pkg), true).apply()
+                persistConsent(pkg, emptySet(), pinKey = false)
                 loadWithPermissions(pkg, emptySet())
             }
             .show()
     }
 
+    private fun persistConsent(
+        pkg: PackageStore.Installed,
+        granted: Set<W2inPermission>,
+        pinKey: Boolean,
+    ) {
+        val editor = prefs.edit().putBoolean(consentKey(pkg), true)
+        for (request in pkg.manifest.permissionRequests) {
+            editor.putBoolean(permissionKey(pkg, request.permission), request.permission in granted)
+        }
+        if (pinKey) keyFingerprint(pkg)?.let { editor.putString(keyPinKey(pkg), it) }
+        editor.apply()
+    }
+
     private fun showPermissions() {
         val pkg = installed ?: return
-        val permissions = pkg.manifest.permissions.toList()
-        if (permissions.isEmpty()) {
+        val requests = pkg.manifest.permissionRequests
+        if (requests.isEmpty()) {
             Toast.makeText(this, "This package requests no permissions", Toast.LENGTH_SHORT).show()
             return
         }
+        val permissions = requests.map { it.permission }
         val checked = permissions.map { prefs.getBoolean(permissionKey(pkg, it), false) }.toBooleanArray()
-        val labels = permissions.map { permissionLabel(it) }.toTypedArray()
+        val labels = requests.map {
+            "${permissionLabel(it.permission)} [${if (it.required) "required" else "optional"}]"
+        }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Permissions: ${pkg.identity.name}")
             .setMultiChoiceItems(labels, checked) { _, index, value -> checked[index] = value }
-            .setPositiveButton("Save and reload") { _, _ ->
+            .setPositiveButton("Apply") { _, _ ->
+                val selected = permissions.filterIndexed { index, _ -> checked[index] }.toSet()
+                val editor = prefs.edit()
                 for ((index, permission) in permissions.withIndex()) {
-                    prefs.edit().putBoolean(permissionKey(pkg, permission), checked[index]).apply()
+                    editor.putBoolean(permissionKey(pkg, permission), checked[index])
                 }
-                loadWithPermissions(pkg, permissions.filterIndexed { index, _ -> checked[index] }.toSet())
+                editor.apply()
+                // Revocation takes effect in the running session; no page reload is needed.
+                val current = session
+                if (current != null) current.updateGrants(selected)
+                else loadWithPermissions(pkg, selected)
+                updateStatus()
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
     private fun permissionLabel(permission: W2inPermission): String = when (permission) {
-        W2inPermission.INPUT_KEYBOARD -> "Keyboard and text input"
+        W2inPermission.INPUT_KEYBOARD -> "Keyboard key events"
         W2inPermission.INPUT_POINTER -> "Pointer movement and mouse buttons"
-        W2inPermission.INPUT_WHEEL -> "Mouse wheel / scroll"
-        W2inPermission.INPUT_DISPLAY_TOUCH -> "Enable or disable display touch"
-        W2inPermission.STORAGE_PRESETS -> "Store presets in app-private storage"
-        W2inPermission.SESSION_DISCONNECT -> "Disconnect the RDP session"
+        W2inPermission.INPUT_SCROLL -> "Mouse wheel / scrolling"
+        W2inPermission.INPUT_TEXT -> "Unicode text input"
+        W2inPermission.STORAGE_PRIVATE -> "Private package storage (presets)"
+        W2inPermission.DISPLAY_INFO -> "Read display configuration"
+        W2inPermission.INPUT_DISPLAY_TOUCH -> "Toggle display touch mode (host extension)"
+        W2inPermission.SESSION_DISCONNECT -> "Disconnect the input session (host extension)"
     }
 
+    /**
+     * Approvals are bound to the exact package bytes, signing key, and permission set.
+     * A new package, a new key, a removed signature, or an added permission therefore
+     * requires a new decision.
+     */
+    private fun approvalBinding(pkg: PackageStore.Installed): String {
+        val fingerprint = pkg.identity.packageSha256.ifBlank { pkg.identity.manifestSha256 }
+        val signer = keyFingerprint(pkg) ?: "unsigned"
+        val permissions = pkg.manifest.permissionRequests.joinToString("+") {
+            "${it.permission.wire}:${if (it.required) "r" else "o"}"
+        }
+        return "$fingerprint:$signer:$permissions"
+    }
+
+    private fun keyFingerprint(pkg: PackageStore.Installed): String? {
+        val encoded = pkg.signature.publicKeyBase64 ?: return null
+        return try {
+            dev.w2in.core.sha256Hex(Base64.getDecoder().decode(encoded))
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun keyPinKey(pkg: PackageStore.Installed): String = "keypin:${pkg.identity.id}"
+
     private fun consentKey(pkg: PackageStore.Installed): String =
-        "consent:${pkg.identity.id}:${pkg.identity.version}:${pkg.identity.manifestSha256.take(12)}"
+        "consent:${pkg.identity.id}:${approvalBinding(pkg)}"
 
     private fun permissionKey(pkg: PackageStore.Installed, permission: W2inPermission): String =
-        "grant:${pkg.identity.id}:${permission.wire}"
+        "grant:${pkg.identity.id}:${approvalBinding(pkg)}:${permission.wire}"
+
+    private fun signatureSummary(pkg: PackageStore.Installed): String = when {
+        pkg.signature.verified -> "Ed25519 verified (keyId: ${pkg.signature.keyId})"
+        pkg.signature.present -> "present but NOT verified"
+        else -> "This package is unsigned."
+    }
+
+    private fun signatureTrustSummary(pkg: PackageStore.Installed): String {
+        if (!pkg.signature.present) return "not applicable (unsigned)"
+        if (!pkg.signature.verified) return "unverified"
+        val fingerprint = keyFingerprint(pkg) ?: return "verified, but key fingerprint is unavailable"
+        val pinned = prefs.getString(keyPinKey(pkg), null)
+        val short = fingerprint.take(16)
+        return when {
+            pinned == null ->
+                "NEW key $short (not yet trusted; first approval pins it, no central CA)"
+            pinned == fingerprint ->
+                "matches pinned key $short (TOFU)"
+            else ->
+                "CHANGED: pinned ${pinned.take(16)}, package $short - explicit re-approval required"
+        }
+    }
 
     // ---------- dialogs ----------
 
@@ -488,9 +684,16 @@ class MainActivity : Activity() {
         val message = buildString {
             appendLine("Package: ${pkg.identity.id}")
             appendLine("Version: ${pkg.identity.version}")
-            appendLine("Publisher: ${pkg.identity.publisherName ?: "unknown"} (${pkg.identity.publisherId ?: "-"})")
+            appendLine("Publisher claim: ${pkg.identity.publisherName ?: "unavailable"} (${pkg.identity.publisherId ?: "-"})")
+            appendLine("Source: ${pkg.source ?: "The package source could not be verified."}")
+            appendLine("Package SHA-256: ${pkg.identity.packageSha256}")
             appendLine("Manifest SHA-256: ${pkg.identity.manifestSha256}")
-            appendLine("Signature: " + if (pkg.signature.verified) "verified (${pkg.signature.keyId})" else "unsigned/unverified")
+            appendLine("Signature: ${signatureSummary(pkg)}")
+            appendLine("Signing-key trust: ${signatureTrustSummary(pkg)}")
+            appendLine("Content integrity: ${if (pkg.manifest.integrity != null) "declared" else "NOT declared"}")
+            appendLine("Required permissions: ${pkg.manifest.requiredPermissions.joinToString { it.id }.ifBlank { "-" }}")
+            appendLine("Optional permissions: ${pkg.manifest.optionalPermissions.joinToString { it.id }.ifBlank { "-" }}")
+            appendLine("Granted now: ${session?.grantedPermissions()?.joinToString { it.wire }?.ifBlank { "-" } ?: "-"}")
             appendLine("Transport: ${transport?.kind} ${transport?.state}")
             appendLine("Display config: ${config ?: "not received"}")
             appendLine("Viewport: ${currentViewport()}")
@@ -551,6 +754,40 @@ class MainActivity : Activity() {
         override fun onLog(level: String, message: String) {
             runOnUiThread { appendLog(level, message) }
         }
+
+        override fun onSecurityNotice(notice: SecurityNotice) {
+            runOnUiThread {
+                // Aggregate by category and permission; never open a grant dialog here.
+                val key = "${notice.kind}:${notice.permission ?: "-"}"
+                securityCounts[key] = (securityCounts[key] ?: 0) + 1
+                appendLog(
+                    "security",
+                    "${notice.kind} ${notice.permission ?: ""} x${securityCounts[key]}: ${notice.message}",
+                )
+                renderSecurityBanner()
+            }
+        }
+    }
+
+    private fun renderSecurityBanner() {
+        if (!::securityView.isInitialized) return
+        if (securityCounts.isEmpty()) {
+            securityView.visibility = View.GONE
+            return
+        }
+        val text = securityCounts.entries.joinToString("  |  ") { (key, count) ->
+            val parts = key.split(':', limit = 2)
+            val label = when (parts[0]) {
+                "UNDECLARED_CAPABILITY" -> "Blocked undeclared operation"
+                "DECLARED_BUT_DENIED" -> "Blocked: permission not approved"
+                "REVOKED" -> "Blocked: permission revoked"
+                "UNSUPPORTED" -> "Blocked: not supported"
+                else -> "Security event"
+            }
+            "$label (${parts.getOrElse(1) { "-" }}) x$count"
+        }
+        securityView.text = "Security notices: $text\n(tap to dismiss)"
+        securityView.visibility = View.VISIBLE
     }
 
     private fun updateStatus() {
@@ -558,11 +795,13 @@ class MainActivity : Activity() {
         val pkg = installed
         val state = session?.transportState() ?: TransportState.DISCONNECTED
         val web = if (session?.isWebReady() == true) "ready" else "waiting"
-        val grantedCount = pkg?.let { grantedPermissions(it).size } ?: 0
+        val active = if (session?.isActive() == true) "active" else "inactive"
+        val grantedCount = session?.grantedPermissions()?.size ?: pkg?.let { grantedPermissions(it).size } ?: 0
         statusView.text = buildString {
             append(pkg?.let { "${it.identity.name} ${it.identity.version}" } ?: "no package")
             append("  |  TCP $state")
             append("  |  web $web")
+            append("  |  $active")
             append("  |  granted $grantedCount")
         }
         if (::connectButton.isInitialized) {
@@ -631,7 +870,7 @@ class MainActivity : Activity() {
         .put("ok", false)
         .put(
             "error",
-            org.json.JSONObject().put("code", "session_unavailable").put("message", "no session"),
+            org.json.JSONObject().put("code", "NOT_ACTIVE").put("message", "no session"),
         )
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
