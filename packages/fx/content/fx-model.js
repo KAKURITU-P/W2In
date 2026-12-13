@@ -52,13 +52,12 @@
 
   function normalizeButton(raw, row, column) {
     var entries = [];
-    if (raw && Array.isArray(raw.entries)) {
-      raw.entries.slice(0, 3).forEach(function (entry) {
-        var normalized = normalizeEntry(entry);
-        if (normalized) entries.push(normalized);
-      });
-    } else if (raw && Array.isArray(raw.actions)) {
-      raw.actions.slice(0, 3).forEach(function (entry) {
+    var list = Array.isArray(raw) ? raw
+      : (raw && Array.isArray(raw.entries) ? raw.entries
+        : (raw && Array.isArray(raw.actions) ? raw.actions
+          : (raw && Array.isArray(raw.keys) ? raw.keys : null)));
+    if (list) {
+      list.slice(0, 3).forEach(function (entry) {
         var normalized = normalizeEntry(entry);
         if (normalized) entries.push(normalized);
       });
@@ -118,7 +117,7 @@
     var normalized = normalizeEntry(entry);
     if (!normalized) return button;
     button.entries[index] = normalized;
-    button.entries = button.entries.slice(0, 3);
+    button.entries = button.entries.filter(Boolean).slice(0, 3);
     button.label = button.entries[0] ? button.entries[0].label : '';
     return setButton(state, row, column, button);
   }

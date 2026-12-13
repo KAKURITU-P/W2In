@@ -46,10 +46,6 @@
     return (window.performance && performance.now) ? performance.now() : Date.now();
   }
 
-  function sleep(ms) {
-    return new Promise(function (resolve) { setTimeout(resolve, ms); });
-  }
-
   function log(line, isError) {
     var text = String(line);
     logLines.push(text);
@@ -680,7 +676,7 @@
   });
 
   W2IN.on('permissions', function (event) {
-    log('permissions: ' + (event.permissions || []).join(',') || '-');
+    log('permissions: ' + ((event.permissions || []).join(',') || '-'));
   });
 
   W2IN.on('viewport', function (viewport) {
@@ -715,7 +711,4 @@
   resetCursor();
   updateTransport();
   log('VN pad loaded; web ' + (W2IN.ready ? 'ready' : 'waiting'));
-
-  // Keep the event loop honest: the sample uses sleep for timed gestures.
-  void sleep;
 })();

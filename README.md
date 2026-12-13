@@ -80,6 +80,9 @@ Set `ANDROID_HOME` or the legacy `sdk.dir` in `local.properties`.
 
 # JSON Schema examples (requires: pip install jsonschema)
 python tools/validate_schemas.py
+
+# FX model logic (requires: pip install js2py)
+python tools/fx_model_check.py
 ```
 
 Outputs:

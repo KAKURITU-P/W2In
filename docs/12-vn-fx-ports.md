@@ -67,6 +67,9 @@ Creator はこのモジュールをそのまま読み込み、DOM エディタ�
 HTML/CSS/JS テンプレート生成だけを追加できる。生成物は Creator 固有の
 Runtime 拡張を要求してはならない。
 
+モデルの往復（作成 → エントリ設定 → W2IN/FX 書き出し → 再取込）は
+`python tools/fx_model_check.py`（要 `js2py`）で確認できる。
+
 ## 12.5 制限
 
 - 実機での VN/FX 操作互換比較は未実施（A142 のロック解除待ち）。

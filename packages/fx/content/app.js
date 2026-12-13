@@ -288,6 +288,7 @@
     });
     button.addEventListener('dblclick', function (event) {
       event.preventDefault();
+      if (editMode) return;
       clearTimeout(singleTimer);
       executeEntry(row, column, 2);
     });
@@ -413,6 +414,7 @@
   // ---------- trackpad overlay ----------
 
   function setMode(next) {
+    releaseLeft();
     mode = mode === next ? null : next;
     overlay.hidden = !mode;
     Array.prototype.slice.call(systemRow.querySelectorAll('[data-mode]')).forEach(function (button) {
