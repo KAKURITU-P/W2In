@@ -5,6 +5,8 @@ import dev.w2in.core.LoadedPackage
 import dev.w2in.core.ManifestParser
 import dev.w2in.core.PackageIdentity
 import dev.w2in.core.PackageReader
+import dev.w2in.core.PackageVersion
+import dev.w2in.core.SemVer
 import dev.w2in.core.SignatureInfo
 import dev.w2in.core.W2inManifest
 import org.json.JSONObject
@@ -45,6 +47,17 @@ class PackageStore(private val context: Context) {
         val loaded = PackageReader.read(bytes)
         val sha = loaded.packageSha256
         val id = loaded.manifest.id
+        // The same bytes for the same trust identity are one install, not a duplicate.
+        val duplicate = listAll().firstOrNull {
+            it.identity.id == id &&
+                it.identity.packageSha256 == loaded.packageSha256 &&
+                it.identity.signerKeySha256 == loaded.identity.signerKeySha256
+        }
+        if (duplicate != null) {
+            prefs.edit().putString("active", duplicate.directory.absolutePath).apply()
+            return duplicate
+        }
+
         val resolvedInstallId = installId ?: UUID.randomUUID().toString()
         val installLabel = resolvedInstallId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(8)
         val target = File(File(root, id), "$sha-$installLabel")
@@ -89,7 +102,8 @@ class PackageStore(private val context: Context) {
 
     fun findById(id: String): Installed? = list().firstOrNull { it.identity.id == id }
 
-    fun list(): List<Installed> {
+    /** Every installed directory, including superseded versions kept for rollback. */
+    fun listAll(): List<Installed> {
         val result = ArrayList<Installed>()
         val ids = root.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") } ?: return result
         for (idDir in ids) {
@@ -98,7 +112,28 @@ class PackageStore(private val context: Context) {
                 readInstalled(dir)?.let { result += it }
             }
         }
-        return result.sortedWith(compareBy({ it.identity.name.lowercase() }, { it.identity.version }))
+        return result
+    }
+
+    /**
+     * One visible Input per logical identity. The active install wins; otherwise
+     * the highest SemVer is shown. Old directories are kept for rollback.
+     */
+    fun list(): List<Installed> {
+        val activePath = prefs.getString("active", null)
+        return listAll()
+            .groupBy {
+                it.identity.id + ":" +
+                    (it.identity.signerKeySha256 ?: "unsigned:" + it.installId)
+            }
+            .values
+            .map { versions ->
+                versions.firstOrNull { it.directory.absolutePath == activePath }
+                    ?: versions.maxWith(
+                        compareBy { PackageVersion.parse(it.manifest.version) ?: SemVer(0, 0, 0) },
+                    )
+            }
+            .sortedWith(compareBy({ it.identity.name.lowercase() }, { it.identity.version }))
     }
 
     fun select(installed: Installed) {

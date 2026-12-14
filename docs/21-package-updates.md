@@ -73,6 +73,7 @@ rollback button and duplicate-cleanup UX.
 ## 21.7 Implementation status
 
 - Implemented: SemVer parse/compare, update classification, trust relation,
-  JVM tests.
-- Not implemented: PackageStore in-place switch, update UI, rollback,
-  duplicate-version consolidation, device tests.
+  JVM tests; PackageStore keeps one visible version per trust identity and
+  reuses an identical package hash instead of creating a duplicate.
+- Not implemented: full update approval UI, rollback button, duplicate-version
+  consolidation UI, device update tests.
