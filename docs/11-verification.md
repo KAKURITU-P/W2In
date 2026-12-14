@@ -328,6 +328,21 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 - LG WING 実機は未使用。小型画面は `wm size 1080x1240` で確認し、
   実機確認とは区別する。
 
+### 11.5.13 W2In-Pads v0.2.1 package acceptance
+
+- Downloaded `VN.w2in` (25,468 bytes) and `FX.w2in` (23,717 bytes) from the
+  W2In-Pads v0.2.1 pre-release. SHA-256 matched its `SHA256SUMS.txt`.
+- Both are accepted by the current `PackageReader`/`tools inspect`:
+  spec 0.1, protocol 1..1, package IDs `dev.w2in.vn` / `dev.w2in.fx`,
+  version 0.2.1.
+- Both are **unsigned** and have no `icon` field. The approval UI must show
+  them as unsigned; they are not rejected for that reason.
+- On-device import on A142 was not completed: the DocumentsUI file picker
+  could not be navigated to the downloaded files through ADB in this session.
+  This is an environment/UI automation limitation, not a package rejection.
+- Therefore this is package-format compatibility, not a completed end-to-end
+  runtime compatibility test.
+
 ## 11.6 ソケット / プロセス確認
 
 - Display の `127.0.0.1:3390` が LISTEN。

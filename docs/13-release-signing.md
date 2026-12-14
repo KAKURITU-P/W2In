@@ -51,6 +51,17 @@ Expected certificate SHA-256 is the fingerprint in §13.1.
 - Release notes must state the `versionName`, `versionCode`, and package
   fingerprints when they change.
 
+## 13.4.1 Release assets
+
+W2IN Box releases contain only the Box APK (and `SHA256SUMS.txt` when the
+release notes list it). VN/FX packages are distributed by
+[W2In-Pads](https://github.com/KAKURITU-P/W2In-Pads); do not bundle old copies
+into new Box releases. Published release assets and release history are never
+deleted or replaced without explicit approval.
+
+Installing a new signature over an existing app may require uninstalling the
+old one. Because that erases app data, get explicit user approval first.
+
 ## 13.5 First release
 
 - Tag: `v0.1.0-beta`
