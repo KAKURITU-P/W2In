@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -28,6 +29,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -507,6 +509,32 @@ class MainActivity : Activity() {
             setPadding(0, dp(2), 0, dp(2))
         }
 
+    private fun packageIconView(pkg: PackageStore.Installed, sizeDp: Int = 44): ImageView? {
+        val file = pkg.iconFile ?: return null
+        if (!file.isFile) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val target = dp(sizeDp).coerceAtLeast(1)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= target ||
+            bounds.outHeight / (sample * 2) >= target
+        ) {
+            sample *= 2
+        }
+        val bitmap = BitmapFactory.decodeFile(
+            file.path,
+            BitmapFactory.Options().apply { inSampleSize = sample },
+        ) ?: return null
+        return ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply {
+                marginEnd = dp(8)
+            }
+        }
+    }
+
     private fun boxButton(label: String, onClick: () -> Unit): Button =
         Button(this).apply {
             text = label
@@ -643,7 +671,7 @@ class MainActivity : Activity() {
             if (active) badges += "✓"
             if (!pkg.identity.signatureVerified) badges += t("unsigned")
             if (!prefs.getBoolean(consentKey(pkg), false)) badges += t("not_approved")
-            val row = boxButton(
+            val button = boxButton(
                 "${pkg.identity.name} ${pkg.identity.version} ${badges.joinToString(" ")}",
             ) {
                 if (active) {
@@ -653,6 +681,9 @@ class MainActivity : Activity() {
                     showInput()
                 }
             }
+            val row = boxRow()
+            packageIconView(pkg, 40)?.let { row.addView(it) }
+            row.addView(button, LinearLayout.LayoutParams(0, WRAP, 1f))
             managementContent.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
                 topMargin = dp(3)
             })
@@ -711,8 +742,11 @@ class MainActivity : Activity() {
                     confirmDeletePackage(pkg, deleteSettings = false)
                 },
             )
+            val titleRow = boxRow()
+            packageIconView(pkg, 36)?.let { titleRow.addView(it) }
+            titleRow.addView(boxText(title, 13f, true), LinearLayout.LayoutParams(0, WRAP, 1f))
             managementContent.addView(
-                boxCard(boxText(title, 13f, true), boxText(meta, 10f), actions),
+                boxCard(titleRow, boxText(meta, 10f), actions),
                 LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(5) },
             )
         }
@@ -1526,6 +1560,7 @@ class MainActivity : Activity() {
 
         addText(c(if (previous != null) "title_update" else "title_import"), 18f, true)
         addText("${pkg.identity.name} ${pkg.identity.version}", 14f, true)
+        packageIconView(pkg, 56)?.let { container.addView(it) }
 
         addHeading("risk")
         val requestsRemoteControl = requests.any {

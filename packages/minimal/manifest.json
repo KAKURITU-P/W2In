@@ -4,6 +4,7 @@
   "name": "W2IN Minimal Input",
   "version": "0.1.0",
   "entry": "content/index.html",
+  "icon": "content/icon.png",
   "description": "Small template Input demonstrating the W2IN SDK, permissions, storage, documents, clipboard, share, and haptics.",
   "publisher": {
     "id": "dev.w2in",

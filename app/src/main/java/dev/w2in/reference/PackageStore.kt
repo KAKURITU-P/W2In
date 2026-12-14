@@ -31,6 +31,7 @@ class PackageStore(private val context: Context) {
         val installId: String,
     ) {
         val entryFile: File get() = File(directory, manifest.entry)
+        val iconFile: File? get() = manifest.icon?.let { File(directory, it) }
     }
 
     private val root = File(context.filesDir, "packages")
