@@ -47,6 +47,7 @@ running LineageOS 14 / Android 14 (API 34) was used as a second device.
 | `schemas/` | JSON Schema for manifest, protocol messages, preset export |
 | `sdk/` | Official JS SDK + TypeScript definitions |
 | `packages/sample/` | Reference package exercising every input primitive |
+| `packages/minimal/` | Small third-party Input template using the public SDK |
 | `packages/vn/` | Functional W2IN port of the VN interaction model |
 | `packages/fx/` | Functional W2IN port of the FX grid; model modules reusable by Creator |
 | `runtime-core/` | Transport-independent runtime (Kotlin, JVM-testable) |
@@ -75,6 +76,7 @@ Set `ANDROID_HOME` or the legacy `sdk.dir` in `local.properties`.
 .\gradlew.bat :tools:run --args="build packages/sample dist/sample.w2in --key tools/keys/dev.w2in.sample.private --key-id dev.w2in.sample"
 .\gradlew.bat :tools:run --args="build packages/vn dist/vn.w2in --key tools/keys/dev.w2in.reference.private --key-id dev.w2in.reference"
 .\gradlew.bat :tools:run --args="build packages/fx dist/fx.w2in --key tools/keys/dev.w2in.reference.private --key-id dev.w2in.reference"
+.\gradlew.bat :tools:run --args="build packages/minimal dist/minimal.w2in --key tools/keys/dev.w2in.reference.private --key-id dev.w2in.reference"
 
 # APK
 .\gradlew.bat :app:assembleDebug
@@ -166,3 +168,4 @@ third-party permissions.
 - `docs/14-security-review.md` — review findings, fixes, residual risk
 - `docs/15-parity-matrix.md` — VN/FX feature matrix against upstream
 - `docs/16-source-provenance.md` — upstream tags, commits, archive hashes
+- `docs/17-input-developer-guide.md` — public guide for third-party Input developers

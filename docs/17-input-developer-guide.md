@@ -1,0 +1,305 @@
+# 17. W2IN Input developer guide
+
+Status: Beta. This guide is for third-party Input developers. It describes the
+public package and SDK surface; it does not require knowledge of the W2IN Box
+internals.
+
+## 17.1 What you build
+
+An Input is a `.w2in` package containing:
+
+- `manifest.json`
+- an HTML entry point declared by `manifest.entry`
+- optional CSS, JavaScript, images, fonts, and other assets
+- optional `META-INF/publisher.json` + `publisher.sig` signature
+
+The package runs inside a restricted WebView. It cannot access raw RDP,
+Android input injection, the filesystem, arbitrary network sockets, other
+packages' storage, or RDP credentials.
+
+## 17.2 Minimal package
+
+```text
+my-input/
+├── manifest.json
+└── content/
+    ├── index.html
+    ├── app.js
+    └── style.css
+```
+
+`content/` is a convention, not a requirement. Any safe relative path is
+allowed. The entry must be an `.html` file inside the package.
+
+## 17.3 Manifest
+
+```json
+{
+  "specVersion": "0.1",
+  "id": "com.example.myinput",
+  "name": "My Input",
+  "version": "0.1.0",
+  "entry": "content/index.html",
+  "description": "Short purpose description.",
+  "publisher": { "id": "com.example", "name": "Example" },
+  "developer": { "name": "Example", "contact": "dev@example.invalid" },
+  "permissions": {
+    "required": [
+      { "id": "input.keyboard", "reason": "Keys for the main pad." }
+    ],
+    "optional": [
+      { "id": "storage.private", "reason": "Save presets." }
+    ]
+  },
+  "protocol": { "min": 1, "max": 1 },
+  "integrity": { "algorithm": "sha256", "files": {} }
+}
+```
+
+- `permissions` may be an array (legacy; all required) or an object with
+  `required` / `optional`.
+- Reasons are strongly recommended but not mandatory.
+- `integrity` is optional. The build tool fills it in. A signed package must
+  have integrity.
+- `publisher` and `developer` are self-asserted claims.
+
+## 17.4 SDK
+
+The runtime serves the official SDK at:
+
+```html
+<script src="/__w2in/sdk.js"></script>
+```
+
+The SDK is optional: the message protocol is the specification. A package may
+use its own client as long as it follows the same rules.
+
+The official SDK exposes `window.W2IN`:
+
+```js
+W2IN.key.down('CTRL');
+W2IN.key.tap('A');
+W2IN.key.chord(['CTRL'], 'S');
+W2IN.text('Hello');
+W2IN.pointer.move(12, -4);
+W2IN.pointer.button('left', true);
+W2IN.pointer.button('left', false);
+W2IN.pointer.click('left');
+W2IN.pointer.scroll(0, 120);
+W2IN.releaseAll();
+```
+
+Storage:
+
+```js
+await W2IN.storage.set('preset.main', JSON.stringify(preset));
+const value = await W2IN.storage.get('preset.main');
+```
+
+User-selected document:
+
+```js
+const result = await W2IN.document.open({ mimeTypes: ['application/json'] });
+if (!result.cancelled) {
+  const text = result.text;
+}
+await W2IN.document.save(text, {
+  suggestedName: 'preset.json',
+  mimeType: 'application/json'
+});
+```
+
+Other host APIs:
+
+```js
+W2IN.haptic.play('tap');       // tick, tap, long-press, confirm, reject
+W2IN.clipboard.write(text);    // write only
+W2IN.share.text(text, 'Title');
+```
+
+Events:
+
+```js
+W2IN.on('ready', session => {});
+W2IN.on('config', config => {});
+W2IN.on('transport', event => {});
+W2IN.on('viewport', viewport => {});
+W2IN.on('permissions', event => {});
+W2IN.on('released', event => {});
+W2IN.on('document', result => {});
+W2IN.on('error', error => {});
+```
+
+`TypeScript` definitions are in `sdk/w2in-sdk.d.ts`.
+
+## 17.5 Permissions
+
+Core permissions:
+
+| Permission | Allows |
+| --- | --- |
+| `input.keyboard` | key down/up/tap |
+| `input.pointer` | pointer move, buttons, clicks |
+| `input.scroll` | wheel / scroll |
+| `input.text` | printable BMP text |
+| `storage.private` | package-private key/value storage |
+| `display.info` | host display configuration |
+| `storage.document` | user-selected document open/save |
+| `feedback.haptic` | short haptic effects |
+| `clipboard.write` | write-only clipboard |
+| `system.share` | standard share UI |
+
+Host extensions: `input.display-touch`, `session.disconnect`.
+
+Effective permission is the intersection of:
+
+1. what the manifest declares,
+2. what the user approves,
+3. what the runtime implements.
+
+Input delivery also requires an active, foreground session. Requesting a
+permission does not guarantee it is granted.
+
+## 17.6 Errors
+
+A synchronous ack has the form:
+
+```json
+{ "ok": true }
+```
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "PERMISSION_DENIED",
+    "permission": "input.keyboard",
+    "message": "permission is not granted: input.keyboard"
+  }
+}
+```
+
+Common public codes:
+
+- `PERMISSION_NOT_DECLARED`
+- `PERMISSION_DENIED`
+- `PERMISSION_REVOKED`
+- `NOT_SUPPORTED`
+- `NOT_CONNECTED`
+- `NOT_ACTIVE`
+- `INVALID_ARGUMENT`
+
+`INVALID_ARGUMENT` carries a `detail` such as `invalid_scancode`,
+`invalid_delta`, `input_limit`, or `text_unsupported`.
+Protocol-level errors include `invalid_json`, `message_too_large`,
+`rate_limited`, `handshake_required`, and `unknown_message_type`.
+
+Handle errors gracefully. Do not crash on a denied optional permission.
+
+## 17.7 Viewport and units
+
+`session.viewport` and `viewport.changed` report:
+
+- `widthCss`, `heightCss` in CSS px
+- `devicePixelRatio`
+- `densityDpi`
+- `orientation`
+- `displayId`
+- `insetsCss {top,right,bottom,left}`
+
+Android `dp` maps to CSS px in the WebView at the default text zoom.
+`devicePixelRatio` is the Android density scale. Physical pixels =
+CSS px × devicePixelRatio. Do not assume the same pixel size across devices.
+
+The W2IN Box management UI is not part of the Input viewport while it is open;
+the Input is paused underneath it.
+
+## 17.8 Display configuration
+
+With `display.info`, the runtime forwards host settings:
+
+```js
+W2IN.on('config', config => {
+  // uiLanguage, keyboardLayout, theme, cursorSpeed, scrollSpeed,
+  // naturalScroll, scrollInertia
+});
+```
+
+These are host preferences. They are not RDP credentials or session secrets.
+
+## 17.9 Storage and updates
+
+- Signed package: storage is keyed by package id + signer public-key SHA-256.
+- Unsigned package: storage is keyed by package id + persistent install id.
+- A same-key update keeps the storage namespace.
+- A different signer or a signed-to-unsigned switch gets a different
+  namespace.
+- Updating an unsigned Input requires choosing the existing install; otherwise
+  it becomes a separate install.
+- Old id-only Beta storage is migrated only after an explicit user decision.
+- The user chooses whether to keep or remove settings when deleting an Input.
+
+Do not store RDP credentials, tokens, or secrets in `storage.private`. They are
+not available to the package anyway.
+
+## 17.10 Build and sign
+
+```powershell
+# create a development key (private key is git-ignored)
+.\gradlew.bat :tools:run --args="keygen tools/keys com.example.myinput"
+
+# build, recompute integrity, and sign
+.\gradlew.bat :tools:run --args="build packages/minimal dist/minimal.w2in --key tools/keys/dev.w2in.reference.private --key-id dev.w2in.reference"
+
+# inspect
+.\gradlew.bat :tools:run --args="inspect dist/minimal.w2in"
+```
+
+Never commit private keys. Distribute the public key or its fingerprint
+separately if you want users to check it.
+
+## 17.11 Debugging
+
+- Enable **Developer mode** in W2IN Box settings to see runtime logs,
+  protocol/capability information, package and signer fingerprints, transport
+  state, viewport, and security events.
+- Use `adb logcat -s W2IN:I` while testing.
+- In a debug W2IN Box build, `adb shell am start ... --es eval_js "..."` can
+  evaluate a script after the page loads. Release builds have no such hook.
+- WebView remote debugging is enabled only in debug builds.
+- Use your own package logging through `W2INNative.log` where available, or
+  the `#log` area in the sample.
+
+## 17.12 Testing checklist
+
+- Approve, deny, and revoke each required/optional permission.
+- Rotate the device and check `viewport.changed`.
+- Disconnect Display and reconnect; check `transport` events.
+- Hold several keys and leave the Input; verify they are released.
+- Kill the app while holding input; verify Display has no stuck keys where
+  possible.
+- Import an old preset and export it again.
+- Test a document open, cancel, save, and permission revocation.
+- Check the network is blocked (fetch/WebSocket).
+- Check the package does not read another package's storage.
+- Test on a small/landscape viewport.
+
+## 17.13 Security rules
+
+- Do not expect raw Android APIs, Intents, sockets, or filesystem access.
+- Do not try to escape the WebView or the package origin.
+- Do not use another package's id to inherit its storage.
+- Treat `publisher` and `developer` as claims, not authentication.
+- Assume all package content is untrusted by the host.
+- Keep presets small and validate imported JSON before applying it.
+- Do not use timers to spam host APIs.
+
+## 17.14 Conformance
+
+A package may claim:
+
+- “implements W2IN 0.1 protocol version 1, keyboard and pointer”
+- “supports W2IN packages but not input.display-touch”
+
+only for features it actually implements. See `docs/03-spec.md` and
+`docs/04-protocol.md` for the normative rules.

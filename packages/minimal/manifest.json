@@ -1,0 +1,70 @@
+{
+  "specVersion": "0.1",
+  "id": "dev.w2in.minimal",
+  "name": "W2IN Minimal Input",
+  "version": "0.1.0",
+  "entry": "content/index.html",
+  "description": "Small template Input demonstrating the W2IN SDK, permissions, storage, documents, clipboard, share, and haptics.",
+  "publisher": {
+    "id": "dev.w2in",
+    "name": "W2IN Reference"
+  },
+  "developer": {
+    "name": "W2IN Reference",
+    "url": "https://github.com/KAKURITU-P/W2In"
+  },
+  "permissions": {
+    "required": [
+      {
+        "id": "input.keyboard",
+        "reason": "The Send A button and text field."
+      },
+      {
+        "id": "input.pointer",
+        "reason": "The mini trackpad and click button."
+      },
+      {
+        "id": "input.scroll",
+        "reason": "The mini trackpad scroll gesture."
+      },
+      {
+        "id": "input.text",
+        "reason": "The text field."
+      },
+      {
+        "id": "storage.private",
+        "reason": "Save and load a short note."
+      },
+      {
+        "id": "display.info",
+        "reason": "Show the host theme and viewport information."
+      }
+    ],
+    "optional": [
+      {
+        "id": "storage.document",
+        "reason": "Open and save a note as a user-selected file."
+      },
+      {
+        "id": "feedback.haptic",
+        "reason": "Confirm button presses."
+      },
+      {
+        "id": "clipboard.write",
+        "reason": "Copy the note on user request."
+      },
+      {
+        "id": "system.share",
+        "reason": "Share the note through the system UI."
+      }
+    ]
+  },
+  "protocol": {
+    "min": 1,
+    "max": 1
+  },
+  "integrity": {
+    "algorithm": "sha256",
+    "files": {}
+  }
+}

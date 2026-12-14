@@ -22,6 +22,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.widget.Button
 import android.widget.CheckBox
@@ -635,6 +636,18 @@ class MainActivity : Activity() {
         managementContent.addView(boxText("W2IN Box ${BuildConfig.VERSION_NAME}", 12f))
         managementContent.addView(boxButton(t("license")) { showLicense() },
             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+        managementContent.addView(boxButton(t("delete_web_data")) {
+            AlertDialog.Builder(this)
+                .setTitle(t("delete_web_data"))
+                .setMessage(t("delete_web_data_confirm"))
+                .setPositiveButton(t("delete")) { _, _ ->
+                    WebStorage.getInstance().deleteAllData()
+                    webView.clearCache(true)
+                    appendLog("warn", "all WebView origin data deleted by user request")
+                }
+                .setNegativeButton(t("cancel"), null)
+                .showTrusted()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
     }
 
     private fun renderDeveloper() {
@@ -772,6 +785,8 @@ class MainActivity : Activity() {
             "about" to "このアプリ",
             "license" to "ライセンス",
             "clear_log" to "ログを消去",
+            "delete_web_data" to "すべての WebView データを削除",
+            "delete_web_data_confirm" to "全 Input の localStorage / IndexedDB 等を削除します。続行しますか？",
             "back" to "戻る",
             "cancel" to "キャンセル",
             "close" to "閉じる",
@@ -825,6 +840,8 @@ class MainActivity : Activity() {
             "about" to "About",
             "license" to "License",
             "clear_log" to "Clear log",
+            "delete_web_data" to "Delete all WebView data",
+            "delete_web_data_confirm" to "Delete localStorage / IndexedDB and other WebView data for every Input?",
             "back" to "Back",
             "cancel" to "Cancel",
             "close" to "Close",
@@ -1613,6 +1630,17 @@ class MainActivity : Activity() {
                         keyFingerprint(pkg),
                         pkg.installId,
                     )
+                    try {
+                        val origin = WebOriginPolicy.origin(
+                            pkg.identity.id,
+                            keyFingerprint(pkg),
+                            pkg.installId,
+                        )
+                        WebStorage.getInstance().deleteOrigin(origin)
+                        appendLog("info", "deleted WebView origin storage: $origin")
+                    } catch (e: Exception) {
+                        appendLog("warn", "WebView origin deletion failed: ${e.message}")
+                    }
                 }
                 val wasActive = installed?.directory == pkg.directory
                 store.delete(pkg)

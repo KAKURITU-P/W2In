@@ -1,0 +1,110 @@
+:root {
+  color-scheme: dark light;
+  --bg: #101418;
+  --panel: #202b36;
+  --fg: #eceff4;
+  --muted: #aab7c4;
+  --line: #35495a;
+  --accent: #4a90c4;
+}
+body.light {
+  --bg: #f4f7fa;
+  --panel: #ffffff;
+  --fg: #1a2027;
+  --muted: #5a6b7a;
+  --line: #c6d4e1;
+  --accent: #2e6fa0;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans JP", sans-serif;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.pill {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.pill.ok { color: #7fe3a0; border-color: #7fe3a0; }
+.pill.bad { color: #e37f7f; border-color: #e37f7f; }
+main {
+  flex: 1;
+  overflow: auto;
+  padding: 8px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-content: start;
+}
+.card {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.card h2 { margin: 0 0 6px; font-size: 13px; }
+pre { margin: 0; color: var(--muted); font-size: 10px; white-space: pre-wrap; }
+input, textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+.row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+button {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+}
+button:active { transform: translateY(1px); }
+.pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  touch-action: none;
+}
+.pad small { margin-top: 4px; font-size: 9px; }
+.hint { margin: 6px 0 0; color: var(--muted); font-size: 10px; }
+.log {
+  height: 46px;
+  overflow: hidden;
+  padding: 4px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Mono", monospace;
+  font-size: 10px;
+  white-space: pre-wrap;
+}
