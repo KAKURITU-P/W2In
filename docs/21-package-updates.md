@@ -103,6 +103,12 @@ any classification happens.
 There is no non-atomic copy fallback. A failed rename leaves the old version in
 place.
 
+If the process stops after the reference switch but before an approved
+saved-data copy, the package update is recovered but the copy is not replayed.
+The old identity keeps its data. The version manager's "Migrate saved data"
+action performs the copy later as a separate approval; WebView storage still
+requires the Input's own export/import.
+
 ## 21.6 Deleting and managing versions
 
 - **Uninstall**: removes every version of one trust identity and its current

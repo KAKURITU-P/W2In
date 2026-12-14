@@ -172,12 +172,20 @@ class PackageStoreTest {
 
     @Test
     fun cancelDiscardsStagingWithoutChangingState() {
-        val prepared = store.prepare(TestPackages.unsigned())
+        val v1 = installNew(TestPackages.unsigned(version = "1.0.0"))
+        val prepared = store.prepare(
+            TestPackages.unsigned(version = "1.1.0"),
+            "test",
+            v1.installId,
+        )
         assertTrue(prepared.stagingDirectory.exists())
+
         store.discard(prepared)
+
         assertFalse(prepared.stagingDirectory.exists())
-        assertTrue(store.listAll().isEmpty())
-        assertTrue(store.list().isEmpty())
+        assertEquals(1, store.listAll().size)
+        assertEquals(v1.directory.absolutePath, store.list().single().directory.absolutePath)
+        assertEquals(v1.directory.absolutePath, store.active()?.directory?.absolutePath)
     }
 
     @Test

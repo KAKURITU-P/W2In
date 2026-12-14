@@ -171,6 +171,11 @@ private val CONSENT_JA = mapOf(
     "reinstall_action" to "再インストール",
     "downgrade_action" to "ダウングレード",
     "trust_action" to "信頼変更を承認",
+    "migrate_data" to "保存データを移行…",
+    "migrate_data_none" to "同じパッケージ ID の他の信頼主体がありません。",
+    "migrate_data_message" to "「{0}」の専用保存データを「{1}」へコピーします。移行先が空の場合のみ実行でき、元データは残ります。WebView の localStorage / IndexedDB は移行できません。",
+    "migrate_data_done" to "{0} 件の保存値を移行しました。",
+    "migrate_data_failed" to "保存データを移行できませんでした: {0}",
     "package_id" to "パッケージ ID",
     "package_sha" to "パッケージ SHA-256",
     "manifest_sha" to "Manifest SHA-256",
@@ -260,6 +265,11 @@ private val CONSENT_EN = mapOf(
     "reinstall_action" to "Reinstall",
     "downgrade_action" to "Downgrade",
     "trust_action" to "Approve trust change",
+    "migrate_data" to "Migrate saved data…",
+    "migrate_data_none" to "There is no other trust identity for this Package ID.",
+    "migrate_data_message" to "Copy the private saved data of \"{0}\" into \"{1}\". This only works when the target is empty, and the source is kept. WebView localStorage / IndexedDB cannot be migrated.",
+    "migrate_data_done" to "Copied {0} saved values.",
+    "migrate_data_failed" to "Saved data could not be migrated: {0}",
     "package_id" to "Package ID",
     "package_sha" to "Package SHA-256",
     "manifest_sha" to "Manifest SHA-256",
@@ -1746,7 +1756,7 @@ class MainActivity : Activity() {
                     " [" + (if (request.required) c("required") else c("optional")) + "]"
                 textSize = 12f
                 isChecked = request.required ||
-                    isPermissionGranted(pkg, request.permission)
+                    isPermissionGranted(pkg, request.permission, previous)
                 isEnabled = !request.required
             }
             container.addView(check)
@@ -2181,8 +2191,25 @@ class MainActivity : Activity() {
     private fun isPermissionGranted(
         pkg: PackageStore.Installed,
         permission: W2inPermission,
-    ): Boolean = prefs.getBoolean(permissionKey(pkg, permission), false) ||
-        prefs.getBoolean(legacyPermissionKey(pkg, permission), false)
+        previous: PackageStore.Installed? = null,
+    ): Boolean {
+        if (prefs.getBoolean(permissionKey(pkg, permission), false)) return true
+        if (prefs.getBoolean(legacyPermissionKey(pkg, permission), false)) return true
+        // A legacy grant belongs to the exact old package hash. Carry it across
+        // a same-identity update after showing the permission diff.
+        if (previous != null &&
+            dev.w2in.core.PackageVersion.sameTrustIdentity(
+                previous.identity.signerKeySha256,
+                previous.installId,
+                pkg.identity.signerKeySha256,
+                pkg.installId,
+            )
+        ) {
+            return prefs.getBoolean(permissionKey(previous, permission), false) ||
+                prefs.getBoolean(legacyPermissionKey(previous, permission), false)
+        }
+        return false
+    }
 
     private fun signatureSummary(pkg: PackageStore.Installed): String = when {
         pkg.signature.verified -> "Ed25519 verified (keyId: ${pkg.signature.keyId})"
@@ -2262,7 +2289,7 @@ class MainActivity : Activity() {
     private fun showVersionActions(pkg: PackageStore.Installed) {
         val current = store.isCurrent(pkg)
         val actions = if (current) {
-            arrayOf(t("uninstall_package"), t("details"))
+            arrayOf(t("uninstall_package"), t("migrate_data"), t("details"))
         } else {
             arrayOf(t("rollback"), t("delete_version"), t("details"))
         }
@@ -2272,7 +2299,8 @@ class MainActivity : Activity() {
                 if (current) {
                     when (index) {
                         0 -> confirmDeletePackage(pkg, deleteSettings = false)
-                        1 -> showInfo(pkg)
+                        1 -> migrateSavedData(pkg)
+                        2 -> showInfo(pkg)
                     }
                 } else {
                     when (index) {
@@ -2311,6 +2339,72 @@ class MainActivity : Activity() {
                 store.deleteVersion(pkg)
                 appendLog("info", "deleted retained ${pkg.identity.id} ${pkg.identity.version}")
                 renderManagement()
+            }
+            .setNegativeButton(t("cancel"), null)
+            .showTrusted()
+    }
+
+    private fun migrateSavedData(pkg: PackageStore.Installed) {
+        val targetKey = trustStorageKey(pkg)
+        val sources = store.listAll()
+            .filter {
+                it.identity.id == pkg.identity.id && trustStorageKey(it) != targetKey
+            }
+            .distinctBy { trustStorageKey(it) }
+        if (sources.isEmpty()) {
+            Toast.makeText(this, t("migrate_data_none"), Toast.LENGTH_LONG).show()
+            return
+        }
+        val labels = sources.map {
+            "${it.identity.name} ${it.identity.version} · " +
+                (keyFingerprint(it)?.take(10) ?: "unsigned:" + it.installId.take(8))
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(t("migrate_data"))
+            .setItems(labels) { _, index -> confirmMigration(sources[index], pkg) }
+            .setNegativeButton(t("cancel"), null)
+            .showTrusted()
+    }
+
+    private fun trustStorageKey(pkg: PackageStore.Installed): String =
+        pkg.identity.id + ":" + (keyFingerprint(pkg) ?: "unsigned:" + pkg.installId)
+
+    private fun confirmMigration(
+        source: PackageStore.Installed,
+        target: PackageStore.Installed,
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle(t("data_migration_title"))
+            .setMessage(
+                t("migrate_data_message")
+                    .replace("{0}", "${source.identity.name} ${source.identity.version}")
+                    .replace("{1}", "${target.identity.name} ${target.identity.version}"),
+            )
+            .setPositiveButton(t("data_migration_confirm")) { _, _ ->
+                try {
+                    val count = PrefsPackageStorage.copyInto(
+                        this,
+                        source.identity.id,
+                        keyFingerprint(source),
+                        source.installId,
+                        target.identity.id,
+                        keyFingerprint(target),
+                        target.installId,
+                    )
+                    appendLog("info", "migrated $count saved values to ${target.identity.id}")
+                    Toast.makeText(
+                        this,
+                        t("migrate_data_done").replace("{0}", count.toString()),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } catch (e: Exception) {
+                    appendLog("error", "saved data migration failed: ${e.message}")
+                    Toast.makeText(
+                        this,
+                        t("migrate_data_failed").replace("{0}", e.message ?: ""),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
             .setNegativeButton(t("cancel"), null)
             .showTrusted()
