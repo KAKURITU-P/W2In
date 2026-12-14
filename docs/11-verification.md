@@ -306,6 +306,28 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 - VN/FX の本家ソースは `docs/16-source-provenance.md` に記録。
   互換性分類は `docs/15-parity-matrix.md`。
 
+### 11.5.12 Input-first Box UI と Back ナビゲーション（0.1.0-beta.7）
+
+- 常設ツールバー・接続バー・フローティング管理ボタンを廃止し、WebView を
+  全面表示。G8341 の Input 画面で WebView が `[0,75][1080,1855]` を占める
+  ことを確認。
+- Android 標準 Back で管理画面を表示し、再度 Back で Input へ戻ることを
+  G8341（Android 14 / API 34）で確認。
+- 管理画面の開閉前後で `loaded ...` / `session started` / `page ready` が
+  再出力されず、WebView・セッションが維持されることを確認。
+- 管理画面表示中は `hostDialogOpen` と前面状態によりパッケージ入力を遮断。
+  保持入力は解放される。
+- 管理画面を 1080×1240 に縮小した画面でも表示・スクロールできることを確認
+  （`captures/box-small-screen.png`）。
+- Input-first 配置で VN メイン画面を再比較。支配色は本家と同じ `#2E3440`
+  （`captures/compare-vn-inputfirst.png`）。
+- 管理画面の証跡: `captures/box-beta7-management.png`,
+  `captures/box-beta7-management.xml`。
+- IME 表示中の Back、ネイティブダイアログ、ファイル選択、共有画面との
+  組み合わせは未検証。
+- LG WING 実機は未使用。小型画面は `wm size 1080x1240` で確認し、
+  実機確認とは区別する。
+
 ## 11.6 ソケット / プロセス確認
 
 - Display の `127.0.0.1:3390` が LISTEN。

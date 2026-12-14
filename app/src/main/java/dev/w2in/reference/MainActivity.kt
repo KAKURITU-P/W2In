@@ -16,6 +16,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.window.OnBackInvokedDispatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -24,6 +25,7 @@ import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -55,13 +57,18 @@ import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
 
-    private lateinit var statusView: TextView
+    private enum class BoxScreen { INPUT, MANAGEMENT, INPUT_ADMIN, SETTINGS, DEVELOPER }
+
     private lateinit var securityView: TextView
-    private lateinit var menuButton: Button
     private lateinit var webView: WebView
     private lateinit var logView: TextView
     private lateinit var logScroll: ScrollView
     private lateinit var webContainer: LinearLayout
+    private lateinit var management: ScrollView
+    private lateinit var managementContent: LinearLayout
+    private var managementVisible = false
+    private var boxScreen = BoxScreen.INPUT
+    private var resumed = false
 
     internal lateinit var store: PackageStore
     private var installed: PackageStore.Installed? = null
@@ -118,12 +125,14 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        uiLanguage = prefs.getString(
-            "ui_language",
-            if (Locale.getDefault().language == "ja") "ja" else "en",
-        ) ?: "en"
+        uiLanguage = resolveUiLanguage()
         developerMode = prefs.getBoolean("developer_mode", false)
         buildUi()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ) { handleBack() }
+        }
 
         store = PackageStore(this)
         try {
@@ -137,11 +146,15 @@ class MainActivity : Activity() {
         // intent path that can silently grant permissions or launch test flows.
         TestHooks.onCreate(this, intent)
 
+        applyStartupInput()
         val view = intent?.data
         if (view != null) {
             importPackage(view)
         } else {
             openActivePackage()
+        }
+        if (!prefs.getBoolean("onboarding_shown", false)) {
+            showManagement(BoxScreen.MANAGEMENT)
         }
     }
 
@@ -154,14 +167,16 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         webView.onResume()
-        session?.setForeground(true)
+        session?.setForeground(!managementVisible)
         updateStatus()
     }
 
     override fun onPause() {
         // Releasing held input and rejecting further input while in the background
         // keeps package timers from driving the remote computer off-screen.
+        resumed = false
         session?.setForeground(false)
         cancelHaptics()
         webView.onPause()
@@ -218,6 +233,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun handleBack() {
+        // If the IME is visible, Android gives it the Back event first. Only
+        // events that reach the Activity are used for Box navigation.
+        appendLog("info", "back: screen=$boxScreen management=$managementVisible")
+        when (boxScreen) {
+            BoxScreen.INPUT -> showManagement(BoxScreen.MANAGEMENT)
+            BoxScreen.MANAGEMENT -> showInput()
+            BoxScreen.INPUT_ADMIN, BoxScreen.SETTINGS -> showManagement(BoxScreen.MANAGEMENT)
+            BoxScreen.DEVELOPER -> showManagement(BoxScreen.SETTINGS)
+        }
+    }
+
+    private fun isImeVisible(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val insets = window.decorView.rootWindowInsets ?: return false
+        return insets.isVisible(android.view.WindowInsets.Type.ime())
+    }
+
+    private fun hideIme() {
+        try {
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(window.decorView.windowToken, 0)
+            webView.clearFocus()
+        } catch (_: Exception) {
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        handleBack()
+    }
+
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         window.decorView.post {
@@ -237,40 +284,22 @@ class MainActivity : Activity() {
     // ---------- UI ----------
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFFF4F7FA.toInt())
-        }
+        val root = FrameLayout(this)
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xFFD8E2EC.toInt())
-            setPadding(dp(12), dp(6), dp(6), dp(6))
+        webContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
-        statusView = TextView(this).apply {
-            textSize = 13f
-            setTextColor(0xFF1A2027.toInt())
+        root.addView(webContainer, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        webView = WebView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, MATCH)
         }
-        menuButton = Button(this).apply {
-            text = "☰"
-            textSize = 16f
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            setOnClickListener { showManagementMenu() }
-        }
-        header.addView(statusView, LinearLayout.LayoutParams(0, WRAP, 1f))
-        header.addView(menuButton, LinearLayout.LayoutParams(WRAP, WRAP))
-        root.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
+        webContainer.addView(webView)
 
         securityView = TextView(this).apply {
             textSize = 11f
-            setTextColor(0xFF7A1F1F.toInt())
-            setBackgroundColor(0xFFFFE1E1.toInt())
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundColor(0xFFB23A3A.toInt())
             setPadding(dp(12), dp(6), dp(12), dp(6))
             visibility = View.GONE
             setOnClickListener {
@@ -278,47 +307,473 @@ class MainActivity : Activity() {
                 renderSecurityBanner()
             }
         }
-        root.addView(securityView, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(
+            securityView,
+            FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP),
+        )
 
-        webContainer = LinearLayout(this).apply {
+        management = ScrollView(this).apply {
+            visibility = View.GONE
+            isFillViewport = true
+            setBackgroundColor(boxBg())
+        }
+        managementContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(20))
         }
-        root.addView(webContainer, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        webView = WebView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(MATCH, MATCH)
-        }
-        webContainer.addView(webView)
+        management.addView(
+            managementContent,
+            ViewGroup.LayoutParams(MATCH, WRAP),
+        )
+        root.addView(management, FrameLayout.LayoutParams(MATCH, MATCH))
 
         logScroll = ScrollView(this).apply {
-            setBackgroundColor(0xFFFFFFFF.toInt())
-            visibility = if (developerMode) View.VISIBLE else View.GONE
+            setBackgroundColor(boxPanel())
         }
         logView = TextView(this).apply {
             textSize = 9f
             typeface = android.graphics.Typeface.MONOSPACE
-            setTextColor(0xFF1A2027.toInt())
+            setTextColor(boxFg())
             setPadding(dp(8), dp(4), dp(8), dp(4))
         }
         logScroll.addView(logView, ViewGroup.LayoutParams(MATCH, WRAP))
-        root.addView(logScroll, LinearLayout.LayoutParams(MATCH, dp(180)))
 
         setContentView(root)
     }
 
+    // ---------- product UI: Input first, Back opens management ----------
+
+    private fun boxDark(): Boolean {
+        return when (prefs.getString("box_theme", "system")) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+    }
+
+    private fun boxBg(): Int = if (boxDark()) 0xFF101418.toInt() else 0xFFF4F7FA.toInt()
+    private fun boxPanel(): Int = if (boxDark()) 0xFF202B36.toInt() else 0xFFFFFFFF.toInt()
+    private fun boxPanel2(): Int = if (boxDark()) 0xFF2E3440.toInt() else 0xFFEDF2F7.toInt()
+    private fun boxFg(): Int = if (boxDark()) 0xFFECEFF4.toInt() else 0xFF1A2027.toInt()
+    private fun boxMuted(): Int = if (boxDark()) 0xFFAAB7C4.toInt() else 0xFF5A6B7A.toInt()
+    private fun boxAccent(): Int = if (boxDark()) 0xFF4A90C4.toInt() else 0xFF2E6FA0.toInt()
+    private fun boxDanger(): Int = if (boxDark()) 0xFFE37F7F.toInt() else 0xFFB23A3A.toInt()
+    private fun boxOk(): Int = if (boxDark()) 0xFF7FE3A0.toInt() else 0xFF21825B.toInt()
+
+    private fun boxText(value: String, size: Float = 14f, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(boxFg())
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(2), 0, dp(2))
+        }
+
+    private fun boxButton(label: String, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 12f
+            minHeight = 0
+            minimumHeight = 0
+            setTextColor(boxFg())
+            setBackgroundColor(boxPanel2())
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setOnClickListener { onClick() }
+        }
+
+    private fun boxSection(title: String): TextView = boxText(title, 12f, true).apply {
+        setTextColor(boxAccent())
+        setPadding(0, dp(12), 0, dp(4))
+    }
+
+    private fun boxCard(vararg children: View): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(boxPanel())
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            children.forEach { addView(it, LinearLayout.LayoutParams(MATCH, WRAP)) }
+        }
+
+    private fun boxRow(vararg children: View): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            children.forEach { addView(it) }
+        }
+
+    private fun showManagement(screen: BoxScreen) {
+        if (!managementVisible) {
+            managementVisible = true
+            session?.setForeground(false)
+            beginTrustedDialog()
+        }
+        boxScreen = screen
+        management.visibility = View.VISIBLE
+        renderManagement()
+    }
+
+    private fun showInput() {
+        if (!managementVisible) return
+        managementVisible = false
+        boxScreen = BoxScreen.INPUT
+        management.visibility = View.GONE
+        endTrustedDialog()
+        session?.setForeground(resumed)
+        webView.requestFocus()
+    }
+
+    private fun connectionText(): String {
+        val state = session?.transportState() ?: TransportState.DISCONNECTED
+        val base = when (state) {
+            TransportState.CONNECTED -> t("display_connected")
+            TransportState.CONNECTING -> t("display_connecting")
+            TransportState.DISCONNECTED -> t("display_disconnected")
+        }
+        return if (state == TransportState.CONNECTED && session?.isActive() != true) {
+            base + " · " + t("input_stopped")
+        } else {
+            base
+        }
+    }
+
+    private fun renderManagement() {
+        if (!::managementContent.isInitialized) return
+        (logScroll.parent as? ViewGroup)?.removeView(logScroll)
+        managementContent.removeAllViews()
+        management.setBackgroundColor(boxBg())
+        managementContent.setBackgroundColor(boxBg())
+
+        val header = boxRow(
+            boxText("W2IN Box", 20f, true).apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
+            },
+            boxButton("×") { showInput() },
+        )
+        managementContent.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val dot = boxText("●", 12f).apply {
+            setTextColor(
+                when (session?.transportState()) {
+                    TransportState.CONNECTED -> boxOk()
+                    TransportState.CONNECTING -> boxMuted()
+                    else -> boxDanger()
+                },
+            )
+            setPadding(0, 0, dp(5), 0)
+        }
+        val connection = boxRow(dot, boxText(connectionText(), 12f))
+        managementContent.addView(connection, LinearLayout.LayoutParams(MATCH, WRAP))
+        if ((session?.transportState() ?: TransportState.DISCONNECTED) == TransportState.DISCONNECTED) {
+            managementContent.addView(
+                boxButton(t("reconnect")) { session?.reconnect(); updateStatus() },
+                LinearLayout.LayoutParams(MATCH, WRAP),
+            )
+        }
+
+        when (boxScreen) {
+            BoxScreen.MANAGEMENT -> renderManagementHome()
+            BoxScreen.INPUT_ADMIN -> renderInputAdmin()
+            BoxScreen.SETTINGS -> renderBoxSettings()
+            BoxScreen.DEVELOPER -> renderDeveloper()
+            BoxScreen.INPUT -> Unit
+        }
+    }
+
+    private fun renderManagementHome() {
+        if (!prefs.getBoolean("onboarding_shown", false)) {
+            managementContent.addView(
+                boxCard(
+                    boxText(t("onboarding"), 12f),
+                    boxButton(t("onboarding_ok")) {
+                        prefs.edit().putBoolean("onboarding_shown", true).apply()
+                        renderManagement()
+                    },
+                ),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) },
+            )
+        }
+
+        managementContent.addView(boxSection(t("inputs")))
+        val packages = store.list()
+        if (packages.isEmpty()) {
+            managementContent.addView(boxText(t("no_inputs"), 12f))
+        }
+        packages.forEach { pkg ->
+            val active = installed?.directory == pkg.directory
+            val badges = ArrayList<String>()
+            if (active) badges += "✓"
+            if (!pkg.identity.signatureVerified) badges += t("unsigned")
+            if (!prefs.getBoolean(consentKey(pkg), false)) badges += t("not_approved")
+            val row = boxButton(
+                "${pkg.identity.name} ${pkg.identity.version} ${badges.joinToString(" ")}",
+            ) {
+                if (active) {
+                    showInput()
+                } else {
+                    openPackage(pkg)
+                    showInput()
+                }
+            }
+            managementContent.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = dp(3)
+            })
+        }
+        managementContent.addView(
+            boxButton("＋ " + t("add_input")) { pickPackage() },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(6) },
+        )
+
+        managementContent.addView(boxSection(t("management")))
+        managementContent.addView(
+            boxButton(t("input_admin")) { showManagement(BoxScreen.INPUT_ADMIN) },
+            LinearLayout.LayoutParams(MATCH, WRAP),
+        )
+        managementContent.addView(
+            boxButton(t("box_settings")) { showManagement(BoxScreen.SETTINGS) },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) },
+        )
+        managementContent.addView(
+            boxButton(t("exit")) { confirmExit() },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) },
+        )
+    }
+
+    private fun renderInputAdmin() {
+        managementContent.addView(
+            boxButton(t("import_w2in")) { pickPackage() },
+            LinearLayout.LayoutParams(MATCH, WRAP),
+        )
+        managementContent.addView(boxSection(t("installed_inputs")))
+        val packages = store.list()
+        if (packages.isEmpty()) managementContent.addView(boxText(t("no_inputs"), 12f))
+        packages.forEach { pkg ->
+            val active = installed?.directory == pkg.directory
+            val title = "${pkg.identity.name} ${pkg.identity.version}" + if (active) " ✓" else ""
+            val signer = pkg.identity.signerKeySha256
+            val meta = buildString {
+                append(if (pkg.identity.signatureVerified) t("signed") else t("unsigned"))
+                if (!prefs.getBoolean(consentKey(pkg), false)) append(" · ").append(t("not_approved"))
+                if (signer != null) {
+                    append(" · ").append(t("key")).append(" ")
+                        .append(signer.take(8))
+                } else {
+                    append(" · ").append(t("install")).append(" ")
+                        .append(pkg.installId.take(8))
+                }
+            }
+            val actions = boxRow(
+                boxButton(t("open")) {
+                    openPackage(pkg)
+                    if (active) showInput()
+                },
+                boxButton(t("permissions")) { showPermissions(pkg) },
+                boxButton(t("details")) { showInfo(pkg) },
+                boxButton(t("delete")) {
+                    confirmDeletePackage(pkg, deleteSettings = false)
+                },
+            )
+            managementContent.addView(
+                boxCard(boxText(title, 13f, true), boxText(meta, 10f), actions),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(5) },
+            )
+        }
+    }
+
+    private fun renderBoxSettings() {
+        managementContent.addView(boxSection(t("box_settings")))
+        val startup = prefs.getString("startup_input", "last") ?: "last"
+        val startupLabel = if (startup == "last") {
+            t("startup_last")
+        } else {
+            store.list().firstOrNull { it.directory.absolutePath == startup }
+                ?.identity?.name ?: t("startup_last")
+        }
+        managementContent.addView(boxButton(t("startup_input") + ": " + startupLabel) {
+            chooseStartupInput()
+        }, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val theme = prefs.getString("box_theme", "system") ?: "system"
+        managementContent.addView(boxButton(t("theme") + ": " + themeLabel(theme)) {
+            prefs.edit().putString(
+                "box_theme",
+                when (theme) { "system" -> "light"; "light" -> "dark"; else -> "system" },
+            ).apply()
+            renderManagement()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+
+        managementContent.addView(boxButton(t("language") + ": " + languageLabel()) {
+            val current = prefs.getString("ui_language", "system") ?: "system"
+            val next = when (current) { "system" -> "ja"; "ja" -> "en"; else -> "system" }
+            prefs.edit().putString("ui_language", next).apply()
+            uiLanguage = resolveUiLanguage()
+            renderManagement()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+
+        managementContent.addView(boxButton(t("show_guide")) {
+            prefs.edit().putBoolean("onboarding_shown", false).apply()
+            showManagement(BoxScreen.MANAGEMENT)
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+
+        managementContent.addView(boxButton(
+            t("developer_mode") + ": " + if (developerMode) t("on") else t("off"),
+        ) {
+            developerMode = !developerMode
+            prefs.edit().putBoolean("developer_mode", developerMode).apply()
+            renderManagement()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+
+        if (developerMode) {
+            managementContent.addView(boxButton(t("developer_details")) {
+                showManagement(BoxScreen.DEVELOPER)
+            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+        }
+
+        managementContent.addView(boxSection(t("about")))
+        managementContent.addView(boxText("W2IN Box ${BuildConfig.VERSION_NAME}", 12f))
+        managementContent.addView(boxButton(t("license")) { showLicense() },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+    }
+
+    private fun renderDeveloper() {
+        if (!developerMode) {
+            showManagement(BoxScreen.SETTINGS)
+            return
+        }
+        managementContent.addView(boxSection(t("developer_details")))
+        val pkg = installed
+        val info = buildString {
+            appendLine("Runtime: W2IN Box ${BuildConfig.VERSION_NAME}")
+            appendLine("Package: ${pkg?.identity?.id ?: "-"} ${pkg?.identity?.version ?: ""}")
+            appendLine("Package SHA-256: ${pkg?.identity?.packageSha256 ?: "-"}")
+            appendLine("Manifest SHA-256: ${pkg?.identity?.manifestSha256 ?: "-"}")
+            appendLine("Signer key SHA-256: ${pkg?.let { keyFingerprint(it) } ?: "-"}")
+            appendLine("Install ID: ${pkg?.installId ?: "-"}")
+            appendLine("Transport: ${transport?.kind ?: "-"} ${session?.transportState() ?: "-"}")
+            appendLine("Capabilities: ${session?.availableCapabilities()?.joinToString(",") ?: "-"}")
+            appendLine("Granted: ${session?.grantedPermissions()?.joinToString(",") ?: "-"}")
+            appendLine("Viewport: ${currentViewport()}")
+            appendLine("Display config: ${transport?.lastConfig() ?: "not received"}")
+            appendLine("Security events: ${securityCounts.entries.joinToString { "${it.key} x${it.value}" }.ifBlank { "-" }}")
+        }
+        managementContent.addView(boxText(info, 10f))
+        managementContent.addView(boxRow(
+            boxButton(t("clear_log")) {
+                logLines.clear()
+                logView.text = ""
+            },
+            boxButton(t("back")) { showManagement(BoxScreen.SETTINGS) },
+        ))
+        managementContent.addView(logScroll, LinearLayout.LayoutParams(MATCH, dp(240)).apply {
+            topMargin = dp(6)
+        })
+    }
+
+    private fun confirmExit() {
+        AlertDialog.Builder(this)
+            .setTitle(t("exit"))
+            .setMessage(t("exit_confirm"))
+            .setPositiveButton(t("exit")) { _, _ -> finish() }
+            .setNegativeButton(t("cancel"), null)
+            .showTrusted()
+    }
+
+    private fun chooseStartupInput() {
+        val packages = store.list()
+        val labels = ArrayList<String>()
+        val values = ArrayList<String>()
+        labels += t("startup_last"); values += "last"
+        packages.forEach { labels += "${it.identity.name} ${it.identity.version}"; values += it.directory.absolutePath }
+        AlertDialog.Builder(this)
+            .setTitle(t("startup_input"))
+            .setItems(labels.toTypedArray()) { _, index ->
+                prefs.edit().putString("startup_input", values[index]).apply()
+                renderManagement()
+            }
+            .setNegativeButton(t("cancel"), null)
+            .showTrusted()
+    }
+
+    private fun themeLabel(value: String): String = when (value) {
+        "light" -> t("theme_light")
+        "dark" -> t("theme_dark")
+        else -> t("theme_system")
+    }
+
+    private fun languageLabel(): String = when (prefs.getString("ui_language", "system")) {
+        "ja" -> "日本語"
+        "en" -> "English"
+        else -> t("language_system")
+    }
+
+    private fun resolveUiLanguage(): String {
+        return when (prefs.getString("ui_language", "system")) {
+            "ja" -> "ja"
+            "en" -> "en"
+            else -> if (java.util.Locale.getDefault().language == "ja") "ja" else "en"
+        }
+    }
+
+    private fun showLicense() {
+        AlertDialog.Builder(this)
+            .setTitle(t("license"))
+            .setMessage(
+                "W2IN Box - Apache License 2.0\n\n" +
+                    "WingRDP/VN/FX are independent projects and are not modified by this runtime.\n\n" +
+                    "https://www.apache.org/licenses/LICENSE-2.0",
+            )
+            .setPositiveButton("OK", null)
+            .showTrusted()
+    }
+
     private fun t(key: String): String {
         val ja = mapOf(
-            "menu_title" to "W2IN Box",
-            "menu_inputs" to "Input 一覧・切替",
-            "menu_import" to ".w2in を取り込む",
-            "menu_permissions" to "権限",
-            "menu_info" to "詳細情報",
-            "menu_developer_on" to "開発者モードを無効にする",
-            "menu_developer_off" to "開発者モードを有効にする",
-            "menu_language" to if (uiLanguage == "ja") "Language: English" else "言語: 日本語",
-            "menu_reload" to "再読込",
-            "menu_connect" to "接続",
-            "menu_disconnect" to "切断",
+            "display_connected" to "Display 接続済み",
+            "display_connecting" to "接続中",
+            "display_disconnected" to "Display 未接続",
+            "input_stopped" to "入力停止中",
+            "reconnect" to "再接続",
+            "onboarding" to "Android の戻る操作で、Input の切替や W2IN Box の設定を開くことができます。",
+            "onboarding_ok" to "了解",
+            "inputs" to "Input",
+            "no_inputs" to "Input がありません",
+            "unsigned" to "未署名",
+            "not_approved" to "未承認",
+            "add_input" to "Input を追加",
+            "management" to "メニュー",
+            "input_admin" to "Input 管理",
+            "box_settings" to "Box 設定",
+            "exit" to "終了",
+            "exit_confirm" to "W2IN Box を終了しますか？",
+            "import_w2in" to ".w2in を取り込む",
+            "installed_inputs" to "インストール済み Input",
+            "signed" to "署名済み",
+            "key" to "鍵",
+            "install" to "Install",
+            "open" to "開く",
+            "permissions" to "権限",
+            "details" to "情報",
+            "delete" to "削除",
+            "startup_input" to "起動時の Input",
+            "startup_last" to "前回使用した Input",
+            "theme" to "テーマ",
+            "theme_system" to "システム",
+            "theme_light" to "ライト",
+            "theme_dark" to "ダーク",
+            "language" to "言語",
+            "language_system" to "システム",
+            "show_guide" to "操作案内を再表示",
+            "developer_mode" to "開発者モード",
+            "on" to "オン",
+            "off" to "オフ",
+            "developer_details" to "開発者向け詳細",
+            "about" to "このアプリ",
+            "license" to "ライセンス",
+            "clear_log" to "ログを消去",
+            "back" to "戻る",
+            "cancel" to "キャンセル",
             "close" to "閉じる",
             "no_input" to "Input 未選択",
             "disconnected" to "未接続",
@@ -328,17 +783,50 @@ class MainActivity : Activity() {
             "inactive" to "停止中",
         )
         val en = mapOf(
-            "menu_title" to "W2IN Box",
-            "menu_inputs" to "Inputs and switching",
-            "menu_import" to "Import .w2in",
-            "menu_permissions" to "Permissions",
-            "menu_info" to "Details",
-            "menu_developer_on" to "Disable developer mode",
-            "menu_developer_off" to "Enable developer mode",
-            "menu_language" to if (uiLanguage == "ja") "Language: English" else "言語: 日本語",
-            "menu_reload" to "Reload",
-            "menu_connect" to "Connect",
-            "menu_disconnect" to "Disconnect",
+            "display_connected" to "Display connected",
+            "display_connecting" to "Connecting",
+            "display_disconnected" to "Display not connected",
+            "input_stopped" to "Input stopped",
+            "reconnect" to "Reconnect",
+            "onboarding" to "Use Android's Back action to switch Inputs or open W2IN Box settings.",
+            "onboarding_ok" to "Got it",
+            "inputs" to "Inputs",
+            "no_inputs" to "No Input installed",
+            "unsigned" to "Unsigned",
+            "not_approved" to "Not approved",
+            "add_input" to "Add Input",
+            "management" to "Menu",
+            "input_admin" to "Input management",
+            "box_settings" to "Box settings",
+            "exit" to "Exit",
+            "exit_confirm" to "Exit W2IN Box?",
+            "import_w2in" to "Import .w2in",
+            "installed_inputs" to "Installed Inputs",
+            "signed" to "Signed",
+            "key" to "Key",
+            "install" to "Install",
+            "open" to "Open",
+            "permissions" to "Permissions",
+            "details" to "Details",
+            "delete" to "Delete",
+            "startup_input" to "Startup Input",
+            "startup_last" to "Last used Input",
+            "theme" to "Theme",
+            "theme_system" to "System",
+            "theme_light" to "Light",
+            "theme_dark" to "Dark",
+            "language" to "Language",
+            "language_system" to "System",
+            "show_guide" to "Show the guide again",
+            "developer_mode" to "Developer mode",
+            "on" to "On",
+            "off" to "Off",
+            "developer_details" to "Developer details",
+            "about" to "About",
+            "license" to "License",
+            "clear_log" to "Clear log",
+            "back" to "Back",
+            "cancel" to "Cancel",
             "close" to "Close",
             "no_input" to "No Input selected",
             "disconnected" to "Disconnected",
@@ -370,45 +858,14 @@ class MainActivity : Activity() {
         return show()
     }
 
-    private fun showManagementMenu() {
-        val labels = ArrayList<String>()
-        val actions = ArrayList<() -> Unit>()
-        labels += t("menu_inputs"); actions += { showPackages() }
-        labels += t("menu_import"); actions += { pickPackage() }
-        labels += t("menu_permissions"); actions += { showPermissions() }
-        labels += t("menu_info"); actions += { showInfo() }
-        labels += t(if (developerMode) "menu_developer_on" else "menu_developer_off")
-        actions += { setDeveloperMode(!developerMode) }
-        labels += t("menu_language"); actions += { toggleLanguage() }
-        labels += t("menu_reload"); actions += { reloadCurrent() }
-        val transportState = session?.transportState() ?: TransportState.DISCONNECTED
-        if (transportState == TransportState.CONNECTED || transportState == TransportState.CONNECTING) {
-            labels += t("menu_disconnect"); actions += { toggleConnection() }
-        } else {
-            labels += t("menu_connect"); actions += { toggleConnection() }
-        }
-        AlertDialog.Builder(this)
-            .setTitle(t("menu_title"))
-            .setItems(labels.toTypedArray()) { _, index -> actions[index]() }
-            .setNegativeButton(t("close"), null)
-            .showTrusted()
-    }
-
-    private fun setDeveloperMode(value: Boolean) {
-        developerMode = value
-        prefs.edit().putBoolean("developer_mode", value).apply()
-        logScroll.visibility = if (value) View.VISIBLE else View.GONE
-        appendLog("info", "developer mode ${if (value) "enabled" else "disabled"}")
-        updateStatus()
-    }
-
-    private fun toggleLanguage() {
-        uiLanguage = if (uiLanguage == "ja") "en" else "ja"
-        prefs.edit().putString("ui_language", uiLanguage).apply()
-        updateStatus()
-    }
-
     // ---------- package lifecycle ----------
+
+    private fun applyStartupInput() {
+        val startup = prefs.getString("startup_input", "last") ?: "last"
+        if (startup == "last") return
+        val match = store.list().firstOrNull { it.directory.absolutePath == startup } ?: return
+        store.select(match)
+    }
 
     private fun openActivePackage() {
         val active = store.active() ?: store.findById("dev.w2in.sample")
@@ -1000,7 +1457,10 @@ class MainActivity : Activity() {
     }
 
     private fun showPermissions() {
-        val pkg = installed ?: return
+        installed?.let { showPermissions(it) }
+    }
+
+    private fun showPermissions(pkg: PackageStore.Installed) {
         val requests = pkg.manifest.permissionRequests
         if (requests.isEmpty()) {
             Toast.makeText(this, "This package requests no permissions", Toast.LENGTH_SHORT).show()
@@ -1022,9 +1482,10 @@ class MainActivity : Activity() {
                 }
                 editor.apply()
                 // Revocation takes effect in the running session; no page reload is needed.
-                val current = session
+                val isActive = installed?.directory == pkg.directory
+                val current = if (isActive) session else null
                 if (current != null) current.updateGrants(selected)
-                else loadWithPermissions(pkg, selected)
+                else if (isActive) loadWithPermissions(pkg, selected)
                 updateStatus()
             }
             .setNegativeButton("Cancel", null)
@@ -1177,7 +1638,12 @@ class MainActivity : Activity() {
             Toast.makeText(this, "No package loaded", Toast.LENGTH_SHORT).show()
             return
         }
-        val config = transport?.lastConfig()
+        showInfo(pkg)
+    }
+
+    private fun showInfo(pkg: PackageStore.Installed) {
+        val isActive = installed?.directory == pkg.directory
+        val config = if (isActive) transport?.lastConfig() else null
         val message = buildString {
             appendLine("Package: ${pkg.identity.id}")
             appendLine("Version: ${pkg.identity.version}")
@@ -1190,8 +1656,8 @@ class MainActivity : Activity() {
             appendLine("Content integrity: ${if (pkg.manifest.integrity != null) "declared" else "NOT declared"}")
             appendLine("Required permissions: ${pkg.manifest.requiredPermissions.joinToString { it.id }.ifBlank { "-" }}")
             appendLine("Optional permissions: ${pkg.manifest.optionalPermissions.joinToString { it.id }.ifBlank { "-" }}")
-            appendLine("Granted now: ${session?.grantedPermissions()?.joinToString { it.wire }?.ifBlank { "-" } ?: "-"}")
-            appendLine("Transport: ${transport?.kind} ${transport?.state}")
+            appendLine("Granted now: ${if (isActive) session?.grantedPermissions()?.joinToString { it.wire }?.ifBlank { "-" } ?: "-" else "-"}")
+            appendLine("Transport: ${if (isActive) "${transport?.kind} ${transport?.state}" else "not loaded"}")
             appendLine("Display config: ${config ?: "not received"}")
             appendLine("Viewport: ${currentViewport()}")
             appendLine()
@@ -1255,10 +1721,13 @@ class MainActivity : Activity() {
         private var lastShareAt = 0L
         private var shareDialogOpen = false
 
-        private fun hostAuthorized(): Boolean =
+        private fun sessionAuthorized(): Boolean =
             !binding.closed &&
                 binding.generation == sessionGeneration &&
                 binding.session?.isActive() == true
+
+        private fun hostAuthorized(): Boolean =
+            !binding.hostDialogOpen && sessionAuthorized()
 
         private fun userAuthorizedOnce(): Boolean =
             hostAuthorized() && consumeUserInteraction()
@@ -1389,7 +1858,7 @@ class MainActivity : Activity() {
                 .setTitle("Share from W2IN")
                 .setMessage(preview)
                 .setPositiveButton("Share") { _, _ ->
-                    if (!hostAuthorized()) {
+                    if (!sessionAuthorized()) {
                         appendLog("warn", "share cancelled: session is no longer authorized")
                         return@setPositiveButton
                     }
@@ -1436,16 +1905,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateStatus() {
-        if (!::statusView.isInitialized) return
-        val pkg = installed
-        val state = session?.transportState() ?: TransportState.DISCONNECTED
-        val stateLabel = when (state) {
-            TransportState.CONNECTED -> t("connected")
-            TransportState.CONNECTING -> t("connecting")
-            TransportState.DISCONNECTED -> t("disconnected")
-        }
-        val active = if (session?.isActive() == true) " · " + t("active") else ""
-        statusView.text = (pkg?.identity?.name ?: t("no_input")) + " · " + stateLabel + active
+        if (managementVisible) renderManagement()
     }
 
     internal fun appendLog(level: String, message: String) {

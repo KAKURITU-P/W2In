@@ -112,3 +112,15 @@ Expected certificate SHA-256 is the fingerprint in §13.1.
 - FX light Canvas palette and nearest-free live snap aligned with
   WingRDPad-FX 1.0.1.
 - Side-by-side main-screen screenshots and dominant-colour comparisons added.
+
+## 13.11 Seventh pre-release
+
+- Tag: `v0.1.0-beta.7`
+- APK: `W2IN-Box.apk`
+- `versionCode`: 9
+- `versionName`: `0.1.0-beta.7`
+- Input-first product UI: no persistent Box toolbar, Back opens management.
+- Management screens for Inputs, Input administration, Box settings, and
+  developer details.
+- Small-screen management checked at 1080x1240.
+- VN/FX main-screen comparison repeated with the Input-first layout.

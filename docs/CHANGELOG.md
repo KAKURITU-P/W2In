@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.1.0-beta.7
+
+- Input-first W2IN Box UI: no persistent toolbar or connection bar.
+- Android Back opens the full-screen management UI; Back navigates the
+  management hierarchy and returns to the Input.
+- Management screens: Inputs, Input administration, Box settings, and
+  developer details.
+- Management display releases held input and blocks package input; closing it
+  resumes the same session without reloading the WebView.
+- First-run guide is shown in management and can be reopened from settings.
+- Startup Input setting, Box theme, language, developer mode, version, and
+  license screens.
+- Small-screen management checked at 1080x1240 on G8341.
+- VN and FX main-screen comparison repeated with the Input-first layout.
+
 ## 0.1.0-beta.6
 
 - VN: upstream palette applied to buttons; status/preset/content proportions;
