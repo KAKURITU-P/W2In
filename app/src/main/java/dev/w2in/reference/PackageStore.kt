@@ -37,19 +37,6 @@ class PackageStore(private val context: Context) {
     private val root = File(context.filesDir, "packages")
     private val prefs = context.getSharedPreferences("w2in_packages", Context.MODE_PRIVATE)
 
-    fun installBundledSampleIfNeeded() {
-        val bytes = context.assets.open("sample.w2in").use { it.readBytes() }
-        val bundled = PackageReader.read(bytes)
-        val existing = findById(bundled.manifest.id)
-        if (existing != null &&
-            existing.manifest.version == bundled.manifest.version &&
-            existing.identity.packageSha256 == bundled.packageSha256
-        ) {
-            return
-        }
-        install(bytes, "bundled asset: sample.w2in")
-    }
-
     fun install(
         bytes: ByteArray,
         source: String? = null,

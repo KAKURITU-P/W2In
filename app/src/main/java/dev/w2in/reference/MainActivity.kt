@@ -269,12 +269,6 @@ class MainActivity : Activity() {
         }
 
         store = PackageStore(this)
-        try {
-            store.installBundledSampleIfNeeded()
-        } catch (e: Exception) {
-            appendLog("error", "bundled sample failed: ${e.message}")
-            Toast.makeText(this, "Bundled sample failed: ${e.message}", Toast.LENGTH_LONG).show()
-        }
 
         // Debug builds provide TestHooks; release builds are no-ops and have no
         // intent path that can silently grant permissions or launch test flows.
@@ -1054,9 +1048,9 @@ class MainActivity : Activity() {
     }
 
     private fun openActivePackage() {
-        val active = store.active() ?: store.findById("dev.w2in.sample")
+        val active = store.active()
         if (active == null) {
-            appendLog("error", "no installed package")
+            showManagement(BoxScreen.MANAGEMENT)
             return
         }
         openPackage(active)

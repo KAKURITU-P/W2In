@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 0.1.0-beta.9 (unreleased)
+
+- Product APK no longer bundles a sample `.w2in`.
+- Removed the bundled-sample auto-install/update path and the
+  `dev.w2in.sample` startup fallback.
+- Empty Input state opens Box management with the import route.
+- Existing installed Inputs and saved data are preserved.
+- Box releases attach only `W2IN-Box.apk` and `SHA256SUMS.txt`; VN/FX and
+  sample packages are not release assets.
+- Official VN/FX distribution: W2In-Pads.
+
+## 0.1.0-beta.8
+
+- Import trust/consent UI, optional package icons, icon display in Box.
+- Runtime-core icon validation and regression tests.
+
 ## 0.1.0-beta.7
 
 - Input-first W2IN Box UI: no persistent toolbar or connection bar.
