@@ -40,6 +40,7 @@ import dev.w2in.core.HapticEffect
 import dev.w2in.core.HostServices
 import dev.w2in.core.PackageReader
 import dev.w2in.core.PackageStorage
+import dev.w2in.core.PackageUpdateMode
 import dev.w2in.core.PermissionRequest
 import dev.w2in.core.SecurityNotice
 import dev.w2in.core.TransportState
@@ -131,6 +132,45 @@ private val CONSENT_JA = mapOf(
     "update_fingerprint" to "パッケージ指紋が変更されました。",
     "update_storage_same" to "保存データ: 同じ署名鍵のため引き継がれます。",
     "update_storage_new" to "保存データ: 別の信頼主体のため自動引き継ぎされません。",
+    "title_downgrade" to "Input のダウングレード",
+    "title_reinstall" to "Input の再インストール",
+    "title_trust_change" to "信頼主体の変更",
+    "mode_install" to "新規インストール",
+    "mode_update" to "更新",
+    "mode_reinstall" to "再インストール",
+    "mode_downgrade" to "ダウングレード",
+    "mode_trust_change" to "信頼主体の変更（通常の更新ではありません）",
+    "trust_signer_changed" to "署名鍵: {0} → {1}",
+    "trust_signature_added" to "未署名から署名付きへ変更されます。",
+    "trust_signature_removed" to "署名が削除されます。",
+    "trust_unsigned_changed" to "未署名の Install ID が変更されます。",
+    "data_kept" to "保存データ: 同一信頼主体のため、プリセット・設定・Install ID を維持します。",
+    "data_not_inherited" to "保存データ: 信頼主体が変わるため、権限承認・WebView ストレージ・専用保存領域を自動継承しません。",
+    "data_migration" to "旧 Input の専用保存データを新しい信頼主体へコピーする（別途承認）",
+    "data_migration_title" to "保存データを移行しますか？",
+    "data_migration_message" to "旧 Input の専用保存データを新しい信頼主体の領域へコピーします。元データは残ります。WebView の localStorage / IndexedDB は移行できません。必要な場合は Input 自身のエクスポート／インポートを使用してください。",
+    "data_migration_confirm" to "移行する",
+    "data_migration_skip" to "移行しない",
+    "data_migration_approved" to "保存データ移行: 承認済み",
+    "data_migration_denied" to "保存データ移行: 行わない",
+    "data_migration_target_busy" to "新しい信頼主体に既存データがあるため移行できません。",
+    "old_input_kept" to "旧 Input は削除されません。不要な場合は後でアンインストールしてください。",
+    "versions" to "バージョン管理",
+    "retained_versions" to "保全バージョン（ロールバック用）",
+    "current_version" to "現行",
+    "retained_version" to "保全",
+    "rollback" to "このバージョンへ戻す",
+    "rollback_warning" to "保存データの互換性は保証されません。このバージョンを現行版にしますか？",
+    "delete_version" to "このバージョンを削除",
+    "delete_version_confirm" to "この保全バージョンを削除しますか？",
+    "uninstall_package" to "パッケージをアンインストール",
+    "uninstall_confirm" to "このパッケージの全バージョンを削除しますか？",
+    "delete_current_blocked" to "現行版は直接削除できません。ロールバックするか、アンインストールしてください。",
+    "no_other_versions" to "他のバージョンはありません。",
+    "update_action" to "更新",
+    "reinstall_action" to "再インストール",
+    "downgrade_action" to "ダウングレード",
+    "trust_action" to "信頼変更を承認",
     "package_id" to "パッケージ ID",
     "package_sha" to "パッケージ SHA-256",
     "manifest_sha" to "Manifest SHA-256",
@@ -181,6 +221,45 @@ private val CONSENT_EN = mapOf(
     "update_fingerprint" to "The package fingerprint changed.",
     "update_storage_same" to "Saved data: kept because the signing key is the same.",
     "update_storage_new" to "Saved data: not inherited automatically because the trust identity changed.",
+    "title_downgrade" to "Downgrade Input",
+    "title_reinstall" to "Reinstall Input",
+    "title_trust_change" to "Change trust identity",
+    "mode_install" to "New install",
+    "mode_update" to "Update",
+    "mode_reinstall" to "Reinstall",
+    "mode_downgrade" to "Downgrade",
+    "mode_trust_change" to "Trust identity change (not a normal update)",
+    "trust_signer_changed" to "Signing key: {0} → {1}",
+    "trust_signature_added" to "This changes from unsigned to signed.",
+    "trust_signature_removed" to "The signature will be removed.",
+    "trust_unsigned_changed" to "The unsigned install ID changes.",
+    "data_kept" to "Saved data: same trust identity, so presets, settings and the install ID are kept.",
+    "data_not_inherited" to "Saved data: the trust identity changes, so approvals, WebView storage and private storage are not inherited.",
+    "data_migration" to "Copy the old Input's private saved data to the new trust identity (separate approval)",
+    "data_migration_title" to "Migrate saved data?",
+    "data_migration_message" to "The old Input's private saved data will be copied into the new trust identity. The original data stays. WebView localStorage / IndexedDB cannot be migrated; use the Input's own export/import if needed.",
+    "data_migration_confirm" to "Migrate",
+    "data_migration_skip" to "Do not migrate",
+    "data_migration_approved" to "Saved data migration: approved",
+    "data_migration_denied" to "Saved data migration: not performed",
+    "data_migration_target_busy" to "The new trust identity already has saved data, so migration is unavailable.",
+    "old_input_kept" to "The old Input is not deleted. Uninstall it later if you no longer need it.",
+    "versions" to "Versions",
+    "retained_versions" to "Retained versions (rollback only)",
+    "current_version" to "current",
+    "retained_version" to "retained",
+    "rollback" to "Make this version current",
+    "rollback_warning" to "Saved data compatibility is not guaranteed. Make this version current?",
+    "delete_version" to "Delete this version",
+    "delete_version_confirm" to "Delete this retained version?",
+    "uninstall_package" to "Uninstall package",
+    "uninstall_confirm" to "Delete every installed version of this package?",
+    "delete_current_blocked" to "The current version cannot be deleted directly. Roll back or uninstall it.",
+    "no_other_versions" to "There are no other versions.",
+    "update_action" to "Update",
+    "reinstall_action" to "Reinstall",
+    "downgrade_action" to "Downgrade",
+    "trust_action" to "Approve trust change",
     "package_id" to "Package ID",
     "package_sha" to "Package SHA-256",
     "manifest_sha" to "Manifest SHA-256",
@@ -217,6 +296,7 @@ class MainActivity : Activity() {
     internal val prefs by lazy { getSharedPreferences("w2in_runtime", MODE_PRIVATE) }
 
     private var pendingImport: Uri? = null
+    private var pendingImportBytes: ByteArray? = null
     private var pendingDocument: PendingDocument? = null
     private var consentDialog: AlertDialog? = null
 
@@ -269,6 +349,14 @@ class MainActivity : Activity() {
         }
 
         store = PackageStore(this)
+        val recovery = store.recover()
+        if (recovery.rolledBack.isNotEmpty() || recovery.completed.isNotEmpty()) {
+            appendLog(
+                "warn",
+                "package recovery: rolledBack=${recovery.rolledBack.size} " +
+                    "completed=${recovery.completed.size}",
+            )
+        }
 
         // Debug builds provide TestHooks; release builds are no-ops and have no
         // intent path that can silently grant permissions or launch test flows.
@@ -664,7 +752,7 @@ class MainActivity : Activity() {
             val badges = ArrayList<String>()
             if (active) badges += "✓"
             if (!pkg.identity.signatureVerified) badges += t("unsigned")
-            if (!prefs.getBoolean(consentKey(pkg), false)) badges += t("not_approved")
+            if (!isConsented(pkg)) badges += t("not_approved")
             val button = boxButton(
                 "${pkg.identity.name} ${pkg.identity.version} ${badges.joinToString(" ")}",
             ) {
@@ -716,7 +804,7 @@ class MainActivity : Activity() {
             val signer = pkg.identity.signerKeySha256
             val meta = buildString {
                 append(if (pkg.identity.signatureVerified) t("signed") else t("unsigned"))
-                if (!prefs.getBoolean(consentKey(pkg), false)) append(" · ").append(t("not_approved"))
+                if (!isConsented(pkg)) append(" · ").append(t("not_approved"))
                 if (signer != null) {
                     append(" · ").append(t("key")).append(" ")
                         .append(signer.take(8))
@@ -732,6 +820,9 @@ class MainActivity : Activity() {
                 },
                 boxButton(t("permissions")) { showPermissions(pkg) },
                 boxButton(t("details")) { showInfo(pkg) },
+            )
+            val actions2 = boxRow(
+                boxButton(t("versions")) { showVersions(pkg) },
                 boxButton(t("delete")) {
                     confirmDeletePackage(pkg, deleteSettings = false)
                 },
@@ -740,9 +831,33 @@ class MainActivity : Activity() {
             packageIconView(pkg, 36)?.let { titleRow.addView(it) }
             titleRow.addView(boxText(title, 13f, true), LinearLayout.LayoutParams(0, WRAP, 1f))
             managementContent.addView(
-                boxCard(titleRow, boxText(meta, 10f), actions),
+                boxCard(titleRow, boxText(meta, 10f), actions, actions2),
                 LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(5) },
             )
+        }
+
+        val retained = store.retainedVersions()
+        if (retained.isNotEmpty()) {
+            managementContent.addView(boxSection(t("retained_versions")))
+            retained.forEach { pkg ->
+                managementContent.addView(
+                    boxCard(
+                        boxText("${pkg.identity.name} ${pkg.identity.version}", 12f, true),
+                        boxText(
+                            (if (pkg.identity.signatureVerified) t("signed") else t("unsigned")) +
+                                " · " + pkg.identity.packageSha256.take(10) +
+                                " · " +
+                                if (store.isCurrent(pkg)) t("current_version") else t("retained_version"),
+                            10f,
+                        ),
+                        boxRow(
+                            boxButton(t("rollback")) { confirmRollback(pkg) },
+                            boxButton(t("delete")) { confirmDeleteVersion(pkg) },
+                        ),
+                    ),
+                    LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4) },
+                )
+            }
         }
     }
 
@@ -1060,7 +1175,7 @@ class MainActivity : Activity() {
         store.select(next)
         installed = next
         maybeOfferStorageMigration(next) {
-            val decided = prefs.getBoolean(consentKey(next), false)
+            val decided = isConsented(next)
             if (!decided) {
                 showConsentDialog(next)
             } else {
@@ -1113,7 +1228,7 @@ class MainActivity : Activity() {
     private fun grantedPermissions(installed: PackageStore.Installed): Set<W2inPermission> =
         installed.manifest.permissionRequests
             .map { it.permission }
-            .filter { prefs.getBoolean(permissionKey(installed, it), false) }
+            .filter { isPermissionGranted(installed, it) }
             .toSet()
 
     private fun loadWithPermissions(
@@ -1397,7 +1512,18 @@ class MainActivity : Activity() {
             try {
                 val bytes = readLimited(uri, W2in.MAX_PACKAGE_BYTES)
                 val loaded = PackageReader.read(bytes)
-                runOnUiThread { chooseInstallTarget(uri, bytes, loaded) }
+                try {
+                    val prepared = store.prepare(loaded, source = uri.toString())
+                    runOnUiThread {
+                        pendingImportBytes = bytes
+                        showConsentDialog(prepared.next, prepared.target, prepared)
+                    }
+                } catch (e: PackageStore.AmbiguousTarget) {
+                    runOnUiThread {
+                        pendingImportBytes = bytes
+                        chooseUnsignedTarget(uri, e.candidates)
+                    }
+                }
             } catch (e: Exception) {
                 runOnUiThread { showImportError(e) }
             }
@@ -1405,66 +1531,45 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Signed packages keep one identity per (id, signer). Unsigned packages get a
-     * persistent install id, so an update must be selected explicitly instead of
-     * silently sharing another install's storage.
+     * Unsigned installs are separate trust identities. When more than one could
+     * be updated, the user chooses the target; saved data is inherited only by
+     * that install.
      */
-    private fun chooseInstallTarget(
-        uri: Uri,
-        bytes: ByteArray,
-        loaded: dev.w2in.core.LoadedPackage,
-    ) {
-        val signer = loaded.identity.signerKeySha256
-        val candidates = store.list().filter { it.identity.id == loaded.manifest.id }
-        if (signer != null) {
-            val sameKey = candidates.filter { it.identity.signerKeySha256 == signer }
-            installPackage(bytes, uri.toString(), sameKey.firstOrNull()?.installId)
-            return
-        }
-
-        val unsigned = candidates.filter { it.identity.signerKeySha256 == null }
-        if (unsigned.isEmpty()) {
-            installPackage(bytes, uri.toString(), null)
-            return
-        }
+    private fun chooseUnsignedTarget(uri: Uri, candidates: List<PackageStore.Installed>) {
         val labels = ArrayList<String>()
-        unsigned.forEach { labels += "Update ${it.identity.name} (${it.installId.take(8)})" }
+        candidates.forEach { labels += "Update ${it.identity.name} (${it.installId.take(8)})" }
         labels += "Install as a new Input"
         labels += "Cancel"
         AlertDialog.Builder(this)
             .setTitle("Unsigned Input")
             .setMessage(
-                "This package is unsigned. Choose whether to update one of the existing " +
-                    "installs (keeping its presets) or create a separate install.",
+                "Several unsigned installs exist. Choose the update target. " +
+                    "Presets and approvals are inherited only by the selected install.",
             )
             .setItems(labels.toTypedArray()) { _, index ->
                 when {
-                    index < unsigned.size ->
-                        installPackage(bytes, uri.toString(), unsigned[index].installId)
-                    index == unsigned.size ->
-                        installPackage(bytes, uri.toString(), null)
-                    else -> pendingImport = null
+                    index < candidates.size -> reprepare(
+                        uri,
+                        targetInstallId = candidates[index].installId,
+                        newInstall = false,
+                    )
+                    index == candidates.size -> reprepare(uri, targetInstallId = null, newInstall = true)
+                    else -> pendingImportBytes = null
                 }
             }
-            .setOnCancelListener { pendingImport = null }
+            .setOnCancelListener { pendingImportBytes = null }
             .showTrusted()
     }
 
-    private fun installPackage(bytes: ByteArray, source: String?, installId: String?) {
+    private fun reprepare(uri: Uri, targetInstallId: String?, newInstall: Boolean) {
+        val bytes = pendingImportBytes ?: return
         Thread {
             try {
-                val next = store.install(bytes, source, installId)
-                runOnUiThread {
-                    appendLog("info", "installed ${next.identity.id} ${next.identity.version}")
-                    Toast.makeText(this, "Installed ${next.identity.name}", Toast.LENGTH_SHORT).show()
-                    openPackage(next)
-                    pendingImport = null
-                }
+                val loaded = PackageReader.read(bytes)
+                val prepared = store.prepare(loaded, uri.toString(), targetInstallId, newInstall)
+                runOnUiThread { showConsentDialog(prepared.next, prepared.target, prepared) }
             } catch (e: Exception) {
-                runOnUiThread {
-                    showImportError(e)
-                    pendingImport = null
-                }
+                runOnUiThread { showImportError(e) }
             }
         }.start()
     }
@@ -1504,18 +1609,26 @@ class MainActivity : Activity() {
 
     // ---------- permissions ----------
 
-    private fun showConsentDialog(pkg: PackageStore.Installed) {
+    private fun showConsentDialog(
+        pkg: PackageStore.Installed,
+        previousOverride: PackageStore.Installed? = null,
+        prepared: PackageStore.Prepared? = null,
+    ) {
         consentDialog?.dismiss()
         consentDialog = null
         val requests = pkg.manifest.permissionRequests
         val fingerprint = keyFingerprint(pkg)
-        val pinned = prefs.getString(keyPinKey(pkg), null)
-        val candidates = store.list().filter {
-            it.identity.id == pkg.identity.id && it.directory != pkg.directory
+        val pinned = pinnedKey(pkg)
+        val previous = previousOverride ?: run {
+            val candidates = store.list().filter {
+                it.identity.id == pkg.identity.id && it.directory != pkg.directory
+            }
+            candidates.firstOrNull {
+                it.identity.signerKeySha256 == pkg.identity.signerKeySha256
+            } ?: candidates.firstOrNull()
         }
-        val previous = candidates.firstOrNull {
-            it.identity.signerKeySha256 == pkg.identity.signerKeySha256
-        } ?: candidates.firstOrNull()
+        val assessment = prepared?.assessment
+        var migrateData = false
 
         fun c(key: String): String {
             val map = if (uiLanguage == "ja") CONSENT_JA else CONSENT_EN
@@ -1552,7 +1665,15 @@ class MainActivity : Activity() {
             })
         }
 
-        addText(c(if (previous != null) "title_update" else "title_import"), 18f, true)
+        val titleKey = when (assessment?.mode) {
+            PackageUpdateMode.UPDATE -> "title_update"
+            PackageUpdateMode.DOWNGRADE -> "title_downgrade"
+            PackageUpdateMode.TRUST_CHANGE -> "title_trust_change"
+            PackageUpdateMode.REINSTALL ->
+                if (previous != null) "title_reinstall" else "title_import"
+            else -> if (previous != null) "title_update" else "title_import"
+        }
+        addText(c(titleKey), 18f, true)
         addText("${pkg.identity.name} ${pkg.identity.version}", 14f, true)
         packageIconView(pkg, 56)?.let { container.addView(it) }
 
@@ -1625,7 +1746,7 @@ class MainActivity : Activity() {
                     " [" + (if (request.required) c("required") else c("optional")) + "]"
                 textSize = 12f
                 isChecked = request.required ||
-                    prefs.getBoolean(permissionKey(pkg, request.permission), false)
+                    isPermissionGranted(pkg, request.permission)
                 isEnabled = !request.required
             }
             container.addView(check)
@@ -1650,38 +1771,122 @@ class MainActivity : Activity() {
             )
         }
 
-        if (previous != null) {
+        if (previous != null && assessment != null) {
             addHeading("update")
             addText(fill("update_version", previous.manifest.version, pkg.identity.version))
-            val oldPermissions = previous.manifest.permissionRequests.map { it.permission.wire }.toSet()
-            val newPermissions = requests.map { it.permission.wire }.toSet()
-            val added = newPermissions - oldPermissions
-            val removed = oldPermissions - newPermissions
+            val modeKey = when (assessment.mode) {
+                PackageUpdateMode.INSTALL -> "mode_install"
+                PackageUpdateMode.UPDATE -> "mode_update"
+                PackageUpdateMode.REINSTALL -> "mode_reinstall"
+                PackageUpdateMode.DOWNGRADE -> "mode_downgrade"
+                PackageUpdateMode.TRUST_CHANGE -> "mode_trust_change"
+            }
+            addText(
+                c(modeKey),
+                12f,
+                true,
+                if (assessment.mode == PackageUpdateMode.UPDATE) 0xFF1F5C8B.toInt()
+                else 0xFFB23A3A.toInt(),
+            )
+            val added = assessment.permissionChanges
+                .filter { it.kind == dev.w2in.core.PermissionChangeKind.ADDED ||
+                    it.kind == dev.w2in.core.PermissionChangeKind.NOW_REQUIRED }
+                .map { it.wire }
+            val removed = assessment.permissionChanges
+                .filter { it.kind == dev.w2in.core.PermissionChangeKind.REMOVED ||
+                    it.kind == dev.w2in.core.PermissionChangeKind.NOW_OPTIONAL }
+                .map { it.wire }
             if (added.isNotEmpty()) {
                 addText(fill("update_added", added.sorted().joinToString(", ")), 11f, true, 0xFFB23A3A.toInt())
             }
             if (removed.isNotEmpty()) {
                 addText(fill("update_removed", removed.sorted().joinToString(", ")), 11f)
             }
+            when (assessment.trust) {
+                dev.w2in.core.PackageTrustRelation.SIGNER_CHANGED ->
+                    addText(
+                        fill(
+                            "trust_signer_changed",
+                            (previous.identity.signerKeySha256 ?: "-").take(16),
+                            (fingerprint ?: "-").take(16),
+                        ),
+                        11f, true, 0xFFB23A3A.toInt(),
+                    )
+                dev.w2in.core.PackageTrustRelation.SIGNATURE_ADDED ->
+                    addText(c("trust_signature_added"), 11f, true, 0xFFB23A3A.toInt())
+                dev.w2in.core.PackageTrustRelation.SIGNATURE_REMOVED ->
+                    addText(c("trust_signature_removed"), 11f, true, 0xFFB23A3A.toInt())
+                dev.w2in.core.PackageTrustRelation.UNSIGNED_INSTALL_CHANGED ->
+                    addText(c("trust_unsigned_changed"), 11f, true, 0xFFB23A3A.toInt())
+                else -> Unit
+            }
+            if (previous.identity.packageSha256 != pkg.identity.packageSha256) {
+                addText(c("update_fingerprint"), 10f)
+            }
+            if (assessment.keepsStorageNamespace) {
+                addText(c("data_kept"), 10f)
+            } else {
+                addText(c("data_not_inherited"), 11f, true, 0xFFB23A3A.toInt())
+                val targetHasData = PrefsPackageStorage.targetHasData(
+                    this,
+                    pkg.identity.id,
+                    keyFingerprint(pkg),
+                    pkg.installId,
+                )
+                val migrationState = TextView(this).apply {
+                    text = if (targetHasData) {
+                        c("data_migration_target_busy")
+                    } else {
+                        c("data_migration_denied")
+                    }
+                    textSize = 10f
+                    setTextColor(0xFF5A6B7A.toInt())
+                }
+                val migrationCheck = CheckBox(this).apply {
+                    text = c("data_migration")
+                    textSize = 11f
+                    isEnabled = !targetHasData
+                    setOnCheckedChangeListener { _, checked ->
+                        if (!checked) {
+                            migrateData = false
+                            migrationState.text = c("data_migration_denied")
+                            return@setOnCheckedChangeListener
+                        }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(c("data_migration_title"))
+                            .setMessage(c("data_migration_message"))
+                            .setPositiveButton(c("data_migration_confirm")) { _, _ ->
+                                migrateData = true
+                                migrationState.text = c("data_migration_approved")
+                            }
+                            .setNegativeButton(c("data_migration_skip")) { _, _ ->
+                                isChecked = false
+                                migrateData = false
+                                migrationState.text = c("data_migration_denied")
+                            }
+                            .setOnCancelListener {
+                                isChecked = false
+                                migrateData = false
+                            }
+                            .showTrusted()
+                    }
+                }
+                container.addView(migrationCheck)
+                container.addView(migrationState)
+                addText(c("old_input_kept"), 10f)
+            }
+        } else if (previous != null) {
+            addHeading("update")
+            addText(fill("update_version", previous.manifest.version, pkg.identity.version))
             if (previous.identity.signerKeySha256 != pkg.identity.signerKeySha256) {
                 addText(c("update_key_changed"), 11f, true, 0xFFB23A3A.toInt())
             }
             if (previous.signature.present && !pkg.signature.present) {
                 addText(c("update_sig_removed"), 11f, true, 0xFFB23A3A.toInt())
             }
-            if (previous.identity.packageSha256 != pkg.identity.packageSha256) {
-                addText(c("update_fingerprint"), 10f)
-            }
-            addText(
-                if (pkg.signature.present &&
-                    previous.identity.signerKeySha256 == pkg.identity.signerKeySha256
-                ) {
-                    c("update_storage_same")
-                } else {
-                    c("update_storage_new")
-                },
-                10f,
-            )
+        } else if (assessment?.mode == PackageUpdateMode.INSTALL) {
+            addHeading("update")
+            addText(c("mode_install"), 12f, true, 0xFF1F5C8B.toInt())
         }
 
         val details = TextView(this).apply {
@@ -1712,11 +1917,18 @@ class MainActivity : Activity() {
         }
         if (unsupportedRequired) addText(c("cannot_run"), 11f, true, 0xFFB23A3A.toInt())
 
+        val actionKey = when (assessment?.mode) {
+            PackageUpdateMode.UPDATE -> "update_action"
+            PackageUpdateMode.DOWNGRADE -> "downgrade_action"
+            PackageUpdateMode.TRUST_CHANGE -> "trust_action"
+            PackageUpdateMode.REINSTALL -> "reinstall_action"
+            else -> "allow"
+        }
         val scroll = ScrollView(this).apply { addView(container) }
         val dialog = AlertDialog.Builder(this)
             .setView(scroll)
             .setCancelable(false)
-            .setPositiveButton(c("allow"), null)
+            .setPositiveButton(c(actionKey), null)
             .setNegativeButton(c("cancel"), null)
             .showTrusted()
         consentDialog = dialog
@@ -1730,10 +1942,99 @@ class MainActivity : Activity() {
                     selected += request.permission
                 }
             }
-            persistConsent(pkg, selected, pinKey = true)
             dialog.dismiss()
-            loadWithPermissions(pkg, selected)
+            if (prepared != null) {
+                applyPreparedUpdate(prepared, selected, migrateData)
+            } else {
+                persistConsent(pkg, selected, pinKey = true)
+                loadWithPermissions(pkg, selected)
+            }
         }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+            dialog.dismiss()
+            pendingImport = null
+            pendingImportBytes = null
+            if (prepared != null) Thread { store.discard(prepared) }.start()
+        }
+    }
+
+    /** Closes the old generation and releases held input before a package switch. */
+    private fun stopActiveSession(reason: String) {
+        consentDialog?.dismiss()
+        consentDialog = null
+        binding?.closed = true
+        binding = null
+        pendingDocument = null
+        session?.stop(reason)
+        session = null
+    }
+
+    private fun applyPreparedUpdate(
+        prepared: PackageStore.Prepared,
+        granted: Set<W2inPermission>,
+        migrateData: Boolean,
+    ) {
+        val oldTarget = prepared.target
+        stopActiveSession("package update")
+        Thread {
+            try {
+                val installed = store.commit(prepared)
+                runOnUiThread {
+                    persistConsent(installed, granted, pinKey = true)
+                    if (migrateData && oldTarget != null) {
+                        try {
+                            val count = PrefsPackageStorage.copyInto(
+                                this,
+                                oldTarget.identity.id,
+                                keyFingerprint(oldTarget),
+                                oldTarget.installId,
+                                installed.identity.id,
+                                keyFingerprint(installed),
+                                installed.installId,
+                            )
+                            appendLog("info", "migrated $count saved values to the new trust identity")
+                        } catch (e: Exception) {
+                            appendLog("error", "saved data migration failed: ${e.message}")
+                            Toast.makeText(
+                                this,
+                                "Saved data migration failed",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
+                    pendingImport = null
+                    pendingImportBytes = null
+                    appendLog("info", "installed ${installed.identity.id} ${installed.identity.version}")
+                    Toast.makeText(
+                        this,
+                        "Installed ${installed.identity.name}",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    loadWithPermissions(installed, granted)
+                }
+            } catch (e: PackageStore.AlreadyInstalled) {
+                runOnUiThread {
+                    appendLog("warn", "no changes: ${e.message}")
+                    Toast.makeText(this, e.message, Toast.LENGTH_LONG).show()
+                    val fallback = oldTarget
+                    if (fallback != null) openPackage(fallback) else openActivePackage()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    appendLog("error", "update failed: ${e.message}")
+                    showImportError(e)
+                    val fallback = oldTarget
+                    if (fallback != null && store.listAll().any {
+                            it.directory.absolutePath == fallback.directory.absolutePath
+                        }
+                    ) {
+                        openPackage(fallback)
+                    } else {
+                        openActivePackage()
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun persistConsent(
@@ -1760,7 +2061,7 @@ class MainActivity : Activity() {
             return
         }
         val permissions = requests.map { it.permission }
-        val checked = permissions.map { prefs.getBoolean(permissionKey(pkg, it), false) }.toBooleanArray()
+        val checked = permissions.map { isPermissionGranted(pkg, it) }.toBooleanArray()
         val labels = requests.map {
             "${permissionLabel(it.permission)} [${if (it.required) "required" else "optional"}]"
         }.toTypedArray()
@@ -1812,12 +2113,24 @@ class MainActivity : Activity() {
         return permission.runtimeDescription
     }
 
+    private fun trustBinding(pkg: PackageStore.Installed): String =
+        keyFingerprint(pkg) ?: "unsigned:${pkg.installId}"
+
     /**
-     * Approvals are bound to the exact package bytes, signing key, and permission set.
+     * Approvals are bound to the exact package bytes, trust identity, and permission set.
      * A new package, a new key, a removed signature, or an added permission therefore
      * requires a new decision.
      */
     private fun approvalBinding(pkg: PackageStore.Installed): String {
+        val fingerprint = pkg.identity.packageSha256.ifBlank { pkg.identity.manifestSha256 }
+        val permissions = pkg.manifest.permissionRequests.joinToString("+") {
+            "${it.permission.wire}:${if (it.required) "r" else "o"}"
+        }
+        return "$fingerprint:${trustBinding(pkg)}:$permissions"
+    }
+
+    /** Binding written by earlier beta builds; read only so existing approvals survive. */
+    private fun legacyApprovalBinding(pkg: PackageStore.Installed): String {
         val fingerprint = pkg.identity.packageSha256.ifBlank { pkg.identity.manifestSha256 }
         val signer = keyFingerprint(pkg) ?: "unsigned"
         val permissions = pkg.manifest.permissionRequests.joinToString("+") {
@@ -1836,13 +2149,40 @@ class MainActivity : Activity() {
         }
     }
 
-    internal fun keyPinKey(pkg: PackageStore.Installed): String = "keypin:${pkg.identity.id}"
+    internal fun keyPinKey(pkg: PackageStore.Installed): String =
+        "keypin:${pkg.identity.id}:${trustBinding(pkg)}"
+
+    private fun pinnedKey(pkg: PackageStore.Installed): String? =
+        prefs.getString(keyPinKey(pkg), null)
+            ?: if (keyFingerprint(pkg) != null) {
+                prefs.getString("keypin:${pkg.identity.id}", null)
+            } else {
+                null
+            }
 
     internal fun consentKey(pkg: PackageStore.Installed): String =
         "consent:${pkg.identity.id}:${approvalBinding(pkg)}"
 
+    private fun legacyConsentKey(pkg: PackageStore.Installed): String =
+        "consent:${pkg.identity.id}:${legacyApprovalBinding(pkg)}"
+
+    internal fun isConsented(pkg: PackageStore.Installed): Boolean =
+        prefs.getBoolean(consentKey(pkg), false) ||
+            prefs.getBoolean(legacyConsentKey(pkg), false)
+
     internal fun permissionKey(pkg: PackageStore.Installed, permission: W2inPermission): String =
-        "grant:${pkg.identity.id}:${approvalBinding(pkg)}:${permission.wire}"
+        "grant:${pkg.identity.id}:${trustBinding(pkg)}:${permission.wire}"
+
+    private fun legacyPermissionKey(
+        pkg: PackageStore.Installed,
+        permission: W2inPermission,
+    ): String = "grant:${pkg.identity.id}:${legacyApprovalBinding(pkg)}:${permission.wire}"
+
+    private fun isPermissionGranted(
+        pkg: PackageStore.Installed,
+        permission: W2inPermission,
+    ): Boolean = prefs.getBoolean(permissionKey(pkg, permission), false) ||
+        prefs.getBoolean(legacyPermissionKey(pkg, permission), false)
 
     private fun signatureSummary(pkg: PackageStore.Installed): String = when {
         pkg.signature.verified -> "Ed25519 verified (keyId: ${pkg.signature.keyId})"
@@ -1854,7 +2194,7 @@ class MainActivity : Activity() {
         if (!pkg.signature.present) return "not applicable (unsigned)"
         if (!pkg.signature.verified) return "unverified"
         val fingerprint = keyFingerprint(pkg) ?: return "verified, but key fingerprint is unavailable"
-        val pinned = prefs.getString(keyPinKey(pkg), null)
+        val pinned = pinnedKey(pkg)
         val short = fingerprint.take(16)
         return when {
             pinned == null ->
@@ -1886,32 +2226,140 @@ class MainActivity : Activity() {
     }
 
     private fun showPackageActions(pkg: PackageStore.Installed) {
-        val actions = arrayOf("Open", "Delete (keep settings)", "Delete (remove settings)")
+        val actions = arrayOf(
+            "Open",
+            "Versions",
+            "Delete (keep settings)",
+            "Delete (remove settings)",
+        )
         AlertDialog.Builder(this)
             .setTitle("${pkg.identity.name} ${pkg.identity.version}")
             .setItems(actions) { _, index ->
                 when (index) {
                     0 -> openPackage(pkg)
-                    1 -> confirmDeletePackage(pkg, deleteSettings = false)
-                    2 -> confirmDeletePackage(pkg, deleteSettings = true)
+                    1 -> showVersions(pkg)
+                    2 -> confirmDeletePackage(pkg, deleteSettings = false)
+                    3 -> confirmDeletePackage(pkg, deleteSettings = true)
                 }
             }
             .setNegativeButton("Cancel", null)
             .showTrusted()
     }
 
-    private fun confirmDeletePackage(pkg: PackageStore.Installed, deleteSettings: Boolean) {
+    private fun showVersions(pkg: PackageStore.Installed) {
+        val versions = store.versionsOf(pkg)
+        val labels = versions.map {
+            "${it.identity.version} [${it.identity.packageSha256.take(8)}] " +
+                if (store.isCurrent(it)) "[${t("current_version")}]" else "[${t("retained_version")}]"
+        }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Delete Input")
-            .setMessage(
+            .setTitle("${pkg.identity.name}: ${t("versions")}")
+            .setItems(labels) { _, index -> showVersionActions(versions[index]) }
+            .setNegativeButton(t("close"), null)
+            .showTrusted()
+    }
+
+    private fun showVersionActions(pkg: PackageStore.Installed) {
+        val current = store.isCurrent(pkg)
+        val actions = if (current) {
+            arrayOf(t("uninstall_package"), t("details"))
+        } else {
+            arrayOf(t("rollback"), t("delete_version"), t("details"))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("${pkg.identity.name} ${pkg.identity.version}")
+            .setItems(actions) { _, index ->
+                if (current) {
+                    when (index) {
+                        0 -> confirmDeletePackage(pkg, deleteSettings = false)
+                        1 -> showInfo(pkg)
+                    }
+                } else {
+                    when (index) {
+                        0 -> confirmRollback(pkg)
+                        1 -> confirmDeleteVersion(pkg)
+                        2 -> showInfo(pkg)
+                    }
+                }
+            }
+            .setNegativeButton(t("cancel"), null)
+            .showTrusted()
+    }
+
+    private fun confirmRollback(pkg: PackageStore.Installed) {
+        AlertDialog.Builder(this)
+            .setTitle(t("rollback"))
+            .setMessage(t("rollback_warning"))
+            .setPositiveButton(t("rollback")) { _, _ ->
+                store.rollback(pkg)
+                appendLog("warn", "rolled back ${pkg.identity.id} to ${pkg.identity.version}")
+                openPackage(pkg)
+            }
+            .setNegativeButton(t("cancel"), null)
+            .showTrusted()
+    }
+
+    private fun confirmDeleteVersion(pkg: PackageStore.Installed) {
+        if (store.isCurrent(pkg)) {
+            Toast.makeText(this, t("delete_current_blocked"), Toast.LENGTH_LONG).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(t("delete_version"))
+            .setMessage(t("delete_version_confirm"))
+            .setPositiveButton(t("delete")) { _, _ ->
+                store.deleteVersion(pkg)
+                appendLog("info", "deleted retained ${pkg.identity.id} ${pkg.identity.version}")
+                renderManagement()
+            }
+            .setNegativeButton(t("cancel"), null)
+            .showTrusted()
+    }
+
+    private fun confirmDeletePackage(pkg: PackageStore.Installed, deleteSettings: Boolean) {
+        val current = store.isCurrent(pkg)
+        val versions = store.versionsOf(pkg)
+        val message = when {
+            current && versions.size > 1 ->
+                "Uninstall ${pkg.identity.name} and all ${versions.size} installed versions? " +
+                    if (deleteSettings) {
+                        "Its saved settings are removed too. This cannot be undone."
+                    } else {
+                        "Saved settings are kept for a future reinstall."
+                    }
+            current ->
                 if (deleteSettings) {
                     "Delete ${pkg.identity.name} and its saved settings? This cannot be undone."
                 } else {
                     "Delete ${pkg.identity.name} but keep its saved settings for a future reinstall?"
-                },
-            )
-            .setPositiveButton("Delete") { _, _ ->
-                if (deleteSettings) {
+                }
+            else ->
+                "Delete retained ${pkg.identity.name} ${pkg.identity.version}? " +
+                    if (deleteSettings && versions.size == 1) {
+                        "Its saved settings are removed too."
+                    } else {
+                        "Other versions and saved settings are kept."
+                    }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (current) t("uninstall_package") else t("delete_version"))
+            .setMessage(message)
+            .setPositiveButton(t("delete")) { _, _ ->
+                val wasActive = installed?.let { active ->
+                    versions.any {
+                        it.directory.absolutePath == active.directory.absolutePath
+                    }
+                } == true
+                val remaining = if (current) {
+                    val count = store.uninstall(pkg)
+                    appendLog("warn", "uninstalled ${pkg.identity.id} ($count versions)")
+                    0
+                } else {
+                    store.deleteVersion(pkg)
+                    appendLog("info", "deleted retained ${pkg.identity.id} ${pkg.identity.version}")
+                    versions.size - 1
+                }
+                if (deleteSettings && remaining == 0) {
                     PrefsPackageStorage.delete(
                         this,
                         pkg.identity.id,
@@ -1930,21 +2378,17 @@ class MainActivity : Activity() {
                         appendLog("warn", "WebView origin deletion failed: ${e.message}")
                     }
                 }
-                val wasActive = installed?.directory == pkg.directory
-                store.delete(pkg)
-                appendLog("info", "deleted ${pkg.identity.id} ${pkg.identity.version} (settings=${!deleteSettings})")
                 if (wasActive) {
                     installed = null
-                    binding?.closed = true
-                    binding = null
-                    session?.stop("package deleted")
-                    session = null
+                    stopActiveSession("package deleted")
                     webRuntime?.stopPage()
                     webRuntime = null
                     openActivePackage()
+                } else {
+                    renderManagement()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(t("cancel"), null)
             .showTrusted()
     }
 

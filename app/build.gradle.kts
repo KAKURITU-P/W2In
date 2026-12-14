@@ -91,4 +91,7 @@ android {
 dependencies {
     implementation(project(":runtime-core"))
     implementation(project(":transport-legacy"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    testImplementation("net.i2p.crypto:eddsa:0.3.0")
 }
