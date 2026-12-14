@@ -1,6 +1,34 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+// Release signing is intentionally not stored in the repository. Put the
+// keystore outside the checkout and provide these values through environment
+// variables or the git-ignored local.properties.
+val signingProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun signingValue(name: String): String? =
+    System.getenv(name) ?: signingProperties.getProperty(name)
+
+val releaseStoreFile = signingValue("W2IN_RELEASE_STORE_FILE")
+val releaseStorePassword = signingValue("W2IN_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("W2IN_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = signingValue("W2IN_RELEASE_KEY_PASSWORD")
+val releaseSigningReady = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+
+if (!releaseSigningReady) {
+    logger.warn("W2IN release signing is not configured; :app:assembleRelease will be unsigned.")
 }
 
 android {
@@ -11,8 +39,8 @@ android {
         applicationId = "dev.w2in.reference"
         minSdk = 28
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.0-beta.2"
+        versionCode = 3
+        versionName = "0.1.0-beta"
     }
 
     buildFeatures {
@@ -28,14 +56,26 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningReady) {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
         }
         release {
             isMinifyEnabled = false
-            // The reference APK is signed with the debug key until a release key is approved.
-            signingConfig = signingConfigs.getByName("debug")
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

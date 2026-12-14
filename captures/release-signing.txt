@@ -1,0 +1,7 @@
+Signer #1 certificate DN: CN=W2IN Reference, OU=W2IN, O=W2IN, C=JP
+Signer #1 certificate SHA-256 digest: 716ccbe65441a3c72ad1a9c057714be2cd2e980bd8b93bc073eebecfa32ad3ba
+Signer #1 certificate SHA-1 digest: 0f961961f6be2f41806858b199888b16fcef045d
+Signer #1 certificate MD5 digest: 55753fae58c580e90a7183478858f1f7
+
+package: name='dev.w2in.reference' versionCode='3' versionName='0.1.0-beta' platformBuildVersionName='14' platformBuild
+VersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'

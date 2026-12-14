@@ -9,7 +9,7 @@ Status: **Provisional**。0.1 は実装から得た知見で改訂する前提�
 | 用語 | 定義 |
 | --- | --- |
 | **パッケージ** | `.w2in`（ZIP）。`manifest.json`、HTML entry、任意の `content/` 資産と `META-INF/` を持つ |
-| **ランタイム** | パッケージを検証・実行するホスト。例: `WingRDPad-W2IN` |
+| **ランタイム** | パッケージを検証・実行するホスト。例: `W2IN Box` |
 | **ホスト** | RDP 表示側。例: WingRDP Display / SWingRDP |
 | **トランスポート** | ランタイムからホストへ入力を運ぶ経路。例: legacy TCP adapter |
 | **セッション** | 1 パッケージの実行と、その WebView ↔ ランタイム間の状態 |

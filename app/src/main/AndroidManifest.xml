@@ -7,7 +7,7 @@
     <application
         android:allowBackup="false"
         android:hardwareAccelerated="true"
-        android:label="WingRDPad-W2IN"
+        android:label="W2IN Box"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">

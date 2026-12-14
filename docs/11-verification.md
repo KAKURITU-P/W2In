@@ -211,6 +211,25 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 - Permissions ダイアログで required / optional の個別変更ができることを確認
   （`captures/g8341-permissions-dialog.xml`）。
 
+### 11.5.7 Release APK（0.1.0-beta）
+
+- `app/build/outputs/apk/release/app-release.apk`
+- `versionCode=3`, `versionName=0.1.0-beta`
+- Release 署名: RSA 4096、証明書 SHA-256
+  `71:6C:CB:E6:54:41:A3:C7:2A:D1:A9:C0:57:71:4B:E2:CD:2E:98:0B:D8:B9:3B:C0:73:EE:BE:CF:A3:2A:D3:BA`
+  （`captures/release-signing.txt`）
+- Release APK の DEX/asset を文字列検索し、`grant_all`, `selftest`,
+  `disconnect_test`, `eval_js`, `runW2inSelfTest`,
+  `runW2inDisconnectTest`, `Self-test` が**含まれない**ことを確認。
+- G8341 で debug APK をアンインストールし、Release APK を新規インストール。
+- Release APK で sample の承認 → 実行 → VN の取込・承認 → 実行 →
+  FX の取込・承認 → 実行 → VN への切り替えを確認。
+- VN の trackpad タップが WingRDP Display に `TAP left` として到達。
+- FX の Release 実行は確認したが、Release APK 上での FX 入力の
+  自動操作証跡は限定的（debug ビルドでは FX 自己テスト済み）。
+- 承認画面の証跡: `captures/g8341-release-vn-consent.xml`,
+  `captures/g8341-release-fx-consent.xml`。
+
 ## 11.6 ソケット / プロセス確認
 
 - Display の `127.0.0.1:3390` が LISTEN。
@@ -262,5 +281,7 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 | ネットワーク遮断 | 合格 | §11.5.4 |
 | VN 参照パッケージ | 合格（パッケージ自己テスト + Display 受信） | §11.5.2 |
 | FX 参照パッケージ | 合格（パッケージ自己テスト + Display 受信） | §11.5.3 |
+| Release APK の署名・取込・承認・実行・切替 | 合格 | §11.5.7 |
+| Release APK に debug フックが無いこと | 合格 | §11.5.7 |
 | RDP セッションへの最終注入 | **未検証** | §11.7 |
-| インストール可能 APK | 合格 | `app/build/outputs/apk/debug/app-debug.apk` |
+| インストール可能 APK | 合格 | `app/build/outputs/apk/debug/app-debug.apk`, `app-release.apk` |

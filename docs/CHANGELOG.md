@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.1.0-beta — 2026-12-14
+
+初回公開 Pre-release（W2IN Box）。
+
+- 実行環境の名称を **W2IN Box** に統一。
+- Release APK を RSA 4096 のリリース鍵で署名（鍵はリポジトリ外）。
+- Release の `TestHooks` を no-op にし、`grant_all` / `selftest` /
+  `disconnect_test` / `eval_js` を debug source set だけに分離。
+- Release APK でパッケージの取込・承認・実行・切替を G8341 で確認。
+- VN/FX を独立した `.w2in` として配布。
+
 ## 0.1.0-beta.2 — 2026-12-14
 
 権限モデルとパッケージ形式の追加仕様への照合、VN/FX 参照パッケージ、
@@ -70,7 +81,7 @@
 - `.w2in` パッケージ形式（manifest、整合性、任意の Ed25519 署名）
 - Runtime Core（Android 非依存、JVM テスト）
 - legacy TCP adapter（WingRDP `127.0.0.1:3390`、再接続、flush）
-- Android 参照ランタイム `WingRDPad-W2IN`
+- Android 参照ランタイム `W2IN Box`（旧称 `WingRDPad-W2IN`）
   - WebView サンドボックス、CSP、ローカル配信
   - パッケージ承認、権限表示・剥奪、ログ
 - 公式 JS SDK と TypeScript 定義

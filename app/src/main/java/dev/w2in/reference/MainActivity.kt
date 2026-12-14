@@ -38,13 +38,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal data class TestRequest(
-    val grantAll: Boolean,
-    val selfTest: Boolean,
-    val disconnectTest: Boolean,
-    val evalJs: String? = null,
-)
-
 class MainActivity : Activity() {
 
     private lateinit var statusView: TextView
@@ -55,22 +48,18 @@ class MainActivity : Activity() {
     private lateinit var logScroll: ScrollView
     private lateinit var webContainer: LinearLayout
 
-    private lateinit var store: PackageStore
+    internal lateinit var store: PackageStore
     private var installed: PackageStore.Installed? = null
-    private var session: W2inSession? = null
+    internal var session: W2inSession? = null
     private var transport: LegacyTcpTransport? = null
     private var storage: PackageStorage? = null
-    private var webRuntime: WebRuntime? = null
+    internal var webRuntime: WebRuntime? = null
 
     private val logLines = ArrayDeque<String>()
     private val securityCounts = LinkedHashMap<String, Int>()
     private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
-    private val prefs by lazy { getSharedPreferences("w2in_runtime", MODE_PRIVATE) }
+    internal val prefs by lazy { getSharedPreferences("w2in_runtime", MODE_PRIVATE) }
 
-    private var selfTestRequested = false
-    private var disconnectTestRequested = false
-    private var evalJsRequested: String? = null
-    private var pageReady = false
     private var pendingImport: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,14 +75,9 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Bundled sample failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
 
-        // Debug builds provide TestHooks; release builds return null and have no
+        // Debug builds provide TestHooks; release builds are no-ops and have no
         // intent path that can silently grant permissions or launch test flows.
-        TestHooks.request(intent)?.let { test ->
-            if (test.grantAll) grantAllForTest()
-            selfTestRequested = test.selfTest
-            disconnectTestRequested = test.disconnectTest
-            evalJsRequested = test.evalJs
-        }
+        TestHooks.onCreate(this, intent)
 
         val view = intent?.data
         if (view != null) {
@@ -105,6 +89,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        if (intent != null) setIntent(intent)
         val view = intent?.data ?: return
         importPackage(view)
     }
@@ -160,7 +145,7 @@ class MainActivity : Activity() {
             setTextColor(0xFF1A2027.toInt())
             setBackgroundColor(0xFFD8E2EC.toInt())
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            text = "WingRDPad-W2IN ${BuildConfig.VERSION_NAME}"
+            text = "W2IN Box ${BuildConfig.VERSION_NAME}"
         }
         root.addView(statusView, LinearLayout.LayoutParams(MATCH, WRAP))
 
@@ -188,7 +173,6 @@ class MainActivity : Activity() {
             listOf(
                 "Packages" to { showPackages() },
                 "Permissions" to { showPermissions() },
-                "Self-test" to { runSelfTest() },
                 "Info" to { showInfo() },
             ),
         ))
@@ -285,7 +269,6 @@ class MainActivity : Activity() {
         session = null
         webRuntime?.stopPage()
         webRuntime = null
-        pageReady = false
         securityCounts.clear()
         renderSecurityBanner()
 
@@ -318,19 +301,9 @@ class MainActivity : Activity() {
         runtime.configure()
         webRuntime = runtime
         runtime.load(pkg) {
-            pageReady = true
             appendLog("info", "page ready: ${pkg.manifest.entry}")
             updateStatus()
-            if (selfTestRequested) {
-                window.decorView.postDelayed({ runSelfTest() }, 1200)
-            }
-            if (disconnectTestRequested) {
-                window.decorView.postDelayed({ runDisconnectTest() }, 1200)
-            }
-            evalJsRequested?.let { script ->
-                appendLog("warn", "debug eval requested (${script.length} chars)")
-                window.decorView.postDelayed({ runtime.evaluate(script) }, 1200)
-            }
+            TestHooks.onPageReady(this)
         }
         appendLog(
             "info",
@@ -427,17 +400,6 @@ class MainActivity : Activity() {
     }
 
     // ---------- permissions ----------
-
-    private fun grantAllForTest() {
-        val pkg = store.active() ?: store.findById("dev.w2in.sample") ?: return
-        val editor = prefs.edit().putBoolean(consentKey(pkg), true)
-        for (request in pkg.manifest.permissionRequests) {
-            editor.putBoolean(permissionKey(pkg, request.permission), true)
-        }
-        keyFingerprint(pkg)?.let { editor.putString(keyPinKey(pkg), it) }
-        editor.apply()
-        appendLog("warn", "test mode: granted all requested permissions to ${pkg.identity.id}")
-    }
 
     private fun showConsentDialog(pkg: PackageStore.Installed) {
         val requests = pkg.manifest.permissionRequests
@@ -624,7 +586,7 @@ class MainActivity : Activity() {
         return "$fingerprint:$signer:$permissions"
     }
 
-    private fun keyFingerprint(pkg: PackageStore.Installed): String? {
+    internal fun keyFingerprint(pkg: PackageStore.Installed): String? {
         val encoded = pkg.signature.publicKeyBase64 ?: return null
         return try {
             dev.w2in.core.sha256Hex(Base64.getDecoder().decode(encoded))
@@ -633,12 +595,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun keyPinKey(pkg: PackageStore.Installed): String = "keypin:${pkg.identity.id}"
+    internal fun keyPinKey(pkg: PackageStore.Installed): String = "keypin:${pkg.identity.id}"
 
-    private fun consentKey(pkg: PackageStore.Installed): String =
+    internal fun consentKey(pkg: PackageStore.Installed): String =
         "consent:${pkg.identity.id}:${approvalBinding(pkg)}"
 
-    private fun permissionKey(pkg: PackageStore.Installed, permission: W2inPermission): String =
+    internal fun permissionKey(pkg: PackageStore.Installed, permission: W2inPermission): String =
         "grant:${pkg.identity.id}:${approvalBinding(pkg)}:${permission.wire}"
 
     private fun signatureSummary(pkg: PackageStore.Installed): String = when {
@@ -712,36 +674,6 @@ class MainActivity : Activity() {
             .setMessage(message)
             .setPositiveButton("OK", null)
             .show()
-    }
-
-    // ---------- self-test ----------
-
-    private fun runSelfTest() {
-        val runtime = webRuntime
-        if (runtime == null || session?.isWebReady() != true) {
-            appendLog("warn", "self-test waiting for web client")
-            window.decorView.postDelayed({ runSelfTest() }, 500)
-            return
-        }
-        appendLog("info", "running web self-test")
-        runtime.evaluate(
-            "(function(){if(window.runW2inSelfTest){window.runW2inSelfTest();}else{" +
-                "W2INNative.log('self-test function is not present');}})()",
-        )
-    }
-
-    private fun runDisconnectTest() {
-        val runtime = webRuntime
-        if (runtime == null || session?.isWebReady() != true) {
-            appendLog("warn", "disconnect test waiting for web client")
-            window.decorView.postDelayed({ runDisconnectTest() }, 500)
-            return
-        }
-        appendLog("info", "running disconnect cleanup test")
-        runtime.evaluate(
-            "(function(){if(window.runW2inDisconnectTest){window.runW2inDisconnectTest();}else{" +
-                "W2INNative.log('disconnect test function is not present');}})()",
-        )
     }
 
     // ---------- status and log ----------
@@ -819,7 +751,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun appendLog(level: String, message: String) {
+    internal fun appendLog(level: String, message: String) {
         val line = "${timeFormat.format(Date())} [$level] $message"
         Log.i("W2IN", line)
         runOnUiThread {

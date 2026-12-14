@@ -52,7 +52,7 @@ registration:
 
 ## 4. No mandatory official implementation
 
-There is no requirement to use the reference runtime (`WingRDPad-W2IN`),
+There is no requirement to use the reference runtime (`W2IN Box`),
 its packaging tools, its keys, its store, or any service operated by the
 W2IN authors. Compatibility is defined by the specification, not by a
 particular binary.

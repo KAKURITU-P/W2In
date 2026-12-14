@@ -30,7 +30,7 @@ based on implementation findings.
 | WebView sandbox | Implemented (per-package origin, CSP, network denied, native APIs denied) |
 | Legacy TCP adapter | Implemented against unmodified WingRDP 1.4.2 |
 | Reference packages | `sample`, `vn`, `fx` sources under `packages/` |
-| APK `WingRDPad-W2IN` | Built; `app/build/outputs/apk/debug/app-debug.apk` |
+| APK `W2IN Box` | Built; `app/build/outputs/apk/release/app-release.apk` |
 | Actual input delivery | Verified in unmodified WingRDP Display log on A142 and G8341; see `docs/11-verification.md` |
 | RDP session injection | **Not** end-to-end tested; Display receipt is the Beta evidence |
 | Devices | A142 (Android 16 / API 36) and Sony G8341 (LineageOS 14 / API 34) |
@@ -51,7 +51,7 @@ running LineageOS 14 / Android 14 (API 34) was used as a second device.
 | `packages/fx/` | Functional W2IN port of the FX grid; model modules reusable by Creator |
 | `runtime-core/` | Transport-independent runtime (Kotlin, JVM-testable) |
 | `transport-legacy/` | Adapter for WingRDP's existing TCP input protocol |
-| `app/` | Android reference runtime `WingRDPad-W2IN` |
+| `app/` | Android reference runtime `W2IN Box` |
 | `tools/` | Key generation, package build/inspect, hash recomputation |
 | `dist/` | Built `.w2in` packages |
 | `captures/` | Device evidence captured during verification |
@@ -78,6 +78,7 @@ Set `ANDROID_HOME` or the legacy `sdk.dir` in `local.properties`.
 
 # APK
 .\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:assembleRelease   # needs the signing values in docs/13-release-signing.md
 
 # JSON Schema examples (requires: pip install jsonschema)
 python tools/validate_schemas.py
@@ -88,7 +89,8 @@ python tools/fx_model_check.py
 
 Outputs:
 
-- `app/build/outputs/apk/debug/app-debug.apk` — installable `WingRDPad-W2IN`
+- `app/build/outputs/apk/release/app-release.apk` — signed `W2IN Box`
+  (debug APK: `app/build/outputs/apk/debug/app-debug.apk`)
 - `dist/sample.w2in`, `dist/vn.w2in`, `dist/fx.w2in` — signed reference packages
 
 Development private keys are under `tools/keys/` and are git-ignored. Only
@@ -98,7 +100,7 @@ public keys are committed.
 
 1. Launch **WingRDP Display**. Its TCP input listener starts automatically on
    `127.0.0.1:3390`.
-2. Install and open `WingRDPad-W2IN`. The bundled `dev.w2in.sample` package is
+2. Install and open `W2IN Box`. The bundled `dev.w2in.sample` package is
    installed from assets.
 3. Review the runtime approval screen, grant permissions, then use the pad.
    Keyboard, pointer, scroll, text, display information and explicit
@@ -159,3 +161,4 @@ third-party permissions.
 - `docs/10-limitations.md` — legacy TCP limits and unresolved decisions
 - `docs/11-verification.md` — what was actually tested and observed
 - `docs/12-vn-fx-ports.md` — reference package ports and Creator reuse
+- `docs/13-release-signing.md` — release key handling and update rules

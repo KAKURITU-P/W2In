@@ -1,0 +1,61 @@
+# 13. Release signing and updates
+
+Status: Beta. This document describes the signing setup for `W2IN Box`.
+It intentionally contains no private key or password.
+
+## 13.1 Key location
+
+- Keystore: outside the repository, at `%USERPROFILE%\.w2in\w2in-release.jks`
+  (current development machine).
+- Alias: `w2in`.
+- Algorithm: RSA 4096, valid for 10,000 days.
+- Certificate SHA-256:
+  `71:6C:CB:E6:54:41:A3:C7:2A:D1:A9:C0:57:71:4B:E2:CD:2E:98:0B:D8:B9:3B:C0:73:EE:BE:CF:A3:2A:D3:BA`
+
+The keystore and its password file are **not** in this repository.
+Back them up securely. If the key is lost, Android will not accept an
+update over an installed W2IN Box.
+
+## 13.2 Configuration
+
+Gradle reads these names from environment variables or the git-ignored
+`local.properties`:
+
+```
+W2IN_RELEASE_STORE_FILE
+W2IN_RELEASE_STORE_PASSWORD
+W2IN_RELEASE_KEY_ALIAS
+W2IN_RELEASE_KEY_PASSWORD
+```
+
+`app/build.gradle.kts` creates the `release` signing config only when all
+four are present. Otherwise `:app:assembleRelease` produces an unsigned APK
+and prints a warning. Debug builds do not need these values.
+
+## 13.3 Building and verifying
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+$apksigner verify --print-certs app\build\outputs\apk\release\app-release.apk
+```
+
+Expected certificate SHA-256 is the fingerprint in §13.1.
+
+## 13.4 Update rules
+
+- Increment `versionCode` for every distributed build. Android rejects a
+  lower or equal version code for an in-place update.
+- Keep the same application id (`dev.w2in.reference`) and signing key.
+- Never publish a build signed by the debug key as a release.
+- Do not commit `local.properties`, the keystore, or the password file.
+- Release notes must state the `versionName`, `versionCode`, and package
+  fingerprints when they change.
+
+## 13.5 First release
+
+- Tag: `v0.1.0-beta`
+- APK: `W2IN-Box.apk`
+- `versionCode`: 3
+- `versionName`: `0.1.0-beta`
+- The internal Beta.2 development build is the content of this first
+  public pre-release.

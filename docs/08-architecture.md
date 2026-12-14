@@ -1,6 +1,6 @@
 # 08. 参照アーキテクチャ
 
-Status: Beta。`WingRDPad-W2IN` の実装構成と、SWingRDP などへの
+Status: Beta。`W2IN Box` の実装構成と、SWingRDP などへの
 再利用境界を示す。
 
 ## 8.1 モジュール

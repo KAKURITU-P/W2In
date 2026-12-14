@@ -7,3 +7,4 @@ local.properties
 .DS_Store
 tools/keys/*.private
 verification/logs/
+release-assets/
