@@ -453,6 +453,21 @@
 
     function stripTop() { return rect().height * 0.82; }
 
+    function startMove(id, x, y) {
+      gesture = {
+        mode: 'move', id: id, lastX: x, lastY: y,
+        startTime: performance.now(), totalDist: 0, longFired: false,
+        longTimer: setTimeout(function () {
+          if (!gesture || gesture.id !== id || gesture.mode !== 'move') return;
+          if (gesture.totalDist >= 24) return;
+          gesture.longFired = true;
+          leftHeld = true;
+          W2IN.pointer.button('left', true);
+          haptic('long-press');
+        }, 500)
+      };
+    }
+
     node.addEventListener('pointerdown', function (event) {
       event.preventDefault();
       event.stopPropagation();
@@ -476,18 +491,7 @@
       }
 
       if (ids.length === 1) {
-        gesture = {
-          mode: 'move', id: event.pointerId, lastX: p.x, lastY: p.y,
-          startTime: performance.now(), totalDist: 0, longFired: false,
-          longTimer: setTimeout(function () {
-            if (!gesture || gesture.id !== event.pointerId || gesture.mode !== 'move') return;
-            if (gesture.totalDist >= 24) return;
-            gesture.longFired = true;
-            leftHeld = true;
-            W2IN.pointer.button('left', true);
-            haptic('long-press');
-          }, 500)
-        };
+        startMove(event.pointerId, p.x, p.y);
       } else if (ids.length === 2) {
         if (gesture && gesture.longTimer) clearTimeout(gesture.longTimer);
         var a = ids[0];
@@ -583,7 +587,12 @@
         } else if (scrollInertia && gesture.sent && gesture.lastSy) {
           startFling(gesture.lastSy);
         }
-        gesture = null;
+        var remaining = Object.keys(pointers).map(Number)[0];
+        if (remaining != null) {
+          startMove(remaining, pointers[remaining].x, pointers[remaining].y);
+        } else {
+          gesture = null;
+        }
         return;
       }
 
@@ -633,10 +642,13 @@
       if (!comp) return;
       var nextX = Math.max(0, Math.min(MODEL.COLUMNS - comp.w, comp.x + dx));
       var nextY = Math.max(MODEL.SYSTEM_ROWS, Math.min(MODEL.ROWS - comp.h, comp.y + dy));
-      node.style.gridColumn = (nextX + 1) + ' / span ' + comp.w;
-      node.style.gridRow = (nextY - MODEL.SYSTEM_ROWS + 1) + ' / span ' + comp.h;
-      info.previewX = nextX;
-      info.previewY = nextY;
+      // Upstream snaps an overlapping drag to the nearest free cell while moving.
+      var snapped = MODEL.nearestFreePosition(state, comp.w, comp.h, nextX, nextY, info.index);
+      if (!snapped) snapped = { x: nextX, y: nextY };
+      node.style.gridColumn = (snapped.x + 1) + ' / span ' + comp.w;
+      node.style.gridRow = (snapped.y - MODEL.SYSTEM_ROWS + 1) + ' / span ' + comp.h;
+      info.previewX = snapped.x;
+      info.previewY = snapped.y;
     });
     node.addEventListener('pointerup', function (event) {
       if (!info || info.id !== event.pointerId) return;

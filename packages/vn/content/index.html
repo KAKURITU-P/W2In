@@ -11,7 +11,6 @@
 <body>
   <header class="statusbar">
     <span id="connection-dot" class="dot" title="connection"></span>
-    <button id="btn-mouse" class="status-button" type="button">Mouse</button>
     <button id="btn-settings" class="status-button" type="button">Settings</button>
     <button id="btn-save" class="status-button hold" type="button">
       <span class="hold-progress"></span><span class="hold-label">Save</span>
@@ -19,6 +18,7 @@
     <button id="btn-load" class="status-button hold" type="button">
       <span class="hold-progress"></span><span class="hold-label">Load</span>
     </button>
+    <button id="btn-mouse" class="status-button" type="button">Mouse</button>
   </header>
 
   <div class="presetbar">
@@ -52,6 +52,11 @@
     </section>
 
     <section id="screen-settings" class="screen settings-screen" hidden>
+      <div class="settings-header">
+        <strong id="settings-title">Key Assignment Settings</strong>
+        <button id="settings-close" type="button">Close</button>
+      </div>
+      <p id="settings-hint" class="settings-hint"></p>
       <div class="settings-presets">
         <select id="preset-select" aria-label="preset"></select>
         <button id="preset-new" type="button">New</button>
@@ -64,6 +69,8 @@
         <button id="json-import" type="button">Import JSON</button>
         <button id="json-save" type="button">Save file</button>
         <button id="json-open" type="button">Open file</button>
+        <button id="settings-reset" type="button">Reset</button>
+        <button id="settings-license" type="button">License</button>
       </div>
     </section>
   </main>
@@ -94,6 +101,12 @@
       <button id="name-ok" type="button" class="primary">OK</button>
       <button id="name-cancel" type="button">Cancel</button>
     </menu>
+  </dialog>
+
+  <dialog id="license-dialog" class="dialog">
+    <h2>License</h2>
+    <pre id="license-text" class="license-text"></pre>
+    <menu><button id="license-close" type="button">Close</button></menu>
   </dialog>
 
   <dialog id="confirm-dialog" class="dialog">

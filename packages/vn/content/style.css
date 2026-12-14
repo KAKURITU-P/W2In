@@ -1,33 +1,49 @@
+/* WingRDP Input standard palette, dark (values-night). */
 :root {
-  --bg: #0d1117;
-  --panel: #161b22;
-  --panel-2: #1f2630;
-  --fg: #e6edf3;
-  --muted: #8b949e;
-  --line: #30363d;
-  --accent: #58a6ff;
-  --ok: #3fb950;
-  --warn: #d29922;
-  --danger: #f85149;
-  --key: #21262d;
-  --key-pressed: #388bfd;
-  --touch-bg: #10151b;
+  --bg: #101418;
+  --panel: #202b36;
+  --panel-2: #18212a;
+  --fg: #eceff4;
+  --muted: #aab7c4;
+  --line: #35495a;
+  --accent: #4a90c4;
+  --ok: #7fe3a0;
+  --warn: #c77c2e;
+  --danger: #e37f7f;
+  --key: #2e3440;
+  --key-pressed: #4c566a;
+  --touch-bg: #1b1f26;
+  --status-bar: #20242b;
+  --content-bg: #101418;
+  --accent-auto: #4a90c4;
+  --accent-backlog: #b48ead;
+  --accent-forward: #4a90c4;
+  --save-progress: #2e7d5b;
+  --load-progress: #c77c2e;
 }
 
+/* Light palette (values). */
 body.light {
-  --bg: #eef3f8;
+  --bg: #f4f7fa;
   --panel: #ffffff;
-  --panel-2: #e7edf3;
+  --panel-2: #edf2f7;
   --fg: #1a2027;
-  --muted: #5b6773;
-  --line: #c6d0da;
-  --accent: #0969da;
-  --ok: #1a7f37;
-  --warn: #9a6700;
-  --danger: #cf222e;
-  --key: #f6f8fa;
-  --key-pressed: #0969da;
-  --touch-bg: #f6f8fa;
+  --muted: #5a6b7a;
+  --line: #c6d4e1;
+  --accent: #2e6fa0;
+  --ok: #21825b;
+  --warn: #c77c2e;
+  --danger: #b23a3a;
+  --key: #ffffff;
+  --key-pressed: #c9d6e3;
+  --touch-bg: #edf2f7;
+  --status-bar: #e8eef4;
+  --content-bg: #f4f7fa;
+  --accent-auto: #1f5c8b;
+  --accent-backlog: #805b78;
+  --accent-forward: #2e6fa0;
+  --save-progress: #21825b;
+  --load-progress: #c77c2e;
 }
 
 * { box-sizing: border-box; }
@@ -62,18 +78,19 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
 
 .statusbar {
   display: flex;
+  flex: 0 0 14%;
   align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 5px 8px;
-  background: var(--panel);
+  min-height: 48px;
+  padding: 0;
+  background: var(--status-bar);
   border-bottom: 1px solid var(--line);
 }
 
 .dot {
-  width: 12px;
+  width: 32px;
   height: 12px;
-  flex: 0 0 auto;
+  flex: 0 0 32px;
+  margin: 0 4px;
   border-radius: 50%;
   background: var(--muted);
 }
@@ -82,19 +99,26 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
 
 .status-button {
   position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
   min-height: 32px;
-  padding: 4px 9px;
+  margin: 4px 3px;
+  padding: 4px 5px;
   overflow: hidden;
-  font-size: 11px;
+  border-radius: 2px;
+  font-size: 14px;
 }
 
 .status-button.hold { min-width: 64px; }
 .hold-progress {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: auto 0 0 0;
   width: 0;
-  background: color-mix(in srgb, var(--accent) 38%, transparent);
+  height: 4px;
+  background: var(--save-progress);
 }
+#btn-load .hold-progress { background: var(--load-progress); }
 .status-button.holding .hold-progress {
   width: 100%;
   transition: width 550ms linear;
@@ -102,13 +126,15 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
 .hold-label { position: relative; }
 
 .presetbar {
-  padding: 5px 8px;
-  background: var(--panel);
+  flex: 0 0 34px;
+  padding: 0;
+  background: var(--status-bar);
   border-bottom: 1px solid var(--line);
 }
 .preset-button {
-  width: 100%;
-  min-height: 30px;
+  width: calc(100% - 10px);
+  height: 28px;
+  margin: 3px 5px;
   text-align: left;
   font-size: 12px;
 }
@@ -117,7 +143,8 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   display: flex;
   flex: 1;
   min-height: 0;
-  padding: 8px;
+  padding: 0;
+  background: var(--content-bg);
 }
 
 .screen {
@@ -134,7 +161,7 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   display: flex;
   flex: 0 0 38%;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 
 .vn-action, .vn-forward {
@@ -143,15 +170,19 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   align-items: center;
   justify-content: center;
   gap: 3px;
-  border-radius: 14px;
+  margin: 3px;
+  border-radius: 2px;
   background: var(--panel-2);
 }
-.vn-action { flex: 1; }
-.vn-esc { color: var(--danger); }
+.vn-esc { flex: 0.5; margin: 5px 3px 2px 5px; color: var(--muted); font-size: 18px; }
+[data-action="auto"] { flex: 0.5; margin: 2px 3px; color: var(--accent-auto); font-size: 26px; }
+[data-action="backlog"] { flex: 1; margin: 3px 3px 5px 5px; color: var(--accent-backlog); font-size: 26px; }
 .vn-forward {
   flex: 1;
-  border-color: var(--accent);
-  font-size: 22px;
+  margin: 5px 5px 5px 3px;
+  border-color: var(--accent-forward);
+  color: var(--accent-forward);
+  font-size: 40px;
 }
 .action-name { font-weight: 700; }
 .action-mapping {
@@ -206,6 +237,21 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   overflow-y: auto;
   padding-bottom: 8px;
 }
+.settings-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+}
+.settings-header strong { flex: 1; font-size: 14px; }
+.settings-header button { min-height: 30px; padding: 3px 8px; font-size: 11px; }
+.settings-hint {
+  margin: 2px 0 6px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .settings-presets {
   display: flex;
   flex-wrap: wrap;
@@ -297,6 +343,17 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.license-text {
+  max-height: 55vh;
+  overflow: auto;
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Mono", monospace;
+  font-size: 10px;
+  white-space: pre-wrap;
   user-select: text;
   -webkit-user-select: text;
 }

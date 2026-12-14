@@ -8,15 +8,20 @@
   var STRINGS = {
     en: {
       mouse: 'Mouse', settings: 'Settings', save: 'Save', load: 'Load',
-      preset: 'Preset', forward: 'Forward', auto: 'Auto', backlog: 'Backlog',
+      preset: 'Presets', forward: 'Forward', auto: 'Auto', backlog: 'Backlog',
       esc: 'ESC', newPreset: 'New', rename: 'Rename', delete: 'Delete',
       exportJson: 'Export JSON', importJson: 'Import JSON',
       saveFile: 'Save file', openFile: 'Open file', copy: 'Copy',
       importText: 'Import text', close: 'Close', ok: 'OK', cancel: 'Cancel',
       presetTitle: 'Presets', jsonTitle: 'Preset JSON', exportTitle: 'Export preset JSON',
       nameTitle: 'Preset name', confirmTitle: 'Confirm',
+      settingsTitle: 'Key Assignment Settings',
+      settingsHint: 'Select Letters / Numbers in a dropdown to show a text box. Blank becomes None.',
       deletePreset: 'Delete preset "{0}"?', lastPreset: 'At least one preset is required.',
       nameExists: 'That name already exists.', nameRequired: 'A name is required.',
+      reset: 'Reset', license: 'License',
+      resetConfirm: 'Reset all assignments to the defaults?',
+      resetDone: 'Assignments reset',
       saved: 'Saved', loaded: 'Loaded', presetApplied: 'Preset: {0}',
       noConnection: 'WingRDP is not connected', noPermission: 'Permission is not granted',
       copied: 'Copied to clipboard', copyFailed: 'Clipboard is not available',
@@ -45,9 +50,14 @@
       importText: 'テキスト取込', close: '閉じる', ok: 'OK', cancel: 'キャンセル',
       presetTitle: 'プリセット', jsonTitle: 'プリセット JSON', exportTitle: 'プリセット JSON 出力',
       nameTitle: 'プリセット名', confirmTitle: '確認',
+      settingsTitle: 'キー割り当て設定',
+      settingsHint: 'プルダウンで「英数字」を選ぶと入力欄が出ます。空欄は「なし」になります。',
       deletePreset: 'プリセット「{0}」を削除しますか？', lastPreset: 'プリセットは最低1つ必要です。',
       nameExists: '同じ名前が既にあります。', nameRequired: '名前を入力してください。',
-      saved: '保存しました', loaded: '読み込みました', presetApplied: 'プリセット: {0}',
+      reset: '初期化', license: 'ライセンス',
+      resetConfirm: 'すべての割り当てを既定値に戻しますか？',
+      resetDone: '割り当てを初期化しました',
+      saved: '保存しました', loaded: '読み込みました', presetApplied: 'プリセット「{0}」を適用しました',
       noConnection: 'WingRDP に接続されていません', noPermission: '権限がありません',
       copied: 'クリップボードへコピーしました', copyFailed: 'クリップボードを利用できません',
       fileSaved: 'ファイルを保存しました', fileOpened: 'ファイルを開きました', fileCancelled: 'ファイル操作をキャンセルしました',
@@ -67,6 +77,14 @@
       }
     }
   };
+
+  var LICENSE_TEXT =
+    'W2IN VN Pad - a W2IN reference port of WingRDPad-VN\n\n' +
+    'WingRDPad-VN: Copyright 2026 かくりつ（確率P）\n' +
+    'Licensed under the Apache License, Version 2.0.\n' +
+    'You may obtain a copy at http://www.apache.org/licenses/LICENSE-2.0\n\n' +
+    'W2IN reference implementation: Apache License 2.0.\n' +
+    'WingRDP is an independent project and is not modified by this package.';
 
   var ACTIONS = MODEL.ACTIONS;
   var lang = detectLanguage();
@@ -97,6 +115,9 @@
     mousePad: document.getElementById('mouse-pad'),
     padLeft: document.getElementById('pad-left'),
     padRight: document.getElementById('pad-right'),
+    settingsTitle: document.getElementById('settings-title'),
+    settingsHint: document.getElementById('settings-hint'),
+    settingsClose: document.getElementById('settings-close'),
     presetSelect: document.getElementById('preset-select'),
     presetNew: document.getElementById('preset-new'),
     presetRename: document.getElementById('preset-rename'),
@@ -106,6 +127,11 @@
     jsonImport: document.getElementById('json-import'),
     jsonSave: document.getElementById('json-save'),
     jsonOpen: document.getElementById('json-open'),
+    settingsReset: document.getElementById('settings-reset'),
+    settingsLicense: document.getElementById('settings-license'),
+    licenseDialog: document.getElementById('license-dialog'),
+    licenseText: document.getElementById('license-text'),
+    licenseClose: document.getElementById('license-close'),
     presetDialog: document.getElementById('preset-dialog'),
     presetList: document.getElementById('preset-list'),
     presetClose: document.getElementById('preset-close'),
@@ -231,6 +257,11 @@
     el.jsonImport.textContent = t('importJson');
     el.jsonSave.textContent = t('saveFile');
     el.jsonOpen.textContent = t('openFile');
+    el.settingsReset.textContent = t('reset');
+    el.settingsLicense.textContent = t('license');
+    el.settingsTitle.textContent = t('settingsTitle');
+    el.settingsHint.textContent = t('settingsHint');
+    el.settingsClose.textContent = t('close');
     el.presetClose.textContent = t('close');
     el.jsonCopy.textContent = t('copy');
     el.jsonSaveFile.textContent = t('saveFile');
@@ -826,6 +857,26 @@
       log(fmt(t('docFailed'), [error.message]), true);
     });
   });
+
+  el.settingsReset.addEventListener('click', function () {
+    askConfirm(t('confirmTitle'), t('resetConfirm'), function () {
+      var defaults = MODEL.createState().presets.Default;
+      ACTIONS.forEach(function (action) {
+        mapping[action] = JSON.parse(JSON.stringify(defaults[action]));
+      });
+      syncSlots();
+      persist();
+      renderAll();
+      log(t('resetDone'));
+    });
+  });
+
+  el.settingsLicense.addEventListener('click', function () {
+    el.licenseText.textContent = LICENSE_TEXT;
+    el.licenseDialog.showModal();
+  });
+  el.licenseClose.addEventListener('click', function () { el.licenseDialog.close(); });
+  el.settingsClose.addEventListener('click', function () { setScreen('vn'); });
 
   el.jsonApply.addEventListener('click', function () {
     try {

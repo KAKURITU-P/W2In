@@ -77,6 +77,7 @@ class MainActivity : Activity() {
 
     private var pendingImport: Uri? = null
     private var pendingDocument: PendingDocument? = null
+    private var consentDialog: AlertDialog? = null
 
     @Volatile
     private var sessionGeneration: Int = 0
@@ -486,6 +487,8 @@ class MainActivity : Activity() {
         // Close the old generation before stopping it. Any late bridge call,
         // transport callback, or pending JS event belonging to the old page is
         // then rejected even though the WebView object is reused.
+        consentDialog?.dismiss()
+        consentDialog = null
         val originSubject = WebOriginPolicy.storageSubject(
             pkg.identity.id,
             keyFingerprint(pkg),
@@ -866,6 +869,8 @@ class MainActivity : Activity() {
     // ---------- permissions ----------
 
     private fun showConsentDialog(pkg: PackageStore.Installed) {
+        consentDialog?.dismiss()
+        consentDialog = null
         val requests = pkg.manifest.permissionRequests
         val message = buildString {
             appendLine("${pkg.identity.name} ${pkg.identity.version}")
@@ -978,6 +983,7 @@ class MainActivity : Activity() {
                 loadWithPermissions(pkg, emptySet())
             }
             .showTrusted()
+            .also { consentDialog = it }
     }
 
     private fun persistConsent(

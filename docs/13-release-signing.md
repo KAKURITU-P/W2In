@@ -91,3 +91,13 @@ Expected certificate SHA-256 is the fingerprint in §13.1.
 - Trusted management dialogs block package input.
 - WebView regeneration across different origin subjects.
 - VN/FX parity follow-up against the upstream 1.0.0/1.0.1 sources.
+
+## 13.9 Fifth pre-release
+
+- Tag: `v0.1.0-beta.5`
+- APK: `W2IN-Box.apk`
+- `versionCode`: 7
+- `versionName`: `0.1.0-beta.5`
+- Native-parity-focused VN/FX package updates.
+- Consent dialogs no longer stack when another package is imported.
+- Product UI retained; no new specification surface.

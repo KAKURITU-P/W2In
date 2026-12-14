@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.1.0-beta.5
+
+- Native-parity focused VN/FX package updates.
+- VN: upstream 1.0.0 layout proportions, palette, status-bar order,
+  settings header/reset/license, localized labels, backlog wheel model.
+- FX: upstream 1.0.1 component JSON, live nearest-free snapping,
+  pointer-up transition after two-finger scroll, inertia approximation.
+- Fixed stacked consent dialogs when importing another package while a
+  consent dialog is already open.
+- No new runtime API or specification surface in this release.
+
 ## 0.1.0-beta.4
 
 - Unsigned packages receive a persistent install ID. Storage and WebView
