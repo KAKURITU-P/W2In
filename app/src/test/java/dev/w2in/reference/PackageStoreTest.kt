@@ -2,7 +2,9 @@ package dev.w2in.reference
 
 import dev.w2in.core.PackageFormatException
 import dev.w2in.core.PackageTrustRelation
+import dev.w2in.core.PackageUpdateKind
 import dev.w2in.core.PackageUpdateMode
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -367,6 +369,25 @@ class PackageStoreTest {
             listOf(v2.directory.absolutePath),
             store.retainedVersions().map { it.directory.absolutePath },
         )
+    }
+
+    @Test
+    fun legacyInvalidVersionIsManageableAndNotComparedLexicographically() {
+        val v1 = installNew(TestPackages.unsigned(version = "1.0.0"))
+        val manifestFile = File(File(v1.directory, ".w2in"), "manifest.json")
+        manifestFile.writeText(
+            JSONObject(manifestFile.readText()).put("version", "01.0.0").toString(),
+        )
+
+        val legacy = store.list().single()
+        assertEquals("01.0.0", legacy.identity.version)
+
+        val prepared = store.prepare(
+            TestPackages.unsigned(version = "0.9.0"),
+            targetInstallId = legacy.installId,
+        )
+        assertEquals(PackageUpdateKind.INVALID_VERSION, prepared.assessment.versionKind)
+        assertEquals(PackageUpdateMode.REINSTALL, prepared.assessment.mode)
     }
 
     @Test

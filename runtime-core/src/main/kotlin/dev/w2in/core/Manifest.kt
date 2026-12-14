@@ -78,6 +78,20 @@ object ManifestParser {
     private val specVersionRegex = Regex("^0\\.1(\\.\\d+)?$")
 
     fun parse(bytes: ByteArray): W2inManifest {
+        return parse(bytes, allowInvalidVersion = false)
+    }
+
+    /**
+     * Reads a package that is already installed. Older W2IN versions accepted
+     * some version strings that are no longer valid SemVer; such an Input stays
+     * manageable but is classified as [PackageUpdateKind.INVALID_VERSION] instead
+     * of being compared lexicographically.
+     */
+    fun parseInstalled(bytes: ByteArray): W2inManifest {
+        return parse(bytes, allowInvalidVersion = true)
+    }
+
+    private fun parse(bytes: ByteArray, allowInvalidVersion: Boolean): W2inManifest {
         if (bytes.size > W2in.MAX_MANIFEST_BYTES) {
             throw PackageFormatException("manifest.json is too large")
         }
@@ -102,7 +116,9 @@ object ManifestParser {
         }
         val version = json.optString("version")
         if (PackageVersion.parse(version) == null) {
-            throw PackageFormatException("invalid package version")
+            if (!allowInvalidVersion || version.isBlank() || version.length > 64) {
+                throw PackageFormatException("invalid package version")
+            }
         }
         val entry = json.optString("entry")
         if (!isSafeRelativePath(entry) ||

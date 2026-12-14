@@ -62,6 +62,9 @@ allowed. The entry must be an `.html` file inside the package.
 - `integrity` is optional. The build tool fills it in. A signed package must
   have integrity.
 - `publisher` and `developer` are self-asserted claims.
+- `version` must be SemVer (`MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`, no leading
+  zeros). The Box uses it for update ordering; increment it for every package
+  update. A package with an invalid version is rejected on import.
 
 ## 17.4 SDK
 

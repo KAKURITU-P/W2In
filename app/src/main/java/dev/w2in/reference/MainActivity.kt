@@ -1585,6 +1585,8 @@ class MainActivity : Activity() {
     }
 
     private fun showImportError(e: Exception) {
+        pendingImport = null
+        pendingImportBytes = null
         appendLog("error", "import failed: ${e.message}")
         AlertDialog.Builder(this)
             .setTitle("Package rejected")
@@ -1798,6 +1800,7 @@ class MainActivity : Activity() {
                 if (assessment.mode == PackageUpdateMode.UPDATE) 0xFF1F5C8B.toInt()
                 else 0xFFB23A3A.toInt(),
             )
+            addText("${c("package_id")}: ${pkg.identity.id}", 10f)
             val added = assessment.permissionChanges
                 .filter { it.kind == dev.w2in.core.PermissionChangeKind.ADDED ||
                     it.kind == dev.w2in.core.PermissionChangeKind.NOW_REQUIRED }

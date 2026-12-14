@@ -531,7 +531,7 @@ class PackageStore internal constructor(
     private fun readInstalled(directory: File): Installed? {
         return try {
             val manifestBytes = metadata(directory, "manifest.json").readBytes()
-            val manifest = ManifestParser.parse(manifestBytes)
+            val manifest = ManifestParser.parseInstalled(manifestBytes)
             if (!File(directory, manifest.entry).isFile) return null
             val signatureJson = try {
                 JSONObject(metadata(directory, "signature.json").readText())
