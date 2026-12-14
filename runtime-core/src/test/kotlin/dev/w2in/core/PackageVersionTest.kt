@@ -47,6 +47,14 @@ class PackageVersionTest {
     }
 
     @Test
+    fun rejectsEmptyBuildMetadataAndOversizedCoreNumbers() {
+        assertEquals(null, PackageVersion.parse("1.0.0+a..b"))
+        assertEquals(null, PackageVersion.parse("1.0.0+"))
+        assertEquals(null, PackageVersion.parse("2147483648.0.0"))
+        assertEquals(2147483647, PackageVersion.parse("2147483647.0.0")!!.major)
+    }
+
+    @Test
     fun classifiesTrustChanges() {
         assertEquals(PackageTrustRelation.SAME_SIGNER, PackageVersion.trustRelation("a", "a"))
         assertEquals(PackageTrustRelation.SIGNER_CHANGED, PackageVersion.trustRelation("a", "b"))

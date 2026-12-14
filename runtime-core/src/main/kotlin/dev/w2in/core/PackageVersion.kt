@@ -51,11 +51,21 @@ enum class PackageTrustRelation {
     SIGNATURE_REMOVED,
     SIGNATURE_ADDED,
     UNSIGNED_TO_UNSIGNED,
+
+    /** Both packages are unsigned but belong to different install IDs. */
+    UNSIGNED_INSTALL_CHANGED,
 }
 
 object PackageVersion {
+    /**
+     * MAJOR, MINOR and PATCH are limited to [Int.MAX_VALUE] (2147483647) because
+     * they are stored as Int. Pre-release numeric identifiers have no such limit;
+     * they are compared by length and then digits.
+     */
+    const val MAX_CORE_NUMBER: Int = Int.MAX_VALUE
+
     private val pattern = Regex(
-        "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$",
+        "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(?:-([0-9A-Za-z.-]+))?(?:\\+([0-9A-Za-z.-]+))?$",
     )
 
     fun parse(value: String): SemVer? {
@@ -78,6 +88,8 @@ object PackageVersion {
         ) {
             return null
         }
+        val build = match.groupValues[5].takeIf { it.isNotEmpty() }
+        if (build != null && build.split('.').any { it.isEmpty() }) return null
         return SemVer(major, minor, patch, pre)
     }
 
@@ -110,4 +122,26 @@ object PackageVersion {
             nextSigner == null -> PackageTrustRelation.SIGNATURE_REMOVED
             else -> PackageTrustRelation.SIGNER_CHANGED
         }
+
+    fun sameTrustIdentity(
+        currentSigner: String?,
+        currentInstallId: String,
+        nextSigner: String?,
+        nextInstallId: String,
+    ): Boolean = when {
+        currentSigner != null && nextSigner != null -> currentSigner == nextSigner
+        currentSigner == null && nextSigner == null -> currentInstallId == nextInstallId
+        else -> false
+    }
+
+    fun trustRelation(
+        currentSigner: String?,
+        currentInstallId: String,
+        nextSigner: String?,
+        nextInstallId: String,
+    ): PackageTrustRelation = when {
+        currentSigner == null && nextSigner == null && currentInstallId != nextInstallId ->
+            PackageTrustRelation.UNSIGNED_INSTALL_CHANGED
+        else -> trustRelation(currentSigner, nextSigner)
+    }
 }
