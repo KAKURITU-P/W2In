@@ -73,7 +73,9 @@ rollback button and duplicate-cleanup UX.
 ## 21.7 Implementation status
 
 - Implemented: SemVer parse/compare, update classification, trust relation,
-  JVM tests; PackageStore keeps one visible version per trust identity and
-  reuses an identical package hash instead of creating a duplicate.
-- Not implemented: full update approval UI, rollback button, duplicate-version
-  consolidation UI, device update tests.
+  JVM tests; PackageStore stores a current-version reference per trust
+  identity, keeps one visible version, reuses identical hashes only for the
+  same identity/install id, does not auto-promote retained versions on delete,
+  and exposes an explicit rollback operation.
+- Not implemented: full update approval UI, PackageStore Android unit tests,
+  duplicate-version consolidation UI, device update tests.

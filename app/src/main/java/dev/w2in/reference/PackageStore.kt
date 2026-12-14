@@ -51,11 +51,21 @@ class PackageStore(private val context: Context) {
         val duplicate = listAll().firstOrNull {
             it.identity.id == id &&
                 it.identity.packageSha256 == loaded.packageSha256 &&
-                it.identity.signerKeySha256 == loaded.identity.signerKeySha256
+                it.identity.signerKeySha256 == loaded.identity.signerKeySha256 &&
+                (loaded.identity.signerKeySha256 != null || it.installId == installId)
         }
         if (duplicate != null) {
-            prefs.edit().putString("active", duplicate.directory.absolutePath).apply()
-            return duplicate
+            // Re-importing the same bytes must not silently replace a retained
+            // older install. Keep the identity's current reference if one exists.
+            val current = currentFor(duplicate)
+            val chosen = current ?: duplicate
+            if (current == null) {
+                prefs.edit()
+                    .putString(currentKey(duplicate), duplicate.directory.absolutePath)
+                    .apply()
+            }
+            prefs.edit().putString("active", chosen.directory.absolutePath).apply()
+            return chosen
         }
 
         val resolvedInstallId = installId ?: UUID.randomUUID().toString()
@@ -88,11 +98,13 @@ class PackageStore(private val context: Context) {
             }
         }
 
+        val installed = readInstalled(target) ?: error("installed package cannot be read back")
         prefs.edit()
             .putString("active", target.absolutePath)
             .putString("last", target.absolutePath)
+            .putString(currentKey(installed), target.absolutePath)
             .apply()
-        return readInstalled(target) ?: error("installed package cannot be read back")
+        return installed
     }
 
     fun active(): Installed? {
@@ -119,32 +131,58 @@ class PackageStore(private val context: Context) {
      * One visible Input per logical identity. The active install wins; otherwise
      * the highest SemVer is shown. Old directories are kept for rollback.
      */
+    private fun identityKey(installed: Installed): String =
+        installed.identity.id + ":" +
+            (installed.identity.signerKeySha256 ?: "unsigned:" + installed.installId)
+
+    private fun currentKey(installed: Installed): String = "current:" + identityKey(installed)
+
+    private fun currentFor(installed: Installed): Installed? {
+        val path = prefs.getString(currentKey(installed), null) ?: return null
+        return readInstalled(File(path))
+    }
+
     fun list(): List<Installed> {
         val activePath = prefs.getString("active", null)
         return listAll()
-            .groupBy {
-                it.identity.id + ":" +
-                    (it.identity.signerKeySha256 ?: "unsigned:" + it.installId)
-            }
+            .groupBy { identityKey(it) }
             .values
             .map { versions ->
-                versions.firstOrNull { it.directory.absolutePath == activePath }
+                val key = currentKey(versions.first())
+                val currentPath = prefs.getString(key, null)
+                val chosen = versions.firstOrNull { it.directory.absolutePath == currentPath }
+                    ?: versions.firstOrNull { it.directory.absolutePath == activePath }
                     ?: versions.maxWith(
                         compareBy { PackageVersion.parse(it.manifest.version) ?: SemVer(0, 0, 0) },
                     )
+                if (currentPath == null) {
+                    prefs.edit().putString(key, chosen.directory.absolutePath).apply()
+                }
+                chosen
             }
             .sortedWith(compareBy({ it.identity.name.lowercase() }, { it.identity.version }))
     }
 
     fun select(installed: Installed) {
-        prefs.edit().putString("active", installed.directory.absolutePath).apply()
+        prefs.edit()
+            .putString("active", installed.directory.absolutePath)
+            .putString(currentKey(installed), installed.directory.absolutePath)
+            .apply()
     }
+
+    /** Explicit user rollback; saved data compatibility is not guaranteed. */
+    fun rollback(installed: Installed) = select(installed)
 
     fun delete(installed: Installed) {
         installed.directory.deleteRecursively()
+        val editor = prefs.edit()
         if (prefs.getString("active", null) == installed.directory.absolutePath) {
-            prefs.edit().remove("active").apply()
+            editor.remove("active")
         }
+        if (prefs.getString(currentKey(installed), null) == installed.directory.absolutePath) {
+            editor.remove(currentKey(installed))
+        }
+        editor.apply()
     }
 
     private fun metadata(directory: File, name: String): File {
