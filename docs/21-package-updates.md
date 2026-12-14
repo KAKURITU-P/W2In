@@ -30,6 +30,7 @@ Runtime Core: `PackageVersion.parse` and `SemVer.compareTo`.
 | Same version, different hash | `SAME_VERSION_DIFFERENT_HASH` |
 | Higher version | `UPGRADE` |
 | Lower version | `DOWNGRADE` |
+| Invalid SemVer | `INVALID_VERSION` |
 
 Trust relations are separate: same signer, signer changed, signature removed,
 signature added, unsigned-to-unsigned.

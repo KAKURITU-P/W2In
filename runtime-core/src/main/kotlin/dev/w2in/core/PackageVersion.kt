@@ -17,12 +17,12 @@ data class SemVer(
         for (i in 0 until count) {
             val a = preRelease[i]
             val b = other.preRelease[i]
-            val aNum = a.toIntOrNull()
-            val bNum = b.toIntOrNull()
+            val aNumeric = a.all { it.isDigit() }
+            val bNumeric = b.all { it.isDigit() }
             val result = when {
-                aNum != null && bNum != null -> aNum.compareTo(bNum)
-                aNum != null -> -1
-                bNum != null -> 1
+                aNumeric && bNumeric -> compareNumeric(a, b)
+                aNumeric -> -1
+                bNumeric -> 1
                 else -> a.compareTo(b)
             }
             if (result != 0) return result
@@ -31,12 +31,18 @@ data class SemVer(
     }
 }
 
+private fun compareNumeric(a: String, b: String): Int {
+    if (a.length != b.length) return a.length.compareTo(b.length)
+    return a.compareTo(b)
+}
+
 enum class PackageUpdateKind {
     NEW_INSTALL,
     SAME_VERSION_SAME_HASH,
     SAME_VERSION_DIFFERENT_HASH,
     UPGRADE,
     DOWNGRADE,
+    INVALID_VERSION,
 }
 
 enum class PackageTrustRelation {
@@ -54,12 +60,24 @@ object PackageVersion {
 
     fun parse(value: String): SemVer? {
         val match = pattern.matchEntire(value.trim()) ?: return null
-        val major = match.groupValues[1].toIntOrNull() ?: return null
-        val minor = match.groupValues[2].toIntOrNull() ?: return null
-        val patch = match.groupValues[3].toIntOrNull() ?: return null
+        fun core(group: String): Int? {
+            if (group.length > 1 && group.startsWith('0')) return null
+            return group.toIntOrNull()
+        }
+        val major = core(match.groupValues[1]) ?: return null
+        val minor = core(match.groupValues[2]) ?: return null
+        val patch = core(match.groupValues[3]) ?: return null
         val pre = match.groupValues[4].takeIf { it.isNotEmpty() }
             ?.split('.') ?: emptyList()
         if (pre.any { it.isEmpty() }) return null
+        if (pre.any { identifier ->
+                identifier.all { it.isDigit() } &&
+                    identifier.length > 1 &&
+                    identifier.startsWith('0')
+            }
+        ) {
+            return null
+        }
         return SemVer(major, minor, patch, pre)
     }
 
@@ -70,23 +88,18 @@ object PackageVersion {
         nextHash: String,
     ): PackageUpdateKind {
         if (currentVersion == null) return PackageUpdateKind.NEW_INSTALL
-        if (currentVersion == nextVersion) {
-            return if (currentHash == nextHash) {
+        val current = parse(currentVersion) ?: return PackageUpdateKind.INVALID_VERSION
+        val next = parse(nextVersion) ?: return PackageUpdateKind.INVALID_VERSION
+        val comparison = next.compareTo(current)
+        return when {
+            comparison == 0 -> if (currentHash == nextHash) {
                 PackageUpdateKind.SAME_VERSION_SAME_HASH
             } else {
                 PackageUpdateKind.SAME_VERSION_DIFFERENT_HASH
             }
+            comparison > 0 -> PackageUpdateKind.UPGRADE
+            else -> PackageUpdateKind.DOWNGRADE
         }
-        val current = parse(currentVersion)
-        val next = parse(nextVersion)
-        if (current == null || next == null) {
-            return if (nextVersion > currentVersion) {
-                PackageUpdateKind.UPGRADE
-            } else {
-                PackageUpdateKind.DOWNGRADE
-            }
-        }
-        return if (next > current) PackageUpdateKind.UPGRADE else PackageUpdateKind.DOWNGRADE
     }
 
     fun trustRelation(currentSigner: String?, nextSigner: String?): PackageTrustRelation =

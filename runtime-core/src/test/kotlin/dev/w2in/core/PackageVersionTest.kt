@@ -26,6 +26,27 @@ class PackageVersionTest {
     }
 
     @Test
+    fun buildMetadataDoesNotCreateADowngrade() {
+        assertEquals(
+            PackageUpdateKind.SAME_VERSION_DIFFERENT_HASH,
+            PackageVersion.classify("1.0.0+a", "h1", "1.0.0+b", "h2"),
+        )
+        assertEquals(
+            PackageUpdateKind.INVALID_VERSION,
+            PackageVersion.classify("1.0", "h1", "1.0.1", "h2"),
+        )
+    }
+
+    @Test
+    fun rejectsLeadingZerosAndComparesLargePrereleaseNumbers() {
+        assertEquals(null, PackageVersion.parse("01.0.0"))
+        assertEquals(null, PackageVersion.parse("1.0.0-01"))
+        val a = PackageVersion.parse("1.0.0-99999999999999999999")!!
+        val b = PackageVersion.parse("1.0.0-100000000000000000000")!!
+        assertEquals(-1, a.compareTo(b))
+    }
+
+    @Test
     fun classifiesTrustChanges() {
         assertEquals(PackageTrustRelation.SAME_SIGNER, PackageVersion.trustRelation("a", "a"))
         assertEquals(PackageTrustRelation.SIGNER_CHANGED, PackageVersion.trustRelation("a", "b"))

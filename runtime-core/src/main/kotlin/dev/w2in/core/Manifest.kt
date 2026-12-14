@@ -75,7 +75,6 @@ fun sha256Hex(bytes: ByteArray): String =
 
 object ManifestParser {
     private val idRegex = Regex("^[a-z][a-z0-9]*([._-][a-z0-9]+)*$")
-    private val versionRegex = Regex("^[0-9]+\\.[0-9]+\\.[0-9]+([+-][A-Za-z0-9.-]+)?$")
     private val specVersionRegex = Regex("^0\\.1(\\.\\d+)?$")
 
     fun parse(bytes: ByteArray): W2inManifest {
@@ -102,7 +101,7 @@ object ManifestParser {
             throw PackageFormatException("invalid package name")
         }
         val version = json.optString("version")
-        if (!versionRegex.matches(version)) {
+        if (PackageVersion.parse(version) == null) {
             throw PackageFormatException("invalid package version")
         }
         val entry = json.optString("entry")
