@@ -52,6 +52,9 @@ W2IN はこの制約を弱めない。認証付き経路は将来の別トラン
 - `system.share` はテキストと件名だけ。任意 Intent は生成しない。
 - 追加ホスト API の SAF・触覚・クリップボード・共有は実機での
   操作証跡が限定的。
+- `WebStorage.deleteOrigin()` / `deleteAllData()` は呼び出しのみ実装。
+  localStorage / IndexedDB 等が実際にすべて削除されたことは未検証であり、
+  完全削除を保証しない。ログも「削除を要求した」と記録する。
 
 ## 10.3 仕様の制限
 

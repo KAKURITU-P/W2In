@@ -21,6 +21,14 @@ based on implementation findings.
                   active-session gate
 ```
 
+## Official Inputs
+
+W2IN Box is the platform. Official W2IN VN/FX Input development and
+distribution are maintained in
+[W2In-Pads](https://github.com/KAKURITU-P/W2In-Pads). Check that repository for
+the current published Input packages. This repository keeps the runtime,
+specification, SDK, samples, and historical VN/FX artifacts.
+
 ## Status / evidence
 
 | Item | State |

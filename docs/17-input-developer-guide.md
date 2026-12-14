@@ -214,6 +214,69 @@ CSS px × devicePixelRatio. Do not assume the same pixel size across devices.
 The W2IN Box management UI is not part of the Input viewport while it is open;
 the Input is paused underneath it.
 
+### 17.7.1 Pointer movement units
+
+`pointer.move` carries integer W2IN pointer units, positive right/down. The
+Runtime Core does not know about host sensitivity.
+
+Current v1 legacy chain:
+
+```text
+Input pointer.move
+  -> legacy TCP adapter: x2
+  -> WingRDP Display: SENSITIVITY x2
+  -> RDP mouse delta
+```
+
+Native WingRDP Input sends the Display delta and gets one x2 in Display.
+Existing VN/FX W2IN ports send half so that the doubled adapter output matches
+the native input. That compensation is a **legacy transport workaround**, not
+a rule that other transports must copy.
+
+Recommendation:
+
+- Do not put host sensitivity into reusable Input logic.
+- For exact native feel on legacy TCP today, use half deltas and document it.
+- A future protocol revision should define the unit once and make the
+  transport perform exactly one adaptation. Until then, treat the chain above
+  as the compatibility definition and test against the actual transport.
+
+### 17.7.2 Extended keys
+
+`key.down`, `key.up`, and `key.tap` accept an optional `extended` boolean.
+The Runtime tracks the extended bit separately in its held-key ledger and the
+legacy adapter sends it as `e:1`.
+
+The SDK uses the standard E0 table when `extended` is omitted. Pass it
+explicitly for keys outside that table:
+
+```js
+W2IN.key.down(0x53, true);   // Delete, E0
+W2IN.key.up(0x53, true);
+```
+
+### 17.7.3 Back navigation
+
+Android Back is owned by W2IN Box. In normal Input use it opens Box management.
+A package must not be able to block that path.
+
+W2IN does not make Android Back a normative package requirement. Packages
+should provide in-page navigation and their own close controls for HTML
+dialogs/settings. If a generic navigation notification is added later, it will
+be optional and implementation-independent.
+
+### 17.7.4 System UI, safe area, and IME
+
+- CSS px is the layout unit. On Android WebView at default zoom it corresponds
+  to dp; physical px = CSS px × `devicePixelRatio`.
+- Use `insetsCss` for safe-area padding instead of assuming a status/navigation
+  bar size.
+- The Box management UI is trusted host UI, not part of the Input viewport.
+- Rotation and inset changes emit `viewport.changed`.
+- IME changes resize the available area; listen for `viewport.changed` and do
+  not cache the first viewport forever.
+- Do not hardcode the W2IN Box header height or LG WING dimensions.
+
 ## 17.8 Display configuration
 
 With `display.info`, the runtime forwards host settings:
@@ -294,7 +357,22 @@ separately if you want users to check it.
 - Keep presets small and validate imported JSON before applying it.
 - Do not use timers to spam host APIs.
 
-## 17.14 Conformance
+## 17.14 Repository independence
+
+An Input project does not need the W2IN Android application source. It can use:
+
+- `sdk/w2in-sdk.js` and `sdk/w2in-sdk.d.ts`
+- `schemas/manifest.schema.json` and `schemas/protocol.schema.json`
+- the `tools` package build/inspect commands
+- `packages/minimal/` as a template
+- `docs/03-spec.md` and `docs/04-protocol.md`
+
+Official W2IN VN/FX development is maintained in
+[W2In-Pads](https://github.com/KAKURITU-P/W2In-Pads). Official Inputs get no
+runtime privilege; they use the same public specification as third-party
+Inputs.
+
+## 17.15 Conformance
 
 A package may claim:
 

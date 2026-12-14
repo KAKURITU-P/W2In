@@ -226,9 +226,10 @@ export interface W2inApi {
   off(type: "*", callback?: (type: string, payload: unknown) => void): W2inApi;
 
   key: {
-    down(code: ScanCode): Ack;
-    up(code: ScanCode): Ack;
-    tap(code: ScanCode): Ack;
+    /** `extended` overrides the SDK's default E0 table when provided. */
+    down(code: ScanCode, extended?: boolean): Ack;
+    up(code: ScanCode, extended?: boolean): Ack;
+    tap(code: ScanCode, extended?: boolean): Ack;
     /** Press modifiers, tap `code`, release modifiers in reverse order. */
     chord(modifiers: ScanCode[], code: ScanCode): Ack;
   };

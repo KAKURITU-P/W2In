@@ -3,6 +3,10 @@
 Status: Beta。`W2IN Box` の実装構成と、SWingRDP などへの
 再利用境界を示す。
 
+W2IN 本体は Input 非依存の平台である。公式 VN/FX は
+[W2In-Pads](https://github.com/KAKURITU-P/W2In-Pads) が開発・配布し、
+Runtime から見れば第三者 Input と同じ通常の `.w2in` として動く。
+
 ## 8.1 モジュール
 
 ```

@@ -135,8 +135,12 @@ W2IN 仕様としては「1 メッセージ = 1 JSON オブジェクト」であ
 | `pointer.click` | `button` | — | `input.pointer` |
 | `wheel` | `dx`, `dy` | 各 ±1200 | `input.scroll` |
 
-- `pointer.move` の単位は「デバイス非依存の移動量」。Display 側の
-  legacy adapter は WingRDP の慣例に合わせて 2 倍する。
+- `pointer.move` の単位は「W2IN ポインタ単位」（デバイス非依存）。
+  Runtime Core は値を解釈せずホストへ渡す。トランスポートは自身の変換倍率を
+  文書化する。v1 legacy adapter は 2 倍し、WingRDP Display も
+  `SENSITIVITY=2` で 2 倍する。この二重変換は既知の v1 互換事項であり、
+  Input 側が特定 transport の倍率へ依存してよい理由にはならない
+  （`docs/17-input-developer-guide.md` 17.7.1）。
 - `button` down/up は冪等。保持中に `pointer.click` は
   `INVALID_ARGUMENT` (`button_already_held`)。
 - `wheel` の `dy` 正は下方向（Display の `scroll` にそのまま渡す）。

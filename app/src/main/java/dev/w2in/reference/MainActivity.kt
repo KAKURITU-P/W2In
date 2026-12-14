@@ -286,6 +286,10 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val root = FrameLayout(this)
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            view.post { session?.setViewport(currentViewport()) }
+            insets
+        }
 
         webContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -643,7 +647,7 @@ class MainActivity : Activity() {
                 .setPositiveButton(t("delete")) { _, _ ->
                     WebStorage.getInstance().deleteAllData()
                     webView.clearCache(true)
-                    appendLog("warn", "all WebView origin data deleted by user request")
+                    appendLog("warn", "requested deletion of all WebView origin data")
                 }
                 .setNegativeButton(t("cancel"), null)
                 .showTrusted()
@@ -1637,7 +1641,7 @@ class MainActivity : Activity() {
                             pkg.installId,
                         )
                         WebStorage.getInstance().deleteOrigin(origin)
-                        appendLog("info", "deleted WebView origin storage: $origin")
+                        appendLog("info", "requested WebView origin storage deletion: $origin")
                     } catch (e: Exception) {
                         appendLog("warn", "WebView origin deletion failed: ${e.message}")
                     }

@@ -110,7 +110,7 @@
     return -1;
   }
 
-  function keyEvent(type, code) {
+  function keyEvent(type, code, extended) {
     var value = normalizedCode(code);
     if (value < 0 || value > 127) {
       log('invalid key code: ' + code);
@@ -119,7 +119,11 @@
         error: { code: 'INVALID_ARGUMENT', detail: 'invalid_scancode', message: 'invalid key code' }
       };
     }
-    return post({ type: type, code: value, extended: !!extendedCodes[value] });
+    return post({
+      type: type,
+      code: value,
+      extended: typeof extended === 'boolean' ? extended : !!extendedCodes[value]
+    });
   }
 
   function on(type, callback) {
@@ -156,13 +160,13 @@
     off: off,
 
     key: {
-      down: function (code) {
-        var ack = keyEvent('key.down', code);
+      down: function (code, extended) {
+        var ack = keyEvent('key.down', code, extended);
         if (ack && ack.ok) heldMods[normalizedCode(code)] = (heldMods[normalizedCode(code)] || 0) + 1;
         return ack;
       },
-      up: function (code) {
-        var ack = keyEvent('key.up', code);
+      up: function (code, extended) {
+        var ack = keyEvent('key.up', code, extended);
         var value = normalizedCode(code);
         if (heldMods[value]) {
           heldMods[value] -= 1;
@@ -170,11 +174,11 @@
         }
         return ack;
       },
-      tap: function (code) {
+      tap: function (code, extended) {
         var value = normalizedCode(code);
-        var downAck = keyEvent('key.down', value);
+        var downAck = keyEvent('key.down', value, extended);
         if (!downAck || !downAck.ok) return downAck;
-        return keyEvent('key.up', value);
+        return keyEvent('key.up', value, extended);
       },
       chord: function (modifiers, code) {
         var pressed = [];
