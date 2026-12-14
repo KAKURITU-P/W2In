@@ -79,3 +79,15 @@ Expected certificate SHA-256 is the fingerprint in §13.1.
   native user-interaction gating for host APIs, async document binding,
   WebView worker/WebRTC restrictions, renderer recovery.
 - Product UI: compact status + menu, developer mode hidden by default.
+
+## 13.8 Fourth pre-release
+
+- Tag: `v0.1.0-beta.4`
+- APK: `W2IN-Box.apk`
+- `versionCode`: 6
+- `versionName`: `0.1.0-beta.4`
+- Unsigned install IDs in storage/origin namespaces.
+- One-shot native gesture consumption for document, clipboard, and share.
+- Trusted management dialogs block package input.
+- WebView regeneration across different origin subjects.
+- VN/FX parity follow-up against the upstream 1.0.0/1.0.1 sources.

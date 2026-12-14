@@ -35,22 +35,27 @@ internal object TestHooks {
         val id = "dev.w2in.storage-test"
         val keyA = "a".repeat(64)
         val keyB = "b".repeat(64)
-        val storageA = PrefsPackageStorage(activity, id, keyA)
-        val storageB = PrefsPackageStorage(activity, id, keyB)
-        storageA.remove("probe")
-        storageB.remove("probe")
+        val storageA = PrefsPackageStorage(activity, id, keyA, "install-a")
+        val storageB = PrefsPackageStorage(activity, id, keyB, "install-a")
+        val unsignedA = PrefsPackageStorage(activity, id, null, "install-a")
+        val unsignedB = PrefsPackageStorage(activity, id, null, "install-b")
+        listOf(storageA, storageB, unsignedA, unsignedB).forEach { it.remove("probe") }
         storageA.put("probe", "from-a")
+        unsignedA.put("probe", "from-unsigned-a")
         val isolated = storageB.get("probe") == null
-        val originA = WebOriginPolicy.packageHost(id, keyA)
-        val originB = WebOriginPolicy.packageHost(id, keyB)
-        val originIsolated = originA != originB
+        val unsignedIsolated = unsignedB.get("probe") == null
+        val originA = WebOriginPolicy.packageHost(id, keyA, "install-a")
+        val originB = WebOriginPolicy.packageHost(id, keyB, "install-a")
+        val unsignedOriginA = WebOriginPolicy.packageHost(id, null, "install-a")
+        val unsignedOriginB = WebOriginPolicy.packageHost(id, null, "install-b")
+        val originIsolated = originA != originB && unsignedOriginA != unsignedOriginB
+        val passed = isolated && unsignedIsolated && originIsolated
         activity.appendLog(
-            if (isolated && originIsolated) "info" else "error",
-            "storage/origin isolation test: ${if (isolated && originIsolated) "PASSED" else "FAILED"} " +
-                "(native=${isolated}, origin=${originIsolated})",
+            if (passed) "info" else "error",
+            "storage/origin isolation test: ${if (passed) "PASSED" else "FAILED"} " +
+                "(signed=$isolated, unsigned=$unsignedIsolated, origin=$originIsolated)",
         )
-        storageA.remove("probe")
-        storageB.remove("probe")
+        listOf(storageA, storageB, unsignedA, unsignedB).forEach { it.remove("probe") }
     }
 
     fun onPageReady(activity: MainActivity) {

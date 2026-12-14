@@ -14,10 +14,11 @@ class PrefsPackageStorage(
     context: Context,
     packageId: String,
     signerFingerprint: String?,
+    installId: String?,
 ) : PackageStorage {
 
     private val prefs = context.getSharedPreferences(
-        namespace(packageId, signerFingerprint),
+        namespace(packageId, signerFingerprint, installId),
         Context.MODE_PRIVATE,
     )
     private val lock = Any()
@@ -56,11 +57,20 @@ class PrefsPackageStorage(
         private fun safe(packageId: String): String =
             packageId.replace(Regex("[^a-z0-9._-]"), "_")
 
-        fun namespace(packageId: String, signerFingerprint: String?): String =
-            "w2in_storage_" + safe(packageId) + "_" +
-                (signerFingerprint?.lowercase()?.take(32) ?: "unsigned")
+        fun namespace(
+            packageId: String,
+            signerFingerprint: String?,
+            installId: String?,
+        ): String {
+            val base = "w2in_storage_" + safe(packageId)
+            return if (signerFingerprint != null) {
+                base + "_key_" + signerFingerprint.lowercase().take(32)
+            } else {
+                base + "_unsigned_" + safe(installId ?: "legacy").take(32)
+            }
+        }
 
-        /** Beta builds before signer binding used only the package id. */
+        /** Beta builds before identity binding used only the package id. */
         fun legacyNamespace(packageId: String): String = "w2in_storage_" + safe(packageId)
 
         fun hasLegacyData(context: Context, packageId: String): Boolean =
@@ -71,22 +81,26 @@ class PrefsPackageStorage(
             context: Context,
             packageId: String,
             signerFingerprint: String?,
+            installId: String?,
         ): Boolean =
-            context.getSharedPreferences(namespace(packageId, signerFingerprint), Context.MODE_PRIVATE)
-                .all.isNotEmpty()
+            context.getSharedPreferences(
+                namespace(packageId, signerFingerprint, installId),
+                Context.MODE_PRIVATE,
+            ).all.isNotEmpty()
 
         /**
-         * Copies legacy id-only storage into the signer-bound namespace.
+         * Copies legacy id-only storage into the identity-bound namespace.
          * The legacy data is deliberately kept so a wrong decision is reversible.
          */
         fun migrateLegacy(
             context: Context,
             packageId: String,
             signerFingerprint: String?,
+            installId: String?,
         ): Int {
             val source = context.getSharedPreferences(legacyNamespace(packageId), Context.MODE_PRIVATE)
             val target = context.getSharedPreferences(
-                namespace(packageId, signerFingerprint),
+                namespace(packageId, signerFingerprint, installId),
                 Context.MODE_PRIVATE,
             )
             val editor = target.edit()
@@ -100,5 +114,16 @@ class PrefsPackageStorage(
             editor.apply()
             return count
         }
+
+        /** Explicit user choice when deleting an Input. */
+        fun delete(
+            context: Context,
+            packageId: String,
+            signerFingerprint: String?,
+            installId: String?,
+        ): Boolean = context.getSharedPreferences(
+            namespace(packageId, signerFingerprint, installId),
+            Context.MODE_PRIVATE,
+        ).edit().clear().commit()
     }
 }

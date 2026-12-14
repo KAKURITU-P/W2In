@@ -37,6 +37,8 @@ def main() -> None:
           throw new Error('overlap was accepted');
         }
         if (M.activeComps(s).length !== before) throw new Error('state changed on reject');
+        var snap = M.nearestFreePosition(s, 2, 2, 0, 2, -1);
+        if (!snap || snap.x == null || snap.y == null) throw new Error('nearest free position');
         var invalid = false;
         try {
           M.normalizeState({app: 'WingRDPad-FX', presets: {

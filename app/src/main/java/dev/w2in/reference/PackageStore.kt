@@ -27,6 +27,8 @@ class PackageStore(private val context: Context) {
         val signature: SignatureInfo,
         /** Where the package came from, when the runtime knows it. */
         val source: String?,
+        /** Stable per-install identifier; unsigned packages use it for storage. */
+        val installId: String,
     ) {
         val entryFile: File get() = File(directory, manifest.entry)
     }
@@ -47,11 +49,17 @@ class PackageStore(private val context: Context) {
         install(bytes, "bundled asset: sample.w2in")
     }
 
-    fun install(bytes: ByteArray, source: String? = null): Installed {
+    fun install(
+        bytes: ByteArray,
+        source: String? = null,
+        installId: String? = null,
+    ): Installed {
         val loaded = PackageReader.read(bytes)
         val sha = loaded.packageSha256
         val id = loaded.manifest.id
-        val target = File(File(root, id), sha)
+        val resolvedInstallId = installId ?: UUID.randomUUID().toString()
+        val installLabel = resolvedInstallId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(8)
+        val target = File(File(root, id), "$sha-$installLabel")
 
         if (!target.isDirectory) {
             val staging = File(root, ".staging/${UUID.randomUUID()}")
@@ -67,6 +75,7 @@ class PackageStore(private val context: Context) {
                 File(meta, "manifest.json").writeBytes(loaded.manifestBytes)
                 File(meta, "package.sha256").writeText(loaded.packageSha256)
                 File(meta, "signature.json").writeText(signatureJson(loaded.signature).toString())
+                File(meta, "install-id").writeText(resolvedInstallId)
                 source?.let { File(meta, "source.txt").writeText(it) }
                 target.parentFile?.mkdirs()
                 if (!staging.renameTo(target)) {
@@ -120,6 +129,12 @@ class PackageStore(private val context: Context) {
         return if (nested.isFile) nested else File(directory, name)
     }
 
+    private fun readInstallId(directory: File): String? = try {
+        File(File(directory, ".w2in"), "install-id").readText().trim().takeIf { it.isNotEmpty() }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun readInstalled(directory: File): Installed? {
         return try {
             val manifestBytes = metadata(directory, "manifest.json").readBytes()
@@ -162,7 +177,14 @@ class PackageStore(private val context: Context) {
             } catch (_: Exception) {
                 null
             }
-            Installed(directory, manifest, identity, signature, source)
+            Installed(
+                directory,
+                manifest,
+                identity,
+                signature,
+                source,
+                readInstallId(directory) ?: packageSha256,
+            )
         } catch (_: Exception) {
             null
         }

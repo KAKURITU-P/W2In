@@ -32,6 +32,7 @@ import android.widget.Toast
 import dev.w2in.core.DisplayConfig
 import dev.w2in.core.HapticEffect
 import dev.w2in.core.HostServices
+import dev.w2in.core.PackageReader
 import dev.w2in.core.PackageStorage
 import dev.w2in.core.PermissionRequest
 import dev.w2in.core.SecurityNotice
@@ -39,6 +40,7 @@ import dev.w2in.core.TransportState
 import dev.w2in.core.Viewport
 import dev.w2in.core.W2in
 import dev.w2in.core.W2inPermission
+import dev.w2in.core.WebOriginPolicy
 import dev.w2in.core.W2inSession
 import dev.w2in.transport.legacy.LegacyTcpTransport
 import java.io.ByteArrayOutputStream
@@ -85,7 +87,10 @@ class MainActivity : Activity() {
     @Volatile
     private var lastUserInteractionUptime: Long = 0L
 
+    private var lastConsumedInteractionUptime: Long = 0L
+
     private var webViewUsable = true
+    private var currentOriginSubject: String? = null
     private var developerMode = false
     private var uiLanguage = "en"
 
@@ -157,8 +162,21 @@ class MainActivity : Activity() {
         // Releasing held input and rejecting further input while in the background
         // keeps package timers from driving the remote computer off-screen.
         session?.setForeground(false)
+        cancelHaptics()
         webView.onPause()
         super.onPause()
+    }
+
+    private fun cancelHaptics() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(VibratorManager::class.java)?.defaultVibrator?.cancel()
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Vibrator::class.java)?.cancel()
+            }
+        } catch (_: Exception) {
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -178,6 +196,18 @@ class MainActivity : Activity() {
     private fun hasRecentUserInteraction(maxAgeMs: Long = 2000L): Boolean {
         val age = SystemClock.uptimeMillis() - lastUserInteractionUptime
         return age in 0..maxAgeMs
+    }
+
+    /** One native gesture authorizes at most one sensitive host operation. */
+    private fun consumeUserInteraction(maxAgeMs: Long = 2000L): Boolean {
+        val stamp = lastUserInteractionUptime
+        val age = SystemClock.uptimeMillis() - stamp
+        if (age !in 0..maxAgeMs) return false
+        synchronized(this) {
+            if (lastConsumedInteractionUptime == stamp) return false
+            lastConsumedInteractionUptime = stamp
+            return true
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -319,6 +349,26 @@ class MainActivity : Activity() {
         return (if (uiLanguage == "ja") ja else en)[key] ?: key
     }
 
+    private var trustedDialogDepth = 0
+
+    private fun beginTrustedDialog() {
+        trustedDialogDepth++
+        binding?.hostDialogOpen = true
+        session?.releaseAll("trusted dialog")
+    }
+
+    private fun endTrustedDialog() {
+        trustedDialogDepth = (trustedDialogDepth - 1).coerceAtLeast(0)
+        if (trustedDialogDepth == 0) binding?.hostDialogOpen = false
+    }
+
+    /** Native management UI blocks package input while it is visible. */
+    private fun AlertDialog.Builder.showTrusted(): AlertDialog {
+        beginTrustedDialog()
+        setOnDismissListener { endTrustedDialog() }
+        return show()
+    }
+
     private fun showManagementMenu() {
         val labels = ArrayList<String>()
         val actions = ArrayList<() -> Unit>()
@@ -340,7 +390,7 @@ class MainActivity : Activity() {
             .setTitle(t("menu_title"))
             .setItems(labels.toTypedArray()) { _, index -> actions[index]() }
             .setNegativeButton(t("close"), null)
-            .show()
+            .showTrusted()
     }
 
     private fun setDeveloperMode(value: Boolean) {
@@ -391,7 +441,7 @@ class MainActivity : Activity() {
         val decisionKey = "migration:${pkg.identity.id}:${signer ?: "unsigned"}"
         if (prefs.getBoolean(decisionKey, false) ||
             !PrefsPackageStorage.hasLegacyData(this, pkg.identity.id) ||
-            PrefsPackageStorage.targetHasData(this, pkg.identity.id, signer)
+            PrefsPackageStorage.targetHasData(this, pkg.identity.id, signer, pkg.installId)
         ) {
             proceed()
             return
@@ -406,7 +456,12 @@ class MainActivity : Activity() {
             )
             .setCancelable(false)
             .setPositiveButton("Migrate") { _, _ ->
-                val count = PrefsPackageStorage.migrateLegacy(this, pkg.identity.id, signer)
+                val count = PrefsPackageStorage.migrateLegacy(
+                    this,
+                    pkg.identity.id,
+                    signer,
+                    pkg.installId,
+                )
                 prefs.edit().putBoolean(decisionKey, true).apply()
                 appendLog("info", "migrated $count legacy storage entries for ${pkg.identity.id}")
                 proceed()
@@ -415,7 +470,7 @@ class MainActivity : Activity() {
                 prefs.edit().putBoolean(decisionKey, true).apply()
                 proceed()
             }
-            .show()
+            .showTrusted()
     }
 
     private fun grantedPermissions(installed: PackageStore.Installed): Set<W2inPermission> =
@@ -431,13 +486,28 @@ class MainActivity : Activity() {
         // Close the old generation before stopping it. Any late bridge call,
         // transport callback, or pending JS event belonging to the old page is
         // then rejected even though the WebView object is reused.
+        val originSubject = WebOriginPolicy.storageSubject(
+            pkg.identity.id,
+            keyFingerprint(pkg),
+            pkg.installId,
+        )
+        val sameOriginSubject = currentOriginSubject == originSubject
+
         binding?.closed = true
         binding = null
         pendingDocument = null
         session?.stop("reload")
         session = null
-        webRuntime?.stopPage()
+        if (sameOriginSubject) {
+            webRuntime?.stopPage()
+        } else {
+            // Reusing a WebView across trust principals is hard to justify.
+            // The old one is destroyed; a same-principal update still reuses it.
+            webRuntime?.destroy()
+            webViewUsable = false
+        }
         webRuntime = null
+        currentOriginSubject = originSubject
         securityCounts.clear()
         renderSecurityBanner()
 
@@ -449,6 +519,7 @@ class MainActivity : Activity() {
             this,
             pkg.identity.id,
             keyFingerprint(pkg),
+            pkg.installId,
         )
         transport = tcp
         storage = packageStorage
@@ -686,25 +757,86 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val bytes = readLimited(uri, W2in.MAX_PACKAGE_BYTES)
-                val next = store.install(bytes, uri.toString())
+                val loaded = PackageReader.read(bytes)
+                runOnUiThread { chooseInstallTarget(uri, bytes, loaded) }
+            } catch (e: Exception) {
+                runOnUiThread { showImportError(e) }
+            }
+        }.start()
+    }
+
+    /**
+     * Signed packages keep one identity per (id, signer). Unsigned packages get a
+     * persistent install id, so an update must be selected explicitly instead of
+     * silently sharing another install's storage.
+     */
+    private fun chooseInstallTarget(
+        uri: Uri,
+        bytes: ByteArray,
+        loaded: dev.w2in.core.LoadedPackage,
+    ) {
+        val signer = loaded.identity.signerKeySha256
+        val candidates = store.list().filter { it.identity.id == loaded.manifest.id }
+        if (signer != null) {
+            val sameKey = candidates.filter { it.identity.signerKeySha256 == signer }
+            installPackage(bytes, uri.toString(), sameKey.firstOrNull()?.installId)
+            return
+        }
+
+        val unsigned = candidates.filter { it.identity.signerKeySha256 == null }
+        if (unsigned.isEmpty()) {
+            installPackage(bytes, uri.toString(), null)
+            return
+        }
+        val labels = ArrayList<String>()
+        unsigned.forEach { labels += "Update ${it.identity.name} (${it.installId.take(8)})" }
+        labels += "Install as a new Input"
+        labels += "Cancel"
+        AlertDialog.Builder(this)
+            .setTitle("Unsigned Input")
+            .setMessage(
+                "This package is unsigned. Choose whether to update one of the existing " +
+                    "installs (keeping its presets) or create a separate install.",
+            )
+            .setItems(labels.toTypedArray()) { _, index ->
+                when {
+                    index < unsigned.size ->
+                        installPackage(bytes, uri.toString(), unsigned[index].installId)
+                    index == unsigned.size ->
+                        installPackage(bytes, uri.toString(), null)
+                    else -> pendingImport = null
+                }
+            }
+            .setOnCancelListener { pendingImport = null }
+            .showTrusted()
+    }
+
+    private fun installPackage(bytes: ByteArray, source: String?, installId: String?) {
+        Thread {
+            try {
+                val next = store.install(bytes, source, installId)
                 runOnUiThread {
                     appendLog("info", "installed ${next.identity.id} ${next.identity.version}")
                     Toast.makeText(this, "Installed ${next.identity.name}", Toast.LENGTH_SHORT).show()
                     openPackage(next)
+                    pendingImport = null
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    appendLog("error", "import failed: ${e.message}")
-                    AlertDialog.Builder(this)
-                        .setTitle("Package rejected")
-                        .setMessage(e.message ?: "invalid package")
-                        .setPositiveButton("OK", null)
-                        .show()
+                    showImportError(e)
+                    pendingImport = null
                 }
-            } finally {
-                pendingImport = null
             }
         }.start()
+    }
+
+    private fun showImportError(e: Exception) {
+        appendLog("error", "import failed: ${e.message}")
+        AlertDialog.Builder(this)
+            .setTitle("Package rejected")
+            .setMessage(e.message ?: "invalid package")
+            .setPositiveButton("OK", null)
+            .showTrusted()
     }
 
     private fun readLimited(uri: Uri, limit: Int): ByteArray {
@@ -845,7 +977,7 @@ class MainActivity : Activity() {
                 persistConsent(pkg, emptySet(), pinKey = false)
                 loadWithPermissions(pkg, emptySet())
             }
-            .show()
+            .showTrusted()
     }
 
     private fun persistConsent(
@@ -890,7 +1022,7 @@ class MainActivity : Activity() {
                 updateStatus()
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .showTrusted()
     }
 
     private fun permissionLabel(permission: W2inPermission): String = when (permission) {
@@ -971,13 +1103,66 @@ class MainActivity : Activity() {
             return
         }
         val labels = packages.map {
-            "${it.identity.name} ${it.identity.version}" + if (it.identity.signatureVerified) " ✓" else ""
+            "${it.identity.name} ${it.identity.version}" +
+                (if (it.identity.signatureVerified) " ✓" else " [unsigned ${it.installId.take(6)}]")
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Installed packages")
-            .setItems(labels) { _, index -> openPackage(packages[index]) }
+            .setItems(labels) { _, index -> showPackageActions(packages[index]) }
             .setNegativeButton("Close", null)
-            .show()
+            .showTrusted()
+    }
+
+    private fun showPackageActions(pkg: PackageStore.Installed) {
+        val actions = arrayOf("Open", "Delete (keep settings)", "Delete (remove settings)")
+        AlertDialog.Builder(this)
+            .setTitle("${pkg.identity.name} ${pkg.identity.version}")
+            .setItems(actions) { _, index ->
+                when (index) {
+                    0 -> openPackage(pkg)
+                    1 -> confirmDeletePackage(pkg, deleteSettings = false)
+                    2 -> confirmDeletePackage(pkg, deleteSettings = true)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .showTrusted()
+    }
+
+    private fun confirmDeletePackage(pkg: PackageStore.Installed, deleteSettings: Boolean) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete Input")
+            .setMessage(
+                if (deleteSettings) {
+                    "Delete ${pkg.identity.name} and its saved settings? This cannot be undone."
+                } else {
+                    "Delete ${pkg.identity.name} but keep its saved settings for a future reinstall?"
+                },
+            )
+            .setPositiveButton("Delete") { _, _ ->
+                if (deleteSettings) {
+                    PrefsPackageStorage.delete(
+                        this,
+                        pkg.identity.id,
+                        keyFingerprint(pkg),
+                        pkg.installId,
+                    )
+                }
+                val wasActive = installed?.directory == pkg.directory
+                store.delete(pkg)
+                appendLog("info", "deleted ${pkg.identity.id} ${pkg.identity.version} (settings=${!deleteSettings})")
+                if (wasActive) {
+                    installed = null
+                    binding?.closed = true
+                    binding = null
+                    session?.stop("package deleted")
+                    session = null
+                    webRuntime?.stopPage()
+                    webRuntime = null
+                    openActivePackage()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .showTrusted()
     }
 
     private fun showInfo() {
@@ -1010,7 +1195,7 @@ class MainActivity : Activity() {
             .setTitle("W2IN runtime info")
             .setMessage(message)
             .setPositiveButton("OK", null)
-            .show()
+            .showTrusted()
     }
 
     // ---------- status and log ----------
@@ -1069,11 +1254,11 @@ class MainActivity : Activity() {
                 binding.generation == sessionGeneration &&
                 binding.session?.isActive() == true
 
-        private fun userAuthorized(): Boolean =
-            hostAuthorized() && hasRecentUserInteraction()
+        private fun userAuthorizedOnce(): Boolean =
+            hostAuthorized() && consumeUserInteraction()
 
         override fun openDocument(requestId: Any, mimeTypes: List<String>): Boolean {
-            if (!userAuthorized()) return false
+            if (!userAuthorizedOnce()) return false
             val now = SystemClock.uptimeMillis()
             if (now - lastDocumentAt < 750) return false
             if (pendingDocument != null) return false
@@ -1110,7 +1295,7 @@ class MainActivity : Activity() {
             mimeType: String,
             text: String,
         ): Boolean {
-            if (!userAuthorized()) return false
+            if (!userAuthorizedOnce()) return false
             val now = SystemClock.uptimeMillis()
             if (now - lastDocumentAt < 750) return false
             if (pendingDocument != null) return false
@@ -1140,7 +1325,9 @@ class MainActivity : Activity() {
         }
 
         override fun haptic(effect: HapticEffect): Boolean {
-            if (!userAuthorized()) return false
+            // Delayed feedback (for example after a 550 ms hold) must not be
+            // blocked by the one-shot gesture rule. Foreground + rate limit.
+            if (!hostAuthorized()) return false
             val now = SystemClock.uptimeMillis()
             if (now - lastHapticAt < 45) return true // coalesce rapid feedback
             if (now - hapticWindowStart > 1000) {
@@ -1173,7 +1360,7 @@ class MainActivity : Activity() {
         }
 
         override fun writeClipboard(text: String): Boolean {
-            if (!userAuthorized()) return false
+            if (!userAuthorizedOnce()) return false
             val now = SystemClock.uptimeMillis()
             if (now - lastClipboardAt < 250) return true // coalesce repeated writes
             lastClipboardAt = now
@@ -1183,7 +1370,7 @@ class MainActivity : Activity() {
         }
 
         override fun shareText(text: String, subject: String?): Boolean {
-            if (!userAuthorized()) return false
+            if (!userAuthorizedOnce()) return false
             val now = SystemClock.uptimeMillis()
             if (shareDialogOpen || now - lastShareAt < 1000) return false
             shareDialogOpen = true
@@ -1196,6 +1383,10 @@ class MainActivity : Activity() {
                 .setTitle("Share from W2IN")
                 .setMessage(preview)
                 .setPositiveButton("Share") { _, _ ->
+                    if (!hostAuthorized()) {
+                        appendLog("warn", "share cancelled: session is no longer authorized")
+                        return@setPositiveButton
+                    }
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, text)

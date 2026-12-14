@@ -1,4 +1,4 @@
-# 14. Security review response (0.1.0-beta.3 development)
+# 14. Security review response (0.1.0-beta.4 development)
 
 Status: findings reviewed against the source. Fixes are in this tree unless a
 row says otherwise. This document separates demonstrated issues from
@@ -59,20 +59,25 @@ different key, or an unsigned package, could see the same namespace.
 
 - `PackageIdentity` now carries the signer public-key SHA-256.
 - `storage.private` namespace:
-  `package id + signer fingerprint`, or `unsigned`.
-- WebView origin subject:
-  `package id + signer fingerprint`, or `unsigned`.
+  `package id + signer fingerprint`, or
+  `package id + unsigned install id`.
+- WebView origin subject uses the same values.
 - Same signer + same ID keeps the namespace across normal updates.
 - Different signer or signed/unsigned switch gets a different namespace and
   a different origin.
+- Every unsigned import gets a persistent install id. Updating an existing
+  unsigned install requires the user to choose it; “install as new” creates a
+  separate id.
 - Legacy ID-only data is copied only after an explicit user dialog. The old
   data is kept, so a wrong decision is reversible.
+- Deleting an Input offers “keep settings” or “remove settings”. WebView
+  origin storage is not selectively deleted by the runtime.
 
 ### Residual risk
 
-- Unsigned packages with the same ID still share the unsigned namespace.
-  This is a deliberate update-convenience tradeoff; the approval screen shows
-  that the package is unsigned.
+- Unsigned packages are isolated by install id, but the user can deliberately
+  choose “update existing”, which shares that install's namespace. The
+  approval screen still states that the package is unsigned.
 - Legacy WebView `localStorage`/IndexedDB at the old origin is not migrated
   automatically. Durable presets should use `storage.private`, which has the
   migration dialog.
@@ -96,9 +101,12 @@ user action. JavaScript self-report cannot be trusted.
 - The Activity records real touch and key events in
   `dispatchTouchEvent` / `dispatchKeyEvent`. Synthetic DOM events do not
   create native events.
-- `clipboard.write`, `storage.document`, `system.share`, and
-  `feedback.haptic` require a user action within 2 seconds.
-- Haptic: 45 ms coalescing and at most 6 effects per second.
+- `clipboard.write`, `storage.document`, and `system.share` each **consume**
+  one native gesture. The same gesture cannot authorize a second call.
+- `feedback.haptic` requires the foreground session but not the one-shot
+  gesture rule, so a delayed hold-complete effect still works.
+- Haptic: 45 ms coalescing and at most 6 effects per second; haptics are
+  cancelled on backgrounding.
 - Clipboard: 250 ms coalescing.
 - Document picker: one pending request, 750 ms cooldown.
 - Share: one dialog at a time, 1 second cooldown.
@@ -164,6 +172,25 @@ Worker and SharedWorker. A malicious page may still find WebView-specific APIs
 not listed here. Native WebView settings, CSP, navigation interception and the
 permissioned bridge remain the enforcing layers.
 
+### WebView lifecycle comparison
+
+| Criterion | Reuse always | Recreate always | Current: recreate across subjects |
+| --- | --- | --- | --- |
+| Security boundary | Relies on generation + WebView cleanup | Strongest | Strong across different principals |
+| Delayed messages | Generation check required | Cleared with process view | Generation check + fresh view |
+| Async callbacks | Must be invalidated manually | Dropped with old page | Per-binding invalidation |
+| JavaScript state | Old globals may survive until navigation | Fresh | Fresh across principals |
+| Worker / service worker state | Needs CSP + engine cleanup | Fresh | Fresh across principals |
+| Origin isolation | Origin-scoped | Origin-scoped | Origin-scoped |
+| Memory | Lowest | Highest | Moderate |
+| Switch time | Fastest | Slowest | Fast for same-subject updates |
+| Renderer crash recovery | Must recreate | Recreated | Recreated |
+
+Decision: keep reuse for the same storage/origin subject (normal package
+update), recreate when the subject changes (different package, signer,
+unsigned install id). This avoids paying the cost on every same-identity
+reload while not trusting cross-principal cleanup.
+
 ## 14.6 Verified and unverified
 
 Verified:
@@ -173,7 +200,8 @@ Verified:
 - G8341: network probe blocked external, loopback, reserved manifest,
   runtime metadata and WebSocket.
 - G8341: VN and FX origins differ and `localStorage` does not cross them.
-- G8341: native storage namespaces differ by signer fingerprint
+- G8341: native storage namespaces differ by signer fingerprint and by
+  unsigned install id; origins differ too
   (`captures/g8341-storage-origin-isolation.log`).
 
 Unverified:

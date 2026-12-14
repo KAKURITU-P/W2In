@@ -322,6 +322,31 @@
     return -1;
   }
 
+  function nearestFreePosition(state, w, h, preferredX, preferredY, ignoreIndex) {
+    var list = activeComps(state);
+    var best = null;
+    var bestDistance = Infinity;
+    for (var y = SYSTEM_ROWS; y <= ROWS - h; y++) {
+      for (var x = 0; x <= COLUMNS - w; x++) {
+        var candidate = { x: x, y: y, w: w, h: h };
+        var free = true;
+        for (var i = 0; i < list.length; i++) {
+          if (i === ignoreIndex) continue;
+          if (overlaps(candidate, list[i])) { free = false; break; }
+        }
+        if (!free) continue;
+        var dx = x - preferredX;
+        var dy = y - preferredY;
+        var distance = dx * dx + dy * dy;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = { x: x, y: y };
+        }
+      }
+    }
+    return best;
+  }
+
   function nextFreePosition(state, w, h) {
     var list = activeComps(state);
     for (var y = SYSTEM_ROWS; y <= ROWS - h; y++) {
@@ -379,6 +404,7 @@
     removeComp: removeComp,
     moveComp: moveComp,
     findCompAt: findCompAt,
+    nearestFreePosition: nearestFreePosition,
     nextFreePosition: nextFreePosition
   };
 })(window);

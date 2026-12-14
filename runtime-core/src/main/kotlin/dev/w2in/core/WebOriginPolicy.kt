@@ -24,24 +24,41 @@ object WebOriginPolicy {
      * An unsigned package uses the literal "unsigned" and therefore does not
      * share origin storage with a signed package of the same id.
      */
-    fun storageSubject(packageId: String, signerFingerprint: String?): String =
-        packageId + "\n" + (signerFingerprint?.lowercase() ?: "unsigned")
+    fun storageSubject(
+        packageId: String,
+        signerFingerprint: String?,
+        installId: String? = null,
+    ): String = packageId + "\n" + if (signerFingerprint != null) {
+        "key:" + signerFingerprint.lowercase()
+    } else {
+        "unsigned:" + (installId ?: "legacy")
+    }
 
     /** A stable DNS label for one package identity. The id is not used verbatim. */
-    fun packageHost(packageId: String, signerFingerprint: String?): String =
+    fun packageHost(
+        packageId: String,
+        signerFingerprint: String?,
+        installId: String? = null,
+    ): String =
         "p-" + sha256Hex(
-            storageSubject(packageId, signerFingerprint).toByteArray(StandardCharsets.UTF_8),
+            storageSubject(packageId, signerFingerprint, installId)
+                .toByteArray(StandardCharsets.UTF_8),
         ).take(16) + "." + BASE_HOST
 
-    fun origin(packageId: String, signerFingerprint: String?): String =
-        "https://" + packageHost(packageId, signerFingerprint)
+    fun origin(
+        packageId: String,
+        signerFingerprint: String?,
+        installId: String? = null,
+    ): String = "https://" + packageHost(packageId, signerFingerprint, installId)
 
     fun isAllowedRequest(
         packageId: String,
         signerFingerprint: String?,
+        installId: String?,
         scheme: String?,
         host: String?,
-    ): Boolean = scheme == "https" && host == packageHost(packageId, signerFingerprint)
+    ): Boolean =
+        scheme == "https" && host == packageHost(packageId, signerFingerprint, installId)
 
     /** Origin used by pre-fingerprint Beta builds, kept only for migration decisions. */
     fun legacyPackageHost(packageId: String): String =

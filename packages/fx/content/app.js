@@ -645,7 +645,21 @@
       info = null;
       if (current.moved && current.previewX != null) {
         if (!MODEL.moveComp(state, current.index, current.previewX, current.previewY)) {
-          log('cannot move: overlap or out of bounds', true);
+          // Upstream snaps an overlapping drop to the nearest free position.
+          var comp = MODEL.activeComps(state)[current.index];
+          var snapped = comp && MODEL.nearestFreePosition(
+            state,
+            comp.w,
+            comp.h,
+            current.previewX,
+            current.previewY,
+            current.index,
+          );
+          if (snapped && MODEL.moveComp(state, current.index, snapped.x, snapped.y)) {
+            log('snapped to nearest free position');
+          } else {
+            log('cannot move: no free position', true);
+          }
         }
         renderGrid();
         persist();

@@ -44,6 +44,7 @@ class WebRuntime(
     private var packageDirectory: File? = null
     private var packageId: String = ""
     private var packageSigner: String? = null
+    private var packageInstallId: String? = null
     private var entryPath: String = ""
     private var packageHost: String = WebOriginPolicy.BASE_HOST
     private var packageOrigin: String = "https://${WebOriginPolicy.BASE_HOST}"
@@ -158,12 +159,13 @@ class WebRuntime(
         packageDirectory = installed.directory
         packageId = installed.identity.id
         packageSigner = installed.identity.signerKeySha256
+        packageInstallId = installed.installId
         entryPath = installed.manifest.entry
         pageReadyCallback = onPageReady
-        // A distinct origin per (package id, signer key) isolates localStorage,
-        // IndexedDB, and any other origin-scoped WebView state between packages.
-        packageHost = WebOriginPolicy.packageHost(packageId, packageSigner)
-        packageOrigin = WebOriginPolicy.origin(packageId, packageSigner)
+        // A distinct origin per (package id, signer key / unsigned install id)
+        // isolates localStorage, IndexedDB, and any other origin-scoped state.
+        packageHost = WebOriginPolicy.packageHost(packageId, packageSigner, packageInstallId)
+        packageOrigin = WebOriginPolicy.origin(packageId, packageSigner, packageInstallId)
         val url = "$packageOrigin/$entryPath"
         onLog("info", "loading $url")
         webView.loadUrl(url)
@@ -261,6 +263,7 @@ class WebRuntime(
             if (!WebOriginPolicy.isAllowedRequest(
                     packageId,
                     packageSigner,
+                    packageInstallId,
                     url.scheme,
                     url.host,
                 )

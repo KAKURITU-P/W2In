@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.1.0-beta.4
+
+- Unsigned packages receive a persistent install ID. Storage and WebView
+  origins include it, so same-ID unsigned installs do not share data.
+- Importing an unsigned package with existing installs asks whether to update
+  one (keeping presets) or create a separate install.
+- Package deletion offers “keep settings” or “remove settings”.
+- Sensitive host APIs consume one native gesture instead of using a two-second
+  window repeatedly. Haptic remains rate-limited but is not blocked by the
+  one-shot rule.
+- Trusted management dialogs release held input and block package input until
+  dismissed.
+- WebView is regenerated when the storage/origin subject changes, and reused
+  for same-subject updates.
+- VN defaults/backlog and FX JSON/inertia were rechecked against the upstream
+  sources recorded in `docs/16-source-provenance.md`.
+- FX overlapping part drops snap to the nearest free grid position.
+- Added `docs/14-security-review.md` and `docs/15-parity-matrix.md` updates.
+
 ## 0.1.0-beta.3
 
 - Security: bridge, events, and host services are bound to a session
