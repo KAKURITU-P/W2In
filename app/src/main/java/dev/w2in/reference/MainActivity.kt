@@ -32,6 +32,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import dev.w2in.core.Capabilities
 import dev.w2in.core.DisplayConfig
 import dev.w2in.core.HapticEffect
 import dev.w2in.core.HostServices
@@ -55,6 +56,136 @@ import java.util.Base64
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private val PERMISSION_LABELS_JA = mapOf(
+    "input.keyboard" to "接続先のキーボードを操作",
+    "input.pointer" to "接続先のマウスを操作",
+    "input.scroll" to "接続先の画面をスクロール",
+    "input.text" to "接続先へ文字を入力",
+    "storage.private" to "Input 専用の設定を保存",
+    "display.info" to "接続先の表示設定を取得",
+    "storage.document" to "選択したファイルを読み書き",
+    "feedback.haptic" to "端末を振動",
+    "clipboard.write" to "クリップボードへ書き込み",
+    "system.share" to "端末の共有機能を使用",
+    "input.display-touch" to "Display のタッチ操作を切替",
+    "session.disconnect" to "接続セッションを切断",
+)
+
+private val PERMISSION_DESCRIPTIONS_JA = mapOf(
+    "input.keyboard" to "接続先でキーの押下・解放を送ります。",
+    "input.pointer" to "ポインタ移動とマウスボタンを送ります。",
+    "input.scroll" to "ホイール／スクロールを送ります。",
+    "input.text" to "印刷可能な文字を送ります。",
+    "storage.private" to "この Input だけが読める領域に設定を保存します。",
+    "display.info" to "言語・テーマ・感度などの表示設定を読み取ります。",
+    "storage.document" to "ユーザーが選んだファイルだけを読み書きします。",
+    "feedback.haptic" to "短い触覚フィードバックを要求します。",
+    "clipboard.write" to "ユーザー操作に伴いテキストを書き込みます。読取はできません。",
+    "system.share" to "確認後に標準の共有画面を表示します。",
+    "input.display-touch" to "ホスト Display のタッチ入力を切り替えます。",
+    "session.disconnect" to "保持入力を解放して入力セッションを切断します。",
+)
+
+private val CONSENT_JA = mapOf(
+    "title_import" to "外部 Input の取り込み",
+    "title_update" to "Input の更新",
+    "risk" to "リスク",
+    "risk_input" to "この Input は、許可された権限の範囲内で、あなたの直接操作を伴わずに接続先を操作できます。",
+    "risk_no_input" to "この Input は接続先を操作する権限を要求していません。",
+    "risk_signature" to "開発者の説明や電子署名は、Input の安全性を保証しません。入手元を確認してください。",
+    "claims" to "開発者による自己申告（未検証）",
+    "verified" to "Runtime が検証した情報",
+    "permissions" to "要求権限",
+    "update" to "インストール済み版からの変更",
+    "details" to "技術情報を表示",
+    "publisher_missing" to "開発者情報が提供されていません。",
+    "description_missing" to "Input の説明が提供されていません。",
+    "source_missing" to "パッケージの入手元を確認できません。",
+    "integrity_missing" to "ファイル単位の整合性情報が提供されていません。",
+    "sig_unsigned" to "この Input には電子署名がありません。",
+    "sig_first_key" to "署名は検証されましたが、この署名鍵は初めて使用されます。",
+    "sig_matching_key" to "署名は検証され、以前承認した署名鍵と一致します。",
+    "sig_changed_key" to "署名は検証されましたが、以前確認した署名鍵と異なります。",
+    "sig_invalid" to "署名検証に失敗しました。",
+    "sig_removed" to "以前署名されていた Input から署名が削除されています。",
+    "key_note" to "鍵の一致は、このバージョンの安全性を保証しません。",
+    "required" to "必須",
+    "optional" to "任意",
+    "supported" to "この Runtime で利用可能",
+    "unsupported" to "この Runtime では利用不可",
+    "approved" to "承認済み",
+    "not_approved" to "未承認",
+    "reason_missing" to "開発者はこの権限の理由を提供していません。",
+    "no_permissions" to "権限を要求していません。",
+    "allow" to "許可して実行",
+    "cancel" to "キャンセル",
+    "cannot_run" to "必須権限がこの Runtime で利用できないため実行できません。",
+    "update_version" to "バージョン: {0} → {1}",
+    "update_added" to "追加された権限: {0}",
+    "update_removed" to "削除された権限: {0}",
+    "update_key_changed" to "署名鍵が変更されました。",
+    "update_sig_removed" to "署名が削除されました。",
+    "update_fingerprint" to "パッケージ指紋が変更されました。",
+    "update_storage_same" to "保存データ: 同じ署名鍵のため引き継がれます。",
+    "update_storage_new" to "保存データ: 別の信頼主体のため自動引き継ぎされません。",
+    "package_id" to "パッケージ ID",
+    "package_sha" to "パッケージ SHA-256",
+    "manifest_sha" to "Manifest SHA-256",
+    "signer_fp" to "署名鍵指紋",
+    "spec" to "対応仕様",
+    "protocol" to "対応プロトコル",
+)
+
+private val CONSENT_EN = mapOf(
+    "title_import" to "Import external Input",
+    "title_update" to "Update Input",
+    "risk" to "Risk",
+    "risk_input" to "This Input can operate the remote computer without direct physical action, within the permissions you allow.",
+    "risk_no_input" to "This Input does not request remote-control permissions.",
+    "risk_signature" to "A developer description or signature does not guarantee the Input is safe. Confirm where it came from.",
+    "claims" to "Developer-supplied claims (not verified)",
+    "verified" to "Runtime-verified information",
+    "permissions" to "Requested permissions",
+    "update" to "Changes from the installed version",
+    "details" to "Show technical details",
+    "publisher_missing" to "Developer information has not been provided.",
+    "description_missing" to "No Input description has been provided.",
+    "source_missing" to "The package source could not be determined.",
+    "integrity_missing" to "Per-file integrity information has not been provided.",
+    "sig_unsigned" to "This Input is not signed.",
+    "sig_first_key" to "The signature is valid, but this signing key has not been seen before.",
+    "sig_matching_key" to "The signature is valid and matches the previously approved key.",
+    "sig_changed_key" to "The signature is valid, but the key differs from the previously seen key.",
+    "sig_invalid" to "Signature verification failed.",
+    "sig_removed" to "This Input was previously signed, but the signature has been removed.",
+    "key_note" to "A matching key does not guarantee this version is safe.",
+    "required" to "required",
+    "optional" to "optional",
+    "supported" to "available in this runtime",
+    "unsupported" to "NOT available in this runtime",
+    "approved" to "approved",
+    "not_approved" to "not approved",
+    "reason_missing" to "The developer has not provided a reason for this permission.",
+    "no_permissions" to "This Input requests no permissions.",
+    "allow" to "Allow and run",
+    "cancel" to "Cancel",
+    "cannot_run" to "A required permission is not available in this runtime.",
+    "update_version" to "Version: {0} → {1}",
+    "update_added" to "Added permissions: {0}",
+    "update_removed" to "Removed permissions: {0}",
+    "update_key_changed" to "The signing key changed.",
+    "update_sig_removed" to "The signature was removed.",
+    "update_fingerprint" to "The package fingerprint changed.",
+    "update_storage_same" to "Saved data: kept because the signing key is the same.",
+    "update_storage_new" to "Saved data: not inherited automatically because the trust identity changed.",
+    "package_id" to "Package ID",
+    "package_sha" to "Package SHA-256",
+    "manifest_sha" to "Manifest SHA-256",
+    "signer_fp" to "Signer key fingerprint",
+    "spec" to "Specification",
+    "protocol" to "Protocol",
+)
 
 class MainActivity : Activity() {
 
@@ -901,9 +1032,8 @@ class MainActivity : Activity() {
         store.select(next)
         installed = next
         maybeOfferStorageMigration(next) {
-            val requests = next.manifest.permissionRequests
             val decided = prefs.getBoolean(consentKey(next), false)
-            if (requests.isNotEmpty() && !decided) {
+            if (!decided) {
                 showConsentDialog(next)
             } else {
                 loadWithPermissions(next, grantedPermissions(next))
@@ -1350,118 +1480,231 @@ class MainActivity : Activity() {
         consentDialog?.dismiss()
         consentDialog = null
         val requests = pkg.manifest.permissionRequests
-        val message = buildString {
-            appendLine("${pkg.identity.name} ${pkg.identity.version}")
-            appendLine("Package ID: ${pkg.identity.id}")
-            appendLine()
-            appendLine("DEVELOPER-SUPPLIED INFORMATION (claims, not verified)")
-            appendLine(
-                "Publisher: " + (
-                    pkg.manifest.publisher?.let { "${it.name} (${it.id})" }
-                        ?: "Developer information is unavailable."
-                    ),
-            )
-            pkg.manifest.developer?.let { developer ->
-                val contact = listOfNotNull(developer.contact, developer.url).joinToString(", ")
-                if (developer.name != null || contact.isNotEmpty()) {
-                    appendLine("Developer: ${developer.name ?: "unnamed"}${if (contact.isNotEmpty()) " / $contact" else ""}")
-                }
+        val fingerprint = keyFingerprint(pkg)
+        val pinned = prefs.getString(keyPinKey(pkg), null)
+        val candidates = store.list().filter {
+            it.identity.id == pkg.identity.id && it.directory != pkg.directory
+        }
+        val previous = candidates.firstOrNull {
+            it.identity.signerKeySha256 == pkg.identity.signerKeySha256
+        } ?: candidates.firstOrNull()
+
+        fun c(key: String): String {
+            val map = if (uiLanguage == "ja") CONSENT_JA else CONSENT_EN
+            return map[key] ?: CONSENT_EN[key] ?: key
+        }
+        fun fill(key: String, vararg values: Any?): String {
+            var result = c(key)
+            values.forEachIndexed { index, value ->
+                result = result.replace("{$index}", value?.toString() ?: "")
             }
-            appendLine(
-                "Description: " + (
-                    pkg.manifest.description.ifBlank {
-                        "No description has been provided. The intended purpose of this Input cannot be sufficiently determined."
-                    }
-                    ),
-            )
-            appendLine()
-            appendLine("RUNTIME-VERIFIED INFORMATION")
-            appendLine("Source: ${pkg.source ?: "The package source could not be verified."}")
-            appendLine("Package SHA-256: ${pkg.identity.packageSha256}")
-            appendLine("Manifest SHA-256: ${pkg.identity.manifestSha256}")
-            appendLine("Signature: ${signatureSummary(pkg)}")
-            appendLine("Signing-key trust: ${signatureTrustSummary(pkg)}")
-            appendLine(
-                "Content integrity: " +
-                    if (pkg.manifest.integrity != null) "SHA-256 hashes declared"
-                    else "NOT declared",
-            )
-            appendLine()
-            appendLine("REQUESTED CAPABILITIES")
-            if (requests.isEmpty()) {
-                appendLine("None.")
-            } else {
-                for (request in requests) {
-                    appendLine(
-                        "• ${permissionLabel(request.permission)} " +
-                            "[${if (request.required) "required" else "optional"}]",
-                    )
-                    appendLine(
-                        "  Developer reason: " + request.reason.ifBlank {
-                            "The developer has not provided a reason for requesting this capability."
-                        },
-                    )
-                    appendLine("  Runtime description: ${request.permission.runtimeDescription}")
-                }
-            }
-            appendLine()
-            appendLine("WARNINGS")
-            appendLine("• Authorized Input can generate operations without direct physical user interaction.")
-            appendLine("• Malicious Input may cause unintended operations or data loss on the remote computer.")
-            appendLine("• A valid signature does not guarantee safe behavior.")
-            appendLine("• Developer descriptions do not guarantee actual behavior.")
-            append("• Permissions are limited to this Input session; RDP credentials and Android input injection are never exposed.")
+            return result
         }
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(4))
+            setPadding(dp(18), dp(10), dp(18), dp(4))
         }
-        container.addView(TextView(this).apply {
-            text = message
-            textSize = 12f
-            setTextColor(0xFF1A2027.toInt())
-        })
-
-        val optionalChecks = ArrayList<Pair<PermissionRequest, CheckBox>>()
-        val optional = requests.filterNot { it.required }
-        if (optional.isNotEmpty()) {
+        fun addText(value: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFF1A2027.toInt()) {
             container.addView(TextView(this).apply {
-                text = "Optional permissions"
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, dp(2), 0, dp(2))
+            })
+        }
+        fun addHeading(key: String) {
+            container.addView(TextView(this).apply {
+                text = c(key)
                 textSize = 13f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(0xFF1F5C8B.toInt())
                 setPadding(0, dp(12), 0, dp(2))
             })
-            for (request in optional) {
-                val check = CheckBox(this).apply {
-                    text = permissionLabel(request.permission)
-                    textSize = 12f
-                    isChecked = prefs.getBoolean(permissionKey(pkg, request.permission), false)
-                }
-                container.addView(check)
-                optionalChecks += request to check
-            }
         }
 
+        addText(c(if (previous != null) "title_update" else "title_import"), 18f, true)
+        addText("${pkg.identity.name} ${pkg.identity.version}", 14f, true)
+
+        addHeading("risk")
+        val requestsRemoteControl = requests.any {
+            it.permission in setOf(
+                W2inPermission.INPUT_KEYBOARD,
+                W2inPermission.INPUT_POINTER,
+                W2inPermission.INPUT_SCROLL,
+                W2inPermission.INPUT_TEXT,
+            )
+        }
+        addText(
+            if (requestsRemoteControl) c("risk_input") else c("risk_no_input"),
+            12f,
+            true,
+            0xFFB23A3A.toInt(),
+        )
+        addText(c("risk_signature"), 11f)
+
+        addHeading("claims")
+        addText(
+            pkg.manifest.publisher?.let { "${it.name} (${it.id})" }
+                ?: c("publisher_missing"),
+        )
+        pkg.manifest.developer?.let { developer ->
+            val contact = listOfNotNull(developer.contact, developer.url).joinToString(", ")
+            if (developer.name != null || contact.isNotEmpty()) {
+                addText(
+                    (developer.name ?: "unnamed") +
+                        if (contact.isNotEmpty()) " / $contact" else "",
+                )
+            }
+        } ?: addText(c("publisher_missing"))
+        addText(pkg.manifest.description.ifBlank { c("description_missing") })
+
+        addHeading("verified")
+        addText(c("source") + ": " + (pkg.source ?: c("source_missing")))
+        val wasSigned = previous?.signature?.present == true || pinned != null
+        val signatureState = when {
+            !pkg.signature.present && wasSigned -> "sig_removed"
+            !pkg.signature.present -> "sig_unsigned"
+            !pkg.signature.verified || fingerprint == null -> "sig_invalid"
+            pinned == null -> "sig_first_key"
+            pinned == fingerprint -> "sig_matching_key"
+            else -> "sig_changed_key"
+        }
+        addText(c(signatureState), 12f, true)
+        if (signatureState == "sig_matching_key" || signatureState == "sig_first_key") {
+            addText(c("key_note"), 10f)
+        }
+        addText(
+            c("integrity") + ": " +
+                if (pkg.manifest.integrity != null) {
+                    "SHA-256 (${pkg.manifest.integrity!!.files.size} files)"
+                } else {
+                    c("integrity_missing")
+                },
+        )
+
+        addHeading("permissions")
+        if (requests.isEmpty()) {
+            addText(c("no_permissions"))
+        }
+        val permissionChecks = LinkedHashMap<PermissionRequest, CheckBox>()
+        requests.forEach { request ->
+            val supported = Capabilities.supports(request.permission)
+            val check = CheckBox(this).apply {
+                text = permissionLabel(request.permission) +
+                    " [" + (if (request.required) c("required") else c("optional")) + "]"
+                textSize = 12f
+                isChecked = request.required ||
+                    prefs.getBoolean(permissionKey(pkg, request.permission), false)
+                isEnabled = !request.required
+            }
+            container.addView(check)
+            permissionChecks[request] = check
+            val stateLine = buildString {
+                append(if (supported) c("supported") else c("unsupported"))
+                if (!request.required) {
+                    append(" · ")
+                    append(
+                        if (check.isChecked) c("approved") else c("not_approved"),
+                    )
+                }
+            }
+            addText(
+                permissionRuntimeDescription(request.permission) + "\n" +
+                    c("developer_reason") + ": " +
+                    request.reason.ifBlank { c("reason_missing") } + "\n" +
+                    stateLine,
+                10f,
+                false,
+                0xFF5A6B7A.toInt(),
+            )
+        }
+
+        if (previous != null) {
+            addHeading("update")
+            addText(fill("update_version", previous.manifest.version, pkg.identity.version))
+            val oldPermissions = previous.manifest.permissionRequests.map { it.permission.wire }.toSet()
+            val newPermissions = requests.map { it.permission.wire }.toSet()
+            val added = newPermissions - oldPermissions
+            val removed = oldPermissions - newPermissions
+            if (added.isNotEmpty()) {
+                addText(fill("update_added", added.sorted().joinToString(", ")), 11f, true, 0xFFB23A3A.toInt())
+            }
+            if (removed.isNotEmpty()) {
+                addText(fill("update_removed", removed.sorted().joinToString(", ")), 11f)
+            }
+            if (previous.identity.signerKeySha256 != pkg.identity.signerKeySha256) {
+                addText(c("update_key_changed"), 11f, true, 0xFFB23A3A.toInt())
+            }
+            if (previous.signature.present && !pkg.signature.present) {
+                addText(c("update_sig_removed"), 11f, true, 0xFFB23A3A.toInt())
+            }
+            if (previous.identity.packageSha256 != pkg.identity.packageSha256) {
+                addText(c("update_fingerprint"), 10f)
+            }
+            addText(
+                if (pkg.signature.present &&
+                    previous.identity.signerKeySha256 == pkg.identity.signerKeySha256
+                ) {
+                    c("update_storage_same")
+                } else {
+                    c("update_storage_new")
+                },
+                10f,
+            )
+        }
+
+        val details = TextView(this).apply {
+            text = buildString {
+                appendLine("${c("package_id")}: ${pkg.identity.id}")
+                appendLine("${c("package_sha")}: ${pkg.identity.packageSha256}")
+                appendLine("${c("manifest_sha")}: ${pkg.identity.manifestSha256}")
+                appendLine("${c("signer_fp")}: ${fingerprint ?: "-"}")
+                appendLine("${c("spec")}: ${pkg.manifest.specVersion}")
+                appendLine("${c("protocol")}: ${pkg.manifest.protocol.min}..${pkg.manifest.protocol.max}")
+            }
+            textSize = 9f
+            setTextColor(0xFF5A6B7A.toInt())
+            visibility = View.GONE
+        }
+        val detailsToggle = CheckBox(this).apply {
+            text = c("details")
+            textSize = 11f
+            setOnCheckedChangeListener { _, checked ->
+                details.visibility = if (checked) View.VISIBLE else View.GONE
+            }
+        }
+        container.addView(detailsToggle)
+        container.addView(details)
+
+        val unsupportedRequired = requests.any {
+            it.required && !Capabilities.supports(it.permission)
+        }
+        if (unsupportedRequired) addText(c("cannot_run"), 11f, true, 0xFFB23A3A.toInt())
+
         val scroll = ScrollView(this).apply { addView(container) }
-        AlertDialog.Builder(this)
-            .setTitle("Review Input before running")
+        val dialog = AlertDialog.Builder(this)
             .setView(scroll)
             .setCancelable(false)
-            .setPositiveButton("Allow selected") { _, _ ->
-                val selected = LinkedHashSet<W2inPermission>()
-                for (request in requests) if (request.required) selected += request.permission
-                for ((request, check) in optionalChecks) {
-                    if (check.isChecked) selected += request.permission
-                }
-                persistConsent(pkg, selected, pinKey = true)
-                loadWithPermissions(pkg, selected)
-            }
-            .setNegativeButton("Deny") { _, _ ->
-                persistConsent(pkg, emptySet(), pinKey = false)
-                loadWithPermissions(pkg, emptySet())
-            }
+            .setPositiveButton(c("allow"), null)
+            .setNegativeButton(c("cancel"), null)
             .showTrusted()
-            .also { consentDialog = it }
+        consentDialog = dialog
+
+        val runButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        runButton.isEnabled = !unsupportedRequired
+        runButton.setOnClickListener {
+            val selected = LinkedHashSet<W2inPermission>()
+            requests.forEach { request ->
+                if (request.required || permissionChecks[request]?.isChecked == true) {
+                    selected += request.permission
+                }
+            }
+            persistConsent(pkg, selected, pinKey = true)
+            dialog.dismiss()
+            loadWithPermissions(pkg, selected)
+        }
     }
 
     private fun persistConsent(
@@ -1513,19 +1756,31 @@ class MainActivity : Activity() {
             .showTrusted()
     }
 
-    private fun permissionLabel(permission: W2inPermission): String = when (permission) {
-        W2inPermission.INPUT_KEYBOARD -> "Keyboard key events"
-        W2inPermission.INPUT_POINTER -> "Pointer movement and mouse buttons"
-        W2inPermission.INPUT_SCROLL -> "Mouse wheel / scrolling"
-        W2inPermission.INPUT_TEXT -> "Unicode text input"
-        W2inPermission.STORAGE_PRIVATE -> "Private package storage (presets)"
-        W2inPermission.DISPLAY_INFO -> "Read display configuration"
-        W2inPermission.STORAGE_DOCUMENT -> "Open or save a user-selected document"
-        W2inPermission.FEEDBACK_HAPTIC -> "Short haptic feedback"
-        W2inPermission.CLIPBOARD_WRITE -> "Write text to the clipboard"
-        W2inPermission.SYSTEM_SHARE -> "Show the system share UI"
-        W2inPermission.INPUT_DISPLAY_TOUCH -> "Toggle display touch mode (host extension)"
-        W2inPermission.SESSION_DISCONNECT -> "Disconnect the input session (host extension)"
+    private fun permissionLabel(permission: W2inPermission): String {
+        if (uiLanguage == "ja") {
+            PERMISSION_LABELS_JA[permission.wire]?.let { return it }
+        }
+        return when (permission) {
+            W2inPermission.INPUT_KEYBOARD -> "Keyboard key events"
+            W2inPermission.INPUT_POINTER -> "Pointer movement and mouse buttons"
+            W2inPermission.INPUT_SCROLL -> "Mouse wheel / scrolling"
+            W2inPermission.INPUT_TEXT -> "Unicode text input"
+            W2inPermission.STORAGE_PRIVATE -> "Private package storage (presets)"
+            W2inPermission.DISPLAY_INFO -> "Read display configuration"
+            W2inPermission.STORAGE_DOCUMENT -> "Open or save a user-selected document"
+            W2inPermission.FEEDBACK_HAPTIC -> "Short haptic feedback"
+            W2inPermission.CLIPBOARD_WRITE -> "Write text to the clipboard"
+            W2inPermission.SYSTEM_SHARE -> "Show the system share UI"
+            W2inPermission.INPUT_DISPLAY_TOUCH -> "Toggle display touch mode (host extension)"
+            W2inPermission.SESSION_DISCONNECT -> "Disconnect the input session (host extension)"
+        }
+    }
+
+    private fun permissionRuntimeDescription(permission: W2inPermission): String {
+        if (uiLanguage == "ja") {
+            PERMISSION_DESCRIPTIONS_JA[permission.wire]?.let { return it }
+        }
+        return permission.runtimeDescription
     }
 
     /**

@@ -178,3 +178,5 @@ third-party permissions.
 - `docs/16-source-provenance.md` — upstream tags, commits, archive hashes
 - `docs/17-input-developer-guide.md` — public guide for third-party Input developers
 - `docs/18-pointer-scaling-response.md` — pointer unit clarification for W2In-Pads
+- `docs/19-specification-maturation.md` — Phase 1/2/3 design and status ledger
+- `docs/20-change-notice-pads-swingrdp.md` — notice to Input and SWingRDP teams
