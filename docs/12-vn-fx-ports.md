@@ -72,7 +72,8 @@ Runtime 拡張を要求してはならない。
 
 ## 12.5 制限
 
-- 実機での VN/FX 操作互換比較は未実施（A142 のロック解除待ち）。
+- G8341 実機で VN/FX のパッケージ自己テストと Display 受信を確認済み。
+  VN/FX 本体との操作感の並置比較はまだ完全ではない。
 - VN の旧 export 形式（`WingRDPad-VN` version 2）は未知フィールドが多いため、
   現状は `shortcuts` を持つ互換 JSON のみ取り込む。
 - FX shared JSON は実データの全バリエーションを網羅していない。
@@ -82,8 +83,8 @@ Runtime 拡張を要求してはならない。
 
 ## 12.6 次の検証
 
-1. 端末ロック解除後、`dist/vn.w2in` と `dist/fx.w2in` を W2IN に取り込む。
-2. Display の受信ログで、VN の 420 ms 長押し・タップ・フリック、
+1. [x] `dist/vn.w2in` と `dist/fx.w2in` を W2IN に取り込む（G8341）。
+2. [x] Display の受信ログで、VN の 420 ms 長押し・タップ・フリック、
    FX のグリッド・複数エントリ・Trackpad/Scroll を確認する。
-3. VN/FX 本体と W2IN 版を同じ操作で並べ、タイミングとイベント列を比較する。
-4. その結果を `docs/11-verification.md` に追記する。
+3. [ ] VN/FX 本体と W2IN 版を同じ操作で並べ、タイミングとイベント列を比較する。
+4. [ ] その結果を `docs/11-verification.md` に追記する。

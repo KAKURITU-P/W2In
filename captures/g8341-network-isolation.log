@@ -1,0 +1,6 @@
+
+12-14 10:39:24.735 I/W2IN    (20423): 10:39:24.734 [web] NETWORK external: BLOCKED TypeError
+12-14 10:39:24.737 I/W2IN    (20423): 10:39:24.737 [web] NETWORK loopback-input: BLOCKED TypeError
+12-14 10:39:24.738 I/W2IN    (20423): 10:39:24.738 [web] NETWORK reserved-manifest: BLOCKED TypeError
+12-14 10:39:24.740 I/W2IN    (20423): 10:39:24.740 [web] NETWORK runtime-metadata: BLOCKED TypeError
+12-14 10:39:24.745 I/W2IN    (20423): 10:39:24.745 [web] WEBSOCKET: BLOCKED

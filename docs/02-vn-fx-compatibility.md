@@ -83,8 +83,8 @@ W2IN canonical と FX shared の両方へ書き出せる。Runtime にアプリ�
 
 | パッケージ | ソース | ビルド | スキーマ | 実機 |
 | --- | --- | --- | --- | --- |
-| `packages/vn` | ◯ | ◯ `dist/vn.w2in` | ◯ | ロック解除待ち |
-| `packages/fx` | ◯ | ◯ `dist/fx.w2in` | ◯ | ロック解除待ち |
+| `packages/vn` | ◯ | ◯ `dist/vn.w2in` | ◯ | G8341 で自己テスト + Display 受信 |
+| `packages/fx` | ◯ | ◯ `dist/fx.w2in` | ◯ | G8341 で自己テスト + Display 受信 |
 
 VN/FX は Runtime の特別扱いを受けない。どちらも通常の `.w2in` として
 同じ SDK と同じ権限モデルを使う。

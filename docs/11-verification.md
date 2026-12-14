@@ -1,24 +1,26 @@
-# 11. 検証レポート（0.1 Beta）
+# 11. 検証レポート（0.1 Beta.2）
 
-Status: 実機証跡あり（legacy transport / Display 受信まで）。
+Status: 実機検証あり（legacy transport / Display 受信まで）。
 **RDP セッションへの最終注入は未検証**。
 「コンパイルできた」「ソケットが繋がった」だけでは成功としない方針に従い、
 WingRDP Display が実際に受信・解釈したイベント列を証跡とする。
 
 ## 11.1 環境
 
-| 項目 | 値 |
-| --- | --- |
-| 端末 | A142（device codename `Pacman`）、Android 16 / API 36 |
-| 画面 | 1084 × 2412、密度 420 dpi |
-| ホスト | WingRDP `com.wingrdp.main` 1.4.2（minSdk 28 / target 34） |
-| ランタイム | `dev.w2in.reference` 0.1.0-beta.2（debug APK） |
-| パッケージ | `dev.w2in.sample` 0.1.1 / `dev.w2in.vn` 0.1.0 / `dev.w2in.fx` 0.1.0 |
-| トランスポート | legacy TCP `127.0.0.1:3390` |
-| ビルド | JDK 17、Gradle 8.7、AGP 8.4.2、Kotlin 1.9.23、SDK 34 |
+| 項目 | A142 | G8341 |
+| --- | --- | --- |
+| 端末 | A142（device `Pacman`、product `PacmanJPN`） | Sony G8341（device `poplar_kddi`） |
+| OS | Android 16 / API 36 | LineageOS 14 / Android 14 / API 34 |
+| 画面 | 1084 × 2412、420 dpi | 1080 × 1920、430 dpi |
+| ホスト | WingRDP Display 1.4.2 | WingRDP Display 1.3.1（既存 debug ビルド） |
+| ランタイム | `dev.w2in.reference` 0.1.0-beta.2 | 同左 |
+| パッケージ | `dev.w2in.sample` 0.1.1 | sample 0.1.1 / VN 0.1.0 / FX 0.1.0 |
+| トランスポート | legacy TCP `127.0.0.1:3390` | 同左 |
+| ビルド | JDK 17、Gradle 8.7、AGP 8.4.2、Kotlin 1.9.23、SDK 34 | 同左 |
 
 A142 は **LG WING ではない**。manufacturer/brand は端末情報で空、
 model は `A142`、device は `Pacman`、product は `PacmanJPN`。
+G8341 は Sony Xperia XZ1 相当で、LineageOS が入っている。
 端末シリアルは文書・証跡から除外している。
 
 ## 11.2 自動テスト（JVM）
@@ -31,23 +33,29 @@ model は `A142`、device は `Pacman`、product は `PacmanJPN`。
 
 - `InputLedgerTest`: 逆順解放、extended の区別、二重 down/up の冪等性
 - `ManifestParserTest`: required/optional、理由の長さ、旧配列形式、
-  developer 情報、integrity 任意、未知権限、重複、トラバーサル
+  developer 情報、integrity 任意、entry の任意配置、未知権限、重複、
+  トラバーサル
 - `PackageReaderTest`: ハッシュ不一致、不完全署名、トラバーサル、
-  integrity 未列挙、integrity 無しの未署名パッケージ
+  integrity 未列挙、integrity 無しの未署名パッケージ、ルート entry、
+  過大パッケージ、エントリ数超過、エントリサイズ超過、予約パス
 - `SessionTest`: hello 前の拒否、未宣言/未承認/剥奪の区別、
   未認可入力が transport に転送されないこと、前面/背面、
   bye による実行認可取消、保存の往復、
   **解放 → flush → stop の順序**、切断時の台帳ロールバックと `sent:0`
+- `WebOriginPolicyTest`: パッケージ別 origin、外部/非 HTTPS の拒否、
+  予約パス
 - `LegacyTcpTransportTest`: hello/config、各フレームの形、
   再接続、`flush` 後の全フレーム書き込み
 
-## 11.3 JSON Schema / パッケージ
+## 11.3 JSON Schema / パッケージ / APK
 
 ```powershell
 python tools/validate_schemas.py
+python tools/fx_model_check.py
 ```
 
-manifest、protocol の代表メッセージ、preset export の例がすべて成功。
+- manifest（sample / vn / fx）、protocol の代表メッセージ、preset export の例が成功。
+- FX モデルの作成 → エントリ設定 → W2IN/FX 書き出し → 再取込が成功。
 
 ビルド済みパッケージ:
 
@@ -60,134 +68,172 @@ manifest、protocol の代表メッセージ、preset export の例がすべて�
 APK: `app/build/outputs/apk/debug/app-debug.apk`。
 debug 署名であり、release 署名鍵は未確定。
 
-## 11.4 実機: 入力到達（Display 受信）
+## 11.4 A142: Beta.2 実機証跡
 
-以前の制御されたテスト区間（`11ddfc5` 時点のランタイム）で、
-未変更 WingRDP Display を起動し、debug のテストフックでセルフテストを
-実行した。Display の画面ログ（`captures/display-selftest-uiautomator.xml`）
-には次のイベントが記録された。
+端末のロック解除後、Display を起動し、debug APK のテストフックで
+サンプルを実行した。
 
-```
-[0:32] ● WingPad 接続（TCP）
-[0:32] KEY A sc=0x1E DOWN
-[0:32] KEY A sc=0x1E UP
-[0:32] KEY Shift(Left) sc=0x2A DOWN
-[0:32] KEY A sc=0x1E DOWN
-[0:32] KEY A sc=0x1E UP
-[0:32] KEY Shift(Left) sc=0x2A UP
-[0:32] KEY Ctrl(Left) sc=0x1D DOWN
-[0:32] KEY Alt(Left) sc=0x38 DOWN
-[0:32] KEY Del sc=0x53 DOWN
-[0:32] KEY Del sc=0x53 UP
-[0:32] KEY Alt(Left) sc=0x38 UP
-[0:32] KEY Ctrl(Left) sc=0x1D UP
-[0:32] KEY Enter sc=0x1C DOWN
-[0:32] KEY Enter sc=0x1C UP
-[0:32] MOUSE dx=24 dy=12
-[0:32] TAP left
-[0:32] BTN left DOWN
-[0:32] MOUSE dx=12 dy=12
-[0:32] BTN left UP
-[0:32] SCROLL dx=0 dy=-120
-[0:32] SCROLL dx=0 dy=120
-[0:32] UNICODE 'W' (U+0057)
-[0:32] UNICODE '2' (U+0032)
-[0:32] UNICODE 'I' (U+0049)
-[0:32] UNICODE 'N' (U+004E)
-[0:32] UNICODE cp=32
-[0:32] UNICODE 'テ' (U+30C6)
-[0:32] UNICODE 'ス' (U+30B9)
-[0:32] UNICODE 'ト' (U+30C8)
-[0:32] Disp タッチ ON
-[0:32] KEY Backspace sc=0x0E DOWN
-[0:32] KEY Backspace sc=0x0E UP  （×3）
-[0:32] BTN left DOWN
-[0:32] MOUSE dx=16 dy=16
-[0:32] BTN left UP
+```powershell
+adb shell am start -n dev.w2in.reference/.MainActivity --ez grant_all true --ez selftest true
 ```
 
-これで次を確認した。
-
-- キー down/up と同時押し（Shift + A、Ctrl + Alt + Del、Enter）
-- マウス移動（W2IN の 12,12 が Display 側で 24,12 として受信され、
-  ×2 の慣例と一致）
-- 左クリック（tap）とボタン保持 + 移動 + 解放（ドラッグ）
-- 垂直ホイール（-120 / +120）
-- Unicode（ASCII と日本語、空白）
-- Display タッチのトグル
-- 長押し repeat（Backspace ×3）と長押しドラッグ
-
-## 11.5 実機: 切断時の保持入力解放
-
-同じく以前の制御区間で、A・Shift・左ボタンを保持したまま切断する
-テストを実行した（`captures/display-disconnect-uiautomator.xml`）。
+W2IN 側:
 
 ```
-[0:38] ● WingPad 接続（TCP）
-[0:38] KEY A sc=0x1E DOWN
-[0:38] KEY Shift(Left) sc=0x2A DOWN
-[0:38] BTN left DOWN
-[0:38] KEY Shift(Left) sc=0x2A UP
-[0:38] KEY A sc=0x1E UP
-[0:38] BTN left UP
-[0:38] {"t":"disconnect"}
-[0:38] ● WingPad 切断（TCP）
+[web] session ready: proto 1 caps=display.info,input.display-touch,input.keyboard,...
+[web] self-test PASSED (session 81a9ff78)
 ```
 
-確認できたこと:
+Display 側の画面ログ（`captures/display-selftest-beta2.xml`）には、
+キー down/up、Shift+A、Ctrl+Alt+Del、Enter、マウス移動（W2IN 12,12 →
+Display 24,12）、クリック、ドラッグ、ホイール ±120、Unicode（ASCII /
+日本語 / 空白）、Display タッチ、Backspace 長押し repeat ×3、
+長押しドラッグが記録された。
+
+切断クリーンアップ（`captures/display-disconnect-beta2.xml`）:
+
+```
+[10:12] WingPad 接続（TCP）
+[10:12] KEY A sc=0x1E DOWN
+[10:12] KEY Shift(Left) sc=0x2A DOWN
+[10:12] BTN left DOWN
+[10:12] KEY Shift(Left) sc=0x2A UP
+[10:12] KEY A sc=0x1E UP
+[10:12] BTN left UP
+[10:12] WingPad 切断（TCP）
+```
 
 - 解放は**後から押した順**（Shift → A → ボタン）。
-- 解放フレームが `disconnect` より**前**に届いている。
-- `disconnect` の後に TCP が閉じている。
-- 押下が残らない（Display 側に UP が記録されている）。
+- `{"t":"disconnect"}` は最新の画面ダンプには現れなかったが、
+  W2IN 側は disconnect フレームを queue し、flush タイムアウト無しで
+  停止したと記録している。TCP 切断自体は確認できる。
+- RDP セッションへの最終注入は未検証（§11.7）。
 
-証跡は UI ダンプ `captures/display-disconnect-uiautomator.xml` を保持する。
-（画面スクリーンショットは個人情報を含み得るためリポジトリに含めない。）
+## 11.5 G8341: Beta.2 実機証跡
 
-## 11.6 現在のランタイムの再検証状況
+代替端末 G8341 に既存の WingRDP Display と W2IN debug APK をインストールし、
+同じ legacy TCP 経路で検証した。
 
-0.1.0-beta.2 は権限モデル、セッション有効性ゲート、パッケージ別 origin、
-承認 UI、鍵連続性を追加した。JVM テストとビルドは成功しているが、
-**A142 がセキュアロック状態**にあり、新しい UI フローの実機再検証は
-ロック解除待ちである。
+### 11.5.1 サンプル
 
-- `locksettings set-disabled true` は設定値を変えるが、既に表示中の
-  keyguard / bouncer は解除しなかった。
-- 端末は `AlternateBouncerView`（PIN 入力）を表示しており、
-  PIN は取得していない。
-- したがって、§11.4 / §11.5 の証跡を「現在の権限ゲートを含む証跡」と
-  して流用してはならない。
-- 実機のロック解除、または再起動の許可が得られた時点で、
-  selftest / disconnect test / VN / FX を再実行する。
+`--ez grant_all true --ez selftest true` で `self-test PASSED`。
+Display の logcat には KEY/MOUSE/TAP/BTN/SCROLL/UNICODE/display_touch が
+記録された（会話中の制御区間。保存済みの証跡は VN/FX 側）。
 
-## 11.7 ソケット / プロセス確認
+### 11.5.2 VN パッケージ
 
-以前の制御区間で確認した内容:
+`dist/vn.w2in` を承認画面から導入し、パッケージ側の
+`window.runW2inVnTest()` を debug の `eval_js` フックで実行した。
 
-- Display の `127.0.0.1:3390` が LISTEN
-  （`/proc/net/tcp6` に v4-mapped `0D3E` として表示）。
-- W2IN プロセスと Display が同時に存在し、両方向の ESTABLISHED
-  エントリを確認。
+W2IN 側:
+
+```
+[web] VN test key A down: ok
+...
+[web] VN test storage: ok
+[web] VN test PASSED
+```
+
+Display 側（`captures/g8341-vn-input.log`）:
+
+```
+KEY sc=0x1E DOWN / UP
+KEY sc=0x2A DOWN
+KEY sc=0x1E DOWN / UP
+KEY sc=0x2A UP
+MOUSE dx=20 dy=10
+TAP left
+BTN left DOWN
+MOUSE dx=10 dy=10
+BTN left UP
+SCROLL dx=0 dy=120
+UNICODE 'V' 'N' 'テ' 'ス' 'ト'
+TAP left                     ← タップジェスチャ
+BTN left DOWN                ← 420 ms 長押し
+MOUSE dx=16 dy=16
+BTN left UP
+MOUSE dx=0 dy=-90            ← フリック
+KEY sc=0x49 DOWN / UP        ← PageUp
+KEY sc=0x0E DOWN / UP ×3      ← Backspace repeat
+```
+
+### 11.5.3 FX パッケージ
+
+`dist/fx.w2in` を承認し、`window.runW2inFxTest()` を実行した。
+
+```
+[web] FX test key A down: ok
+...
+[web] FX test storage: ok
+[web] FX test PASSED
+```
+
+Display 側（`captures/g8341-fx-input2.log`）には、修飾キー同時押し、
+マウス移動、クリック、ドラッグ、ホイール、Unicode、複数エントリの
+キー（A → B）、Trackpad overlay のタップ / 移動 / 長押しドラッグ、
+Scroll overlay の `SCROLL dx=0 dy=120` が記録された。
+
+### 11.5.4 ネットワーク隔離
+
+FX パッケージの `window.runW2inNetworkProbe()` で、外部、
+`127.0.0.1:3390`、同一 origin の予約 manifest、`.w2in/` メタデータ、
+WebSocket を試した。すべてブロックされた
+（`captures/g8341-network-isolation.log`）。
+
+```
+NETWORK external: BLOCKED TypeError
+NETWORK loopback-input: BLOCKED TypeError
+NETWORK reserved-manifest: BLOCKED TypeError
+NETWORK runtime-metadata: BLOCKED TypeError
+WEBSOCKET: BLOCKED
+```
+
+### 11.5.5 origin 分離
+
+VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
+両 origin をログに出し、値は `null` だった
+（`captures/g8341-origin-isolation.log`）。
+
+```
+[web] https://p-2d7d8a492f8c9220.w2in.local
+[web] https://p-5024ac2af346301f.w2in.local
+[web] null
+```
+
+### 11.5.6 承認 UI と鍵連続性
+
+- 初回の VN 承認で「NEW key ... first approval pins it, no central CA」を確認
+  （`captures/g8341-vn-consent.xml`）。
+- 同じ鍵で更新した VN/FX では「matches pinned key ... (TOFU)」を確認
+  （`captures/g8341-vn-consent2.xml`、`captures/g8341-fx-consent3.xml`）。
+- 承認画面には package SHA-256、manifest SHA-256、署名検証結果、
+  required / optional、開発者理由、ランタイム説明、警告が表示された。
+- Permissions ダイアログで required / optional の個別変更ができることを確認
+  （`captures/g8341-permissions-dialog.xml`）。
+
+## 11.6 ソケット / プロセス確認
+
+- Display の `127.0.0.1:3390` が LISTEN。
+- W2IN プロセスと Display が同時に存在し、TCP 接続が確立。
 - Display の logcat に
   `tcp input client connected (untrusted, RDP only)` を確認。
 
-## 11.8 証跡の限界
+## 11.7 証跡の限界
 
-- Display の画面ログは、RDP セッションが無いときに
-  `formatEvent(json)` で受信イベントを表示したものである。
-  これは **Display の入力ハンドラがイベントを受理・解釈した**ことの
-  証明であり、**RDP ワイヤへ注入された**ことの証明ではない。
-- 実 RDP セッションへの E2E は未実施。ホストの Windows RDP
-  (TermService) は 3389 で待ち受けているが、既存コンソール
-  セッションを切断するため、今回の検証では使っていない。
-- 以前のセルフテストはテスト専用フックで権限ダイアログを省略している。
-  現在の版ではそのフックは debug source set にだけ存在する。
-- 実機テスト前にユーザーが手動操作した区間があるため、`logcat` を
-  クリアし、制御したテストだけを上記に採用した。
-- 現在の端末ロック設定は検証後に元へ戻す。
-- VN/FX の実機操作互換は未検証（ロック解除待ち）。
+- Display の受信ログは、**Display の入力ハンドラがイベントを受理・解釈した**
+  ことの証明であり、**RDP ワイヤへ注入された**ことの証明ではない。
+- 実 RDP セッションへの E2E は未実施。既存の RDP / コンソールセッションを
+  切断しない方針のため、専用の検証ホストまたは VM を用意する。
+- 承認・権限の実機証跡は G8341 で取得した。A142 の承認フローは
+  パッケージ導入時に同じ UI が出るところまで確認した。
+- VN/FX はパッケージ側の自己テストで操作経路を駆動している。
+  VN/FX 本体との操作感の並置比較はまだ完全ではない。
+- 権限剥奪時の保持入力解放は JVM テストで固定している。実機での
+  剥奪→入力拒否の証跡はまだ限定的。
+- `grant_all` / `selftest` / `disconnect_test` / `eval_js` は
+  debug source set 専用。release には経路が無い。
 
-## 11.9 再現手順（要約）
+## 11.8 再現手順（要約）
 
 1. `.\gradlew.bat :runtime-core:test :transport-legacy:test`
 2. `.\gradlew.bat :tools:run --args="build packages/sample dist/sample.w2in --key tools/keys/dev.w2in.sample.private --key-id dev.w2in.sample"`
@@ -195,21 +241,26 @@ debug 署名であり、release 署名鍵は未確定。
 4. `.\gradlew.bat :app:assembleDebug`
 5. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 6. Display を起動 → W2IN を起動
-7. debug APK のみ: セルフテスト / 切断テストを intent extra で実行
-8. Display のログを `uiautomator dump` で取得し、上記の行を確認
+7. debug APK のみ: `grant_all` / `selftest` / `disconnect_test` /
+   `eval_js` の intent extra を利用
+8. Display の logcat または画面ログで受信イベントを確認
 
-## 11.10 判定
+## 11.9 判定
 
 | 受入項目 | 判定 | 根拠 |
 | --- | --- | --- |
-| 未変更 WingRDP が W2IN を TCP 入力として認識 | 合格（以前の版） | `WingPad 接続（TCP）`、hello 受理 |
-| 実際の入力到達 | 合格（Display ハンドラまで、以前の版） | §11.4 |
-| キー down/up | 合格（以前の版） | §11.4 |
-| 同時押し | 合格（以前の版） | Shift+A、Ctrl+Alt+Del |
-| 長押し | 合格（以前の版） | Backspace ×3、長押しドラッグ |
-| マウス移動/ボタン/スクロール | 合格（以前の版） | §11.4 |
-| 切断 + 保持入力の解放 | 合格（以前の版） | §11.5 |
-| 権限ゲート・承認 UI | JVM テスト合格、実機再検証待ち | §11.6 |
-| VN/FX 参照パッケージ | ビルド・スキーマ合格、実機検証待ち | §11.3 |
-| RDP セッションへの最終注入 | **未検証** | §11.8 |
+| 未変更 WingRDP が W2IN を TCP 入力として認識 | 合格 | `WingPad 接続（TCP）`、hello 受理 |
+| 実際の入力到達 | 合格（Display ハンドラまで） | §11.4, §11.5 |
+| キー down/up | 合格 | A142 / G8341 |
+| 同時押し | 合格 | Shift+A、Ctrl+Alt、Ctrl+Alt+Del |
+| 長押し | 合格 | Backspace repeat、長押しドラッグ |
+| マウス移動/ボタン/スクロール | 合格 | A142 / G8341 |
+| 切断 + 保持入力の解放 | 合格（disconnect フレームの表示は要確認） | §11.4 |
+| 権限ゲート・承認 UI | 合格 | §11.5.6 |
+| 鍵連続性（TOFU） | 合格 | §11.5.6 |
+| origin 分離 | 合格 | §11.5.5 |
+| ネットワーク遮断 | 合格 | §11.5.4 |
+| VN 参照パッケージ | 合格（パッケージ自己テスト + Display 受信） | §11.5.2 |
+| FX 参照パッケージ | 合格（パッケージ自己テスト + Display 受信） | §11.5.3 |
+| RDP セッションへの最終注入 | **未検証** | §11.7 |
 | インストール可能 APK | 合格 | `app/build/outputs/apk/debug/app-debug.apk` |

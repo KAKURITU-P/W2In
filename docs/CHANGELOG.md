@@ -27,6 +27,11 @@
 - `packages/fx/` と `dist/fx.w2in`。`fx-model.js` は Creator 再利用可能。
 - `docs/12-vn-fx-ports.md`。
 - debug/release source set の `TestHooks`。release にはテスト用 intent 経路が無い。
+- debug 専用の `eval_js` フック（VN/FX のパッケージ自己テスト起動用）。
+- VN/FX のパッケージ自己テスト（キー、修飾キー、ポインタ、ホイール、
+  テキスト、保存、ジェスチャ、FX グリッド/overlay）。
+- G8341 実機で VN/FX の入力到達、origin 分離、ネットワーク遮断、
+  承認 UI、鍵の TOFU 連続性を確認。
 
 ### Changed
 

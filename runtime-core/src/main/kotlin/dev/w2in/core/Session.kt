@@ -232,7 +232,9 @@ class W2inSession(
         active = false
         webReady = false
         releaseAll(reason)
-        transport.flush(1000)
+        if (!transport.flush(1000)) {
+            listener.onLog("warn", "timed out flushing held input before stop")
+        }
         transport.stop()
         listener.onLog("info", "session stopped: $reason")
     }
@@ -537,7 +539,9 @@ class W2inSession(
             "session.disconnect" -> {
                 requirePermission(W2inPermission.SESSION_DISCONNECT)
                 releaseAll("session.disconnect")
-                transport.send(InputEvent.Disconnect)
+                if (!transport.send(InputEvent.Disconnect)) {
+                    listener.onLog("warn", "disconnect frame was not queued")
+                }
                 // stop() flushes the release + disconnect frames before closing.
                 stop("session.disconnect")
             }

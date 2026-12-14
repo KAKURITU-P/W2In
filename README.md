@@ -31,12 +31,13 @@ based on implementation findings.
 | Legacy TCP adapter | Implemented against unmodified WingRDP 1.4.2 |
 | Reference packages | `sample`, `vn`, `fx` sources under `packages/` |
 | APK `WingRDPad-W2IN` | Built; `app/build/outputs/apk/debug/app-debug.apk` |
-| Actual input delivery | Verified earlier in unmodified WingRDP Display log; see `docs/11-verification.md` |
+| Actual input delivery | Verified in unmodified WingRDP Display log on A142 and G8341; see `docs/11-verification.md` |
 | RDP session injection | **Not** end-to-end tested; Display receipt is the Beta evidence |
-| Device | A142 (Android 16 / API 36), 1084x2412, 420 dpi |
+| Devices | A142 (Android 16 / API 36) and Sony G8341 (LineageOS 14 / API 34) |
 
 The A142 test device is **not** an LG WING. It reports model `A142`, device
-codename `Pacman`, and Android 16 (API 36).
+codename `Pacman`, and Android 16 (API 36). A Sony G8341 (`poplar_kddi`)
+running LineageOS 14 / Android 14 (API 34) was used as a second device.
 
 ## Repository layout
 

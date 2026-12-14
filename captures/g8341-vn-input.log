@@ -1,0 +1,38 @@
+
+12-14 10:31:53.672 V/WindowManager( 1892):         {WCT{RemoteToken{5b2481d Task{47c6b8 #2010 type=standard A=10260:com
+.wingrdp.main}}} m=TO_BACK f=NONE leash=Surface(name=Task=2010)/@0xc859ac7 sb=Rect(0, 0 - 1080, 1920) eb=Rect(0, 0 - 10
+80, 1920) d=0}
+12-14 10:31:54.104 I/AppsFilter( 1892): interaction: PackageSetting{61916bd dev.w2in.reference/10261} -> PackageSetting
+{5a0b719 com.wingrdp.main/10260} BLOCKED
+12-14 10:31:55.030 I/WingRDP (16941): tcp input client connected (untrusted, RDP only)
+12-14 10:31:55.033 D/WingRDP (16941): 笳・WingPad 謗･邯・
+12-14 10:31:56.605 D/WingRDP (16941): KEY sc=0x1E DOWN
+12-14 10:31:56.710 D/WingRDP (16941): KEY sc=0x1E UP
+12-14 10:31:56.714 D/WingRDP (16941): KEY sc=0x2A DOWN
+12-14 10:31:56.718 D/WingRDP (16941): KEY sc=0x1E DOWN
+12-14 10:31:56.721 D/WingRDP (16941): KEY sc=0x1E UP
+12-14 10:31:56.724 D/WingRDP (16941): KEY sc=0x2A UP
+12-14 10:31:56.727 D/WingRDP (16941): MOUSE dx=20 dy=10
+12-14 10:31:56.739 D/WingRDP (16941): TAP left
+12-14 10:31:56.742 D/WingRDP (16941): BTN left DOWN
+12-14 10:31:56.745 D/WingRDP (16941): MOUSE dx=10 dy=10
+12-14 10:31:56.750 D/WingRDP (16941): BTN left UP
+12-14 10:31:56.754 D/WingRDP (16941): SCROLL dx=0 dy=120
+12-14 10:31:56.757 D/WingRDP (16941): {"t":"unicode","cp":86}
+12-14 10:31:56.760 D/WingRDP (16941): {"t":"unicode","cp":78}
+12-14 10:31:56.763 D/WingRDP (16941): {"t":"unicode","cp":12486}
+12-14 10:31:56.767 D/WingRDP (16941): {"t":"unicode","cp":12473}
+12-14 10:31:56.770 D/WingRDP (16941): {"t":"unicode","cp":12488}
+12-14 10:31:56.854 D/WingRDP (16941): TAP left
+12-14 10:31:57.409 D/WingRDP (16941): BTN left DOWN
+12-14 10:31:57.470 D/WingRDP (16941): MOUSE dx=16 dy=16
+12-14 10:31:57.474 D/WingRDP (16941): BTN left UP
+12-14 10:31:57.603 D/WingRDP (16941): MOUSE dx=0 dy=-90
+12-14 10:31:57.608 D/WingRDP (16941): KEY sc=0x49 DOWN
+12-14 10:31:57.613 D/WingRDP (16941): KEY sc=0x49 UP
+12-14 10:31:57.739 D/WingRDP (16941): KEY sc=0x0E DOWN
+12-14 10:31:57.744 D/WingRDP (16941): KEY sc=0x0E UP
+12-14 10:31:58.232 D/WingRDP (16941): KEY sc=0x0E DOWN
+12-14 10:31:58.244 D/WingRDP (16941): KEY sc=0x0E UP
+12-14 10:31:58.273 D/WingRDP (16941): KEY sc=0x0E DOWN
+12-14 10:31:58.277 D/WingRDP (16941): KEY sc=0x0E UP

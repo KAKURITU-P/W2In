@@ -9,7 +9,8 @@ internal object TestHooks {
         val grantAll = intent.getBooleanExtra("grant_all", false)
         val selfTest = intent.getBooleanExtra("selftest", false)
         val disconnectTest = intent.getBooleanExtra("disconnect_test", false)
-        if (!grantAll && !selfTest && !disconnectTest) return null
-        return TestRequest(grantAll, selfTest, disconnectTest)
+        val evalJs = intent.getStringExtra("eval_js")?.takeIf { it.isNotBlank() }?.take(4096)
+        if (!grantAll && !selfTest && !disconnectTest && evalJs == null) return null
+        return TestRequest(grantAll, selfTest, disconnectTest, evalJs)
     }
 }

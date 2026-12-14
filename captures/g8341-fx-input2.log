@@ -1,0 +1,36 @@
+
+12-14 10:34:00.830 V/WindowManager( 1892):         {WCT{RemoteToken{5b2481d Task{47c6b8 #2010 type=standard A=10260:com
+.wingrdp.main}}} m=TO_BACK f=NONE leash=Surface(name=Task=2010)/@0xc859ac7 sb=Rect(0, 0 - 1080, 1920) eb=Rect(0, 0 - 10
+80, 1920) d=0}
+12-14 10:34:01.235 I/AppsFilter( 1892): interaction: PackageSetting{e696462 dev.w2in.reference/10261} -> PackageSetting
+{5a0b719 com.wingrdp.main/10260} BLOCKED
+12-14 10:34:02.250 I/WingRDP (16941): tcp input client connected (untrusted, RDP only)
+12-14 10:34:02.254 D/WingRDP (16941): 笳・WingPad 謗･邯・
+12-14 10:34:03.902 D/WingRDP (16941): KEY sc=0x1E DOWN
+12-14 10:34:04.007 D/WingRDP (16941): KEY sc=0x1E UP
+12-14 10:34:04.011 D/WingRDP (16941): KEY sc=0x1D DOWN
+12-14 10:34:04.015 D/WingRDP (16941): KEY sc=0x1E DOWN
+12-14 10:34:04.018 D/WingRDP (16941): KEY sc=0x1E UP
+12-14 10:34:04.021 D/WingRDP (16941): KEY sc=0x1D UP
+12-14 10:34:04.029 D/WingRDP (16941): MOUSE dx=20 dy=10
+12-14 10:34:04.032 D/WingRDP (16941): TAP left
+12-14 10:34:04.035 D/WingRDP (16941): BTN left DOWN
+12-14 10:34:04.038 D/WingRDP (16941): MOUSE dx=10 dy=10
+12-14 10:34:04.041 D/WingRDP (16941): BTN left UP
+12-14 10:34:04.045 D/WingRDP (16941): SCROLL dx=0 dy=120
+12-14 10:34:04.048 D/WingRDP (16941): {"t":"unicode","cp":70}
+12-14 10:34:04.050 D/WingRDP (16941): {"t":"unicode","cp":88}
+12-14 10:34:04.053 D/WingRDP (16941): {"t":"unicode","cp":12486}
+12-14 10:34:04.056 D/WingRDP (16941): {"t":"unicode","cp":12473}
+12-14 10:34:04.059 D/WingRDP (16941): {"t":"unicode","cp":12488}
+12-14 10:34:04.078 D/WingRDP (16941): KEY sc=0x1E DOWN
+12-14 10:34:04.081 D/WingRDP (16941): KEY sc=0x1E UP
+12-14 10:34:04.084 D/WingRDP (16941): KEY sc=0x30 DOWN
+12-14 10:34:04.088 D/WingRDP (16941): KEY sc=0x30 UP
+12-14 10:34:04.090 D/WingRDP (16941): TAP left
+12-14 10:34:04.219 D/WingRDP (16941): MOUSE dx=20 dy=12
+12-14 10:34:04.225 D/WingRDP (16941): TAP left
+12-14 10:34:04.847 D/WingRDP (16941): BTN left DOWN
+12-14 10:34:04.866 D/WingRDP (16941): MOUSE dx=16 dy=16
+12-14 10:34:04.871 D/WingRDP (16941): BTN left UP
+12-14 10:34:05.002 D/WingRDP (16941): SCROLL dx=0 dy=120

@@ -42,6 +42,7 @@ internal data class TestRequest(
     val grantAll: Boolean,
     val selfTest: Boolean,
     val disconnectTest: Boolean,
+    val evalJs: String? = null,
 )
 
 class MainActivity : Activity() {
@@ -68,6 +69,7 @@ class MainActivity : Activity() {
 
     private var selfTestRequested = false
     private var disconnectTestRequested = false
+    private var evalJsRequested: String? = null
     private var pageReady = false
     private var pendingImport: Uri? = null
 
@@ -90,6 +92,7 @@ class MainActivity : Activity() {
             if (test.grantAll) grantAllForTest()
             selfTestRequested = test.selfTest
             disconnectTestRequested = test.disconnectTest
+            evalJsRequested = test.evalJs
         }
 
         val view = intent?.data
@@ -323,6 +326,10 @@ class MainActivity : Activity() {
             }
             if (disconnectTestRequested) {
                 window.decorView.postDelayed({ runDisconnectTest() }, 1200)
+            }
+            evalJsRequested?.let { script ->
+                appendLog("warn", "debug eval requested (${script.length} chars)")
+                window.decorView.postDelayed({ runtime.evaluate(script) }, 1200)
             }
         }
         appendLog(

@@ -46,6 +46,10 @@
     return (window.performance && performance.now) ? performance.now() : Date.now();
   }
 
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
   function log(line, isError) {
     var text = String(line);
     logLines.push(text);
@@ -625,6 +629,107 @@
       showGesture('preset import failed', 900);
     }
   });
+
+  // ---------- reference self-test ----------
+
+  function dispatchPointer(target, type, id, x, y) {
+    target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: id,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: x,
+      clientY: y
+    }));
+  }
+
+  async function vnSelfTest() {
+    var failures = [];
+    function check(name, ack) {
+      if (ack && ack.ok === false) {
+        failures.push(name + '=' + (ack.error && ack.error.code));
+        log('VN test ' + name + ': FAIL', true);
+      } else {
+        log('VN test ' + name + ': ok');
+      }
+    }
+
+    try {
+      var retries = 0;
+      while (W2IN.transport !== 'connected' && retries++ < 20) await sleep(500);
+      if (W2IN.transport !== 'connected') {
+        log('VN test aborted: TCP is not connected', true);
+        return;
+      }
+
+      check('key A down', W2IN.key.down('A'));
+      await sleep(100);
+      check('key A up', W2IN.key.up('A'));
+      check('shift down', W2IN.key.down('SHIFT'));
+      check('A with shift', W2IN.key.down('A'));
+      check('A up', W2IN.key.up('A'));
+      check('shift up', W2IN.key.up('SHIFT'));
+      check('pointer move', W2IN.pointer.move(20, 10));
+      check('left click', W2IN.pointer.click('left'));
+      check('drag down', W2IN.pointer.button('left', true));
+      check('drag move', W2IN.pointer.move(10, 10));
+      check('drag up', W2IN.pointer.button('left', false));
+      check('wheel', W2IN.pointer.scroll(0, 120));
+      check('text', W2IN.text('VNテスト'));
+
+      try {
+        await W2IN.storage.set('vn.selftest', 'ok');
+        var value = await W2IN.storage.get('vn.selftest');
+        if (value !== 'ok') failures.push('storage=' + value);
+        log('VN test storage: ' + (value === 'ok' ? 'ok' : 'FAIL'), value !== 'ok');
+      } catch (error) {
+        failures.push('storage=' + error.message);
+        log('VN test storage: FAIL ' + error.message, true);
+      }
+
+      var rect = pad.getBoundingClientRect();
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      // Tap gesture.
+      dispatchPointer(pad, 'pointerdown', 9101, cx, cy);
+      await sleep(60);
+      dispatchPointer(pad, 'pointerup', 9101, cx, cy);
+      await sleep(120);
+      // 420 ms hold then drag.
+      dispatchPointer(pad, 'pointerdown', 9102, cx, cy);
+      await sleep(480);
+      dispatchPointer(pad, 'pointermove', 9102, cx + 16, cy + 16);
+      dispatchPointer(pad, 'pointerup', 9102, cx + 16, cy + 16);
+      await sleep(120);
+      // Flick up.
+      dispatchPointer(pad, 'pointerdown', 9103, cx, cy + 40);
+      dispatchPointer(pad, 'pointermove', 9103, cx, cy - 50);
+      dispatchPointer(pad, 'pointerup', 9103, cx, cy - 50);
+      await sleep(120);
+      // Key repeat.
+      var repeatButton = document.querySelector('[data-repeat]');
+      if (repeatButton) {
+        var repeatRect = repeatButton.getBoundingClientRect();
+        dispatchPointer(repeatButton, 'pointerdown', 9104,
+          repeatRect.left + repeatRect.width / 2, repeatRect.top + repeatRect.height / 2);
+        await sleep(560);
+        dispatchPointer(repeatButton, 'pointerup', 9104,
+          repeatRect.left + repeatRect.width / 2, repeatRect.top + repeatRect.height / 2);
+      }
+
+      W2IN.releaseAll();
+      clearMods();
+      releaseLeft();
+      stopSingle();
+      log(failures.length ? 'VN test FAILED: ' + failures.join(', ') : 'VN test PASSED',
+        failures.length > 0);
+    } catch (error) {
+      log('VN test crashed: ' + (error && error.message ? error.message : error), true);
+    }
+  }
+
+  window.runW2inVnTest = vnSelfTest;
 
   // ---------- session actions ----------
 

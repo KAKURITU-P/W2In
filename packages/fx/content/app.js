@@ -560,6 +560,149 @@
     });
   }
 
+  // ---------- reference self-test ----------
+
+  function dispatchPointer(target, type, id, x, y) {
+    target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: id,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: x,
+      clientY: y
+    }));
+  }
+
+  async function fxSelfTest() {
+    var failures = [];
+    function check(name, ack) {
+      if (ack && ack.ok === false) {
+        failures.push(name + '=' + (ack.error && ack.error.code));
+        log('FX test ' + name + ': FAIL', true);
+      } else {
+        log('FX test ' + name + ': ok');
+      }
+    }
+
+    try {
+      var retries = 0;
+      while (W2IN.transport !== 'connected' && retries++ < 20) await sleep(500);
+      if (W2IN.transport !== 'connected') {
+        log('FX test aborted: TCP is not connected', true);
+        return;
+      }
+
+      check('key A down', W2IN.key.down('A'));
+      await sleep(100);
+      check('key A up', W2IN.key.up('A'));
+      check('ctrl down', W2IN.key.down('CTRL'));
+      check('A with ctrl', W2IN.key.down('A'));
+      check('A up', W2IN.key.up('A'));
+      check('ctrl up', W2IN.key.up('CTRL'));
+      check('pointer move', W2IN.pointer.move(20, 10));
+      check('left click', W2IN.pointer.click('left'));
+      check('drag down', W2IN.pointer.button('left', true));
+      check('drag move', W2IN.pointer.move(10, 10));
+      check('drag up', W2IN.pointer.button('left', false));
+      check('wheel', W2IN.pointer.scroll(0, 120));
+      check('text', W2IN.text('FXテスト'));
+
+      try {
+        await W2IN.storage.set('fx.selftest', 'ok');
+        var value = await W2IN.storage.get('fx.selftest');
+        if (value !== 'ok') failures.push('storage=' + value);
+        log('FX test storage: ' + (value === 'ok' ? 'ok' : 'FAIL'), value !== 'ok');
+      } catch (error) {
+        failures.push('storage=' + error.message);
+        log('FX test storage: FAIL ' + error.message, true);
+      }
+
+      // Exercise the package's own grid model and entry dispatch.
+      MODEL.setEntry(state, 2, 0, 0, { type: 'key', code: 'A', label: 'A' });
+      MODEL.setEntry(state, 2, 0, 1, { type: 'key', code: 'B', label: 'B' });
+      if (!MODEL.buttonAt(state, 2, 0) || MODEL.buttonAt(state, 2, 0).entries.length !== 2) {
+        failures.push('grid-model');
+      }
+      executeEntry(2, 0, 0);
+      executeEntry(2, 0, 1);
+
+      // Exercise the trackpad overlay in both modes.
+      setMode('trackpad');
+      var rect = overlay.getBoundingClientRect();
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      dispatchPointer(overlay, 'pointerdown', 9201, cx, cy);
+      dispatchPointer(overlay, 'pointerup', 9201, cx, cy);
+      await sleep(120);
+      dispatchPointer(overlay, 'pointerdown', 9202, cx, cy);
+      dispatchPointer(overlay, 'pointermove', 9202, cx + 20, cy + 12);
+      dispatchPointer(overlay, 'pointerup', 9202, cx + 20, cy + 12);
+      await sleep(120);
+      dispatchPointer(overlay, 'pointerdown', 9203, cx, cy);
+      await sleep(520);
+      dispatchPointer(overlay, 'pointermove', 9203, cx + 16, cy + 16);
+      dispatchPointer(overlay, 'pointerup', 9203, cx + 16, cy + 16);
+      await sleep(120);
+      setMode('scroll');
+      dispatchPointer(overlay, 'pointerdown', 9204, cx, cy);
+      dispatchPointer(overlay, 'pointermove', 9204, cx, cy + 80);
+      dispatchPointer(overlay, 'pointerup', 9204, cx, cy + 80);
+      await sleep(120);
+      setMode(null);
+
+      W2IN.releaseAll();
+      clearMods();
+      releaseLeft();
+      log(failures.length ? 'FX test FAILED: ' + failures.join(', ') : 'FX test PASSED',
+        failures.length > 0);
+    } catch (error) {
+      log('FX test crashed: ' + (error && error.message ? error.message : error), true);
+    }
+  }
+
+  window.runW2inFxTest = fxSelfTest;
+
+  async function networkProbe() {
+    var targets = [
+      { name: 'external', url: 'https://example.com/' },
+      { name: 'loopback-input', url: 'http://127.0.0.1:3390/' },
+      { name: 'reserved-manifest', url: location.origin + '/manifest.json' },
+      { name: 'runtime-metadata', url: location.origin + '/.w2in/manifest.json' }
+    ];
+    for (var i = 0; i < targets.length; i++) {
+      try {
+        await fetch(targets[i].url, { mode: 'no-cors', cache: 'no-store' });
+        log('NETWORK ' + targets[i].name + ': FULFILLED');
+      } catch (error) {
+        log('NETWORK ' + targets[i].name + ': BLOCKED ' + (error && error.name));
+      }
+    }
+    await new Promise(function (resolve) {
+      var socket;
+      try {
+        socket = new WebSocket('ws://127.0.0.1:3390/');
+      } catch (error) {
+        log('WEBSOCKET: BLOCKED ' + (error && error.name));
+        resolve();
+        return;
+      }
+      var done = false;
+      function finish(text) {
+        if (done) return;
+        done = true;
+        log(text);
+        try { socket.close(); } catch (_) {}
+        resolve();
+      }
+      socket.onopen = function () { finish('WEBSOCKET: OPENED'); };
+      socket.onerror = function () { finish('WEBSOCKET: BLOCKED'); };
+      setTimeout(function () { finish('WEBSOCKET: TIMEOUT'); }, 1500);
+    });
+  }
+
+  window.runW2inNetworkProbe = networkProbe;
+
   // ---------- text and session ----------
 
   document.getElementById('send-text').addEventListener('click', function () {
