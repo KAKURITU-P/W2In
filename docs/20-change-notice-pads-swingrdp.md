@@ -31,6 +31,17 @@ Status: informational; no changes required in the recipient repositories.
 - No W2IN-specific Android Back requirement is imposed on the specification;
   Back-driven management is a W2IN Box product behaviour.
 
+## Package update notice
+
+- Runtime Core now has SemVer comparison and update/trust classification
+  (`docs/21-package-updates.md`).
+- Package ID is logical identity; signer fingerprint or unsigned install ID is
+  trust identity; package hash is content identity.
+- Signer change, signature removal and downgrade must not be treated as normal
+  updates.
+- Full PackageStore switching and Box update UI are not implemented yet.
+- W2In-Pads and SWingRDP need no change for the comparison logic.
+
 ## Compatibility
 
 No package IDs, signing keys, Application IDs, or published Releases are
