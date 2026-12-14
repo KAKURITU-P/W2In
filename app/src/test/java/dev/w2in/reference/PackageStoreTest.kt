@@ -344,6 +344,24 @@ class PackageStoreTest {
     }
 
     @Test
+    fun legacyMultipleVersionsFollowActiveAndKeepOthersRetained() {
+        val v1 = installNew(TestPackages.unsigned(version = "1.0.0"))
+        val v2 = update(TestPackages.unsigned(version = "1.1.0"), v1)
+        // Simulate an old Box that had no per-identity current reference.
+        prefs.put(emptyMap(), setOf(currentKey(v1)))
+        prefs.put(mapOf("active" to v1.directory.absolutePath))
+
+        val visible = store.list().single()
+
+        assertEquals(v1.directory.absolutePath, visible.directory.absolutePath)
+        assertEquals(v1.directory.absolutePath, prefs.values[currentKey(v1)])
+        assertEquals(
+            listOf(v2.directory.absolutePath),
+            store.retainedVersions().map { it.directory.absolutePath },
+        )
+    }
+
+    @Test
     fun ambiguousUnsignedTargetsRequireSelection() {
         val first = installNew(TestPackages.unsigned())
         val second = installNew(TestPackages.unsigned())

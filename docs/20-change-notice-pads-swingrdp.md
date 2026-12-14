@@ -33,14 +33,24 @@ Status: informational; no changes required in the recipient repositories.
 
 ## Package update notice
 
-- Runtime Core now has SemVer comparison and update/trust classification
-  (`docs/21-package-updates.md`).
+- Runtime Core has SemVer comparison, update/trust classification, permission
+  diffs and data-inheritance decisions (`PackageUpdate`,
+  `docs/21-package-updates.md`).
 - Package ID is logical identity; signer fingerprint or unsigned install ID is
-  trust identity; package hash is content identity.
-- Signer change, signature removal and downgrade must not be treated as normal
-  updates.
-- Full PackageStore switching and Box update UI are not implemented yet.
-- W2In-Pads and SWingRDP need no change for the comparison logic.
+  trust identity; package hash is content identity. The Box keeps a separate
+  current-version reference per trust identity.
+- Signer change, signature removal, unsigned-to-signed and downgrade are not
+  normal updates. They require a new approval and do not inherit WebView origin
+  or approvals. Saved-data migration is a separate approval and copies only
+  W2IN private storage; WebView localStorage / IndexedDB must be exported and
+  imported by the Input itself.
+- Packages should keep `manifest.version` valid SemVer and use the same
+  `installId`-independent storage API; normal same-identity updates keep their
+  storage namespace.
+- W2In-Pads and SWingRDP need no code change for the comparison logic. A
+  runtime that embeds W2IN should call `PackageUpdate.assess` and keep its own
+  current-version references rather than re-selecting the highest version on
+  every list.
 
 ## Compatibility
 

@@ -184,7 +184,11 @@ files, target identity, and clipboard data are not included.
 - Keep the old package until the new one is approved.
 - Update failure restores the previous package.
 
-Current TOFU pinning is a foundation, not the complete model.
+Current state (see `docs/21-package-updates.md`): same-identity in-place
+updates, per-identity current references, trust-change classification,
+explicit rollback and retained-version management are implemented in W2IN Box.
+Key-rotation documents signed by the old key are still a proposal; the current
+model requires explicit re-approval on a key change.
 
 ## 19.13 User data independence
 
