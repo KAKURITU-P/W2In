@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -39,8 +39,8 @@ android {
         applicationId = "dev.w2in.reference"
         minSdk = 28
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.1.0-beta.7"
+        versionCode = 10
+        versionName = "0.1.0-beta.8"
     }
 
     buildFeatures {
