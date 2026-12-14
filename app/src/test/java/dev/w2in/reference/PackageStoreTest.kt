@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.util.Properties
 
@@ -173,6 +174,44 @@ class PackageStoreTest {
     }
 
     @Test
+    fun commitRejectsTamperedStagedContent() {
+        val v1 = installNew(TestPackages.unsigned(version = "1.0.0"))
+        val prepared = store.prepare(
+            TestPackages.unsigned(version = "1.1.0"),
+            "test",
+            v1.installId,
+        )
+        // Metadata still describes the approved package; the actual bytes differ.
+        File(prepared.next.directory, "index.html").writeText("<html>tampered</html>")
+
+        assertThrows(IOException::class.java) { store.commit(prepared) }
+
+        assertEquals(v1.directory.absolutePath, store.list().single().directory.absolutePath)
+        assertEquals(1, store.listAll().size)
+    }
+
+    @Test
+    fun commitRejectsTamperedStagedManifest() {
+        val prepared = store.prepare(TestPackages.unsigned())
+        val manifest = File(File(prepared.next.directory, ".w2in"), "manifest.json")
+        manifest.writeText(manifest.readText().replace("Test Input", "Other Input"))
+
+        assertThrows(IOException::class.java) { store.commit(prepared) }
+
+        assertTrue(store.listAll().isEmpty())
+    }
+
+    @Test
+    fun commitRejectsUnexpectedStagedFile() {
+        val prepared = store.prepare(TestPackages.unsigned())
+        File(prepared.next.directory, "extra.js").writeText("extra")
+
+        assertThrows(IOException::class.java) { store.commit(prepared) }
+
+        assertTrue(store.listAll().isEmpty())
+    }
+
+    @Test
     fun cancelDiscardsStagingWithoutChangingState() {
         val v1 = installNew(TestPackages.unsigned(version = "1.0.0"))
         val prepared = store.prepare(
@@ -244,30 +283,63 @@ class PackageStoreTest {
 
     @Test
     fun recoveryCompletesSwitchAfterReferenceWasWritten() {
-        val v1 = installNew(TestPackages.unsigned())
-        val next = File(File(root, v1.identity.id), "next").apply { mkdirs() }
-        File(next, "index.html").writeText("<html></html>")
-        prefs.put(
-            mapOf(
-                currentKey(v1) to next.absolutePath,
-                "active" to v1.directory.absolutePath,
-            ),
+        val v1 = installNew(TestPackages.unsigned(version = "1.0.0"))
+        val v2 = update(TestPackages.unsigned(version = "1.1.0"), v1)
+        // Simulate a crash after the reference switch but before the journal cleanup.
+        prefs.put(mapOf(currentKey(v1) to v2.directory.absolutePath, "active" to v1.directory.absolutePath))
+        writeJournal(
+            currentKey(v1),
+            v2.directory,
+            manifestSha256 = v2.identity.manifestSha256,
+            oldPath = v1.directory.absolutePath,
         )
-        writeJournal(currentKey(v1), next)
 
         val result = store.recover()
 
-        assertEquals(listOf(next.absolutePath), result.completed)
-        assertEquals(next.absolutePath, prefs.values["active"])
-        assertTrue(next.exists())
+        assertEquals(listOf(v2.directory.absolutePath), result.completed)
+        assertEquals(v2.directory.absolutePath, prefs.values["active"])
+        assertEquals(v2.directory.absolutePath, prefs.values[currentKey(v1)])
+        assertTrue(v2.directory.exists())
     }
 
-    private fun writeJournal(currentKey: String, newPath: File) {
+    @Test
+    fun recoveryRollsBackCompletedButUnreadableVersion() {
+        val v1 = installNew(TestPackages.unsigned())
+        val orphan = File(File(root, v1.identity.id), "orphan").apply { mkdirs() }
+        prefs.put(
+            mapOf(
+                currentKey(v1) to orphan.absolutePath,
+                "active" to orphan.absolutePath,
+            ),
+        )
+        writeJournal(
+            currentKey(v1),
+            orphan,
+            manifestSha256 = "deadbeef",
+            oldPath = v1.directory.absolutePath,
+        )
+
+        val result = store.recover()
+
+        assertEquals(listOf(orphan.absolutePath), result.rolledBack)
+        assertEquals(v1.directory.absolutePath, prefs.values[currentKey(v1)])
+        assertEquals(v1.directory.absolutePath, prefs.values["active"])
+        assertFalse(orphan.exists())
+    }
+
+    private fun writeJournal(
+        currentKey: String,
+        newPath: File,
+        manifestSha256: String = "",
+        oldPath: String = "",
+    ) {
         val pending = File(root, ".pending").apply { mkdirs() }
         val journal = File(pending, "test.properties")
         Properties().apply {
             setProperty("currentKey", currentKey)
             setProperty("newPath", newPath.absolutePath)
+            setProperty("oldPath", oldPath)
+            setProperty("manifestSha256", manifestSha256)
             setProperty("activate", "true")
         }.store(journal.outputStream(), null)
     }

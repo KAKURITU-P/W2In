@@ -91,12 +91,16 @@ any classification happens.
 4. After approval the old session is stopped, held input is released, and
    pending document requests are invalidated.
 5. A journal is written to `.pending/`, the staging directory is renamed to its
-   final path, and the package is read back and hash-checked.
+   final path, and the extracted directory is re-hashed file by file against
+   the content `PackageReader` validated (and against the manifest's declared
+   integrity when present). Stored hash metadata alone is not trusted. The
+   install ID is checked as well.
 6. The current version and active Input references are switched in one atomic
    preference write.
 7. The journal is removed. On the next start, an interrupted journal is either
-   completed (if the reference was already switched) or rolled back (the new
-   directory is removed and the old references remain).
+   completed (if the reference was already switched and the extracted package
+   still verifies) or rolled back (the new directory is removed and the old
+   references remain).
 8. Leftover staging directories are removed on start because approval cannot
    survive a restart.
 

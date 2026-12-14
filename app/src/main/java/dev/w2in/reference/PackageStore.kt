@@ -101,6 +101,10 @@ class PackageStore internal constructor(
         val assessment: PackageUpdateAssessment,
         val plannedInstallId: String,
         val source: String?,
+        /** Manifest bytes hash of the approved package. */
+        internal val manifestSha256: String,
+        /** Per-file hashes of the approved package content. */
+        internal val contentSha256: Map<String, String>,
     ) {
         val stagingDirectory: File get() = next.directory
     }
@@ -161,7 +165,15 @@ class PackageStore internal constructor(
             target?.descriptor,
             descriptorOf(loaded, plannedInstallId),
         )
-        return Prepared(next, target, assessment, plannedInstallId, source)
+        return Prepared(
+            next = next,
+            target = target,
+            assessment = assessment,
+            plannedInstallId = plannedInstallId,
+            source = source,
+            manifestSha256 = loaded.manifestSha256,
+            contentSha256 = loaded.files.mapValues { dev.w2in.core.sha256Hex(it.value) },
+        )
     }
 
     private fun selectTarget(
@@ -272,7 +284,7 @@ class PackageStore internal constructor(
         }
 
         val target = finalDirectory(next)
-        val journal = writeJournal(currentKey, target, oldCurrent)
+        val journal = writeJournal(currentKey, target, oldCurrent, prepared.manifestSha256)
         try {
             target.parentFile?.mkdirs()
             if (target.exists()) throw IOException("update target already exists: ${target.name}")
@@ -281,9 +293,7 @@ class PackageStore internal constructor(
             }
             val installed = readInstalled(target)
                 ?: throw IOException("updated package cannot be read back")
-            check(installed.identity.packageSha256 == next.identity.packageSha256) {
-                "updated package hash mismatch"
-            }
+            verifyExtracted(target, prepared)
             check(installed.installId == next.installId) { "updated install id mismatch" }
             prefs.put(
                 mapOf(
@@ -320,10 +330,49 @@ class PackageStore internal constructor(
         return candidate
     }
 
+    /**
+     * Re-hashes the actual extracted files after the rename. The stored
+     * package.sha256 metadata alone would also match a truncated or modified
+     * extraction, so every content file is checked against the bytes that
+     * PackageReader validated before approval.
+     */
+    private fun verifyExtracted(directory: File, prepared: Prepared) {
+        val manifestFile = metadata(directory, "manifest.json")
+        val manifestBytes = manifestFile.readBytes()
+        if (dev.w2in.core.sha256Hex(manifestBytes) != prepared.manifestSha256) {
+            throw IOException("updated manifest does not match the approved package")
+        }
+        val expected = prepared.contentSha256
+        for ((path, hash) in expected) {
+            val file = File(directory, path)
+            if (!file.isFile) throw IOException("updated package is missing $path")
+            if (dev.w2in.core.sha256Hex(file.readBytes()) != hash) {
+                throw IOException("updated package content mismatch: $path")
+            }
+        }
+        directory.walkTopDown().filter { it.isFile }.forEach { file ->
+            val relative = file.relativeTo(directory).path.replace(File.separatorChar, '/')
+            if (relative.startsWith(".w2in/")) return@forEach
+            if (!expected.containsKey(relative)) {
+                throw IOException("unexpected file in updated package: $relative")
+            }
+        }
+        val manifest = ManifestParser.parseInstalled(manifestBytes)
+        manifest.integrity?.let { integrity ->
+            for ((path, hash) in integrity.files) {
+                val file = File(directory, path)
+                if (!file.isFile || dev.w2in.core.sha256Hex(file.readBytes()) != hash) {
+                    throw IOException("updated package fails declared integrity: $path")
+                }
+            }
+        }
+    }
+
     private fun writeJournal(
         currentKey: String,
         newPath: File,
         oldPath: String?,
+        manifestSha256: String,
     ): File {
         pendingRoot.mkdirs()
         val name = UUID.randomUUID().toString()
@@ -333,6 +382,7 @@ class PackageStore internal constructor(
             setProperty("currentKey", currentKey)
             setProperty("newPath", newPath.absolutePath)
             setProperty("oldPath", oldPath ?: "")
+            setProperty("manifestSha256", manifestSha256)
             setProperty("activate", "true")
         }
         temp.outputStream().use { props.store(it, null) }
@@ -364,13 +414,20 @@ class PackageStore internal constructor(
             }
             val currentKey = props.getProperty("currentKey") ?: continue
             val newPath = props.getProperty("newPath") ?: continue
+            val oldPath = props.getProperty("oldPath")?.takeIf { it.isNotEmpty() }
             if (prefs.getString(currentKey) == newPath) {
-                if (props.getProperty("activate") == "true" &&
-                    prefs.getString("active") != newPath
-                ) {
-                    prefs.put(mapOf("active" to newPath))
+                if (!verifyRecovered(File(newPath), props.getProperty("manifestSha256"))) {
+                    rollbackReference(currentKey, newPath, oldPath)
+                    File(newPath).deleteRecursively()
+                    rolledBack += newPath
+                } else {
+                    if (props.getProperty("activate") == "true" &&
+                        prefs.getString("active") != newPath
+                    ) {
+                        prefs.put(mapOf("active" to newPath))
+                    }
+                    completed += newPath
                 }
-                completed += newPath
             } else {
                 File(newPath).deleteRecursively()
                 rolledBack += newPath
@@ -378,6 +435,54 @@ class PackageStore internal constructor(
             journal.delete()
         }
         return Recovery(rolledBack, completed)
+    }
+
+    /** Light check after a crash: manifest identity, entry, and declared integrity. */
+    private fun verifyRecovered(directory: File, manifestSha256: String?): Boolean {
+        if (!directory.isDirectory) return false
+        val manifestFile = metadata(directory, "manifest.json")
+        val manifestBytes = try {
+            manifestFile.readBytes()
+        } catch (_: Exception) {
+            return false
+        }
+        if (!manifestSha256.isNullOrEmpty() &&
+            dev.w2in.core.sha256Hex(manifestBytes) != manifestSha256
+        ) {
+            return false
+        }
+        val manifest = try {
+            ManifestParser.parseInstalled(manifestBytes)
+        } catch (_: Exception) {
+            return false
+        }
+        if (!File(directory, manifest.entry).isFile) return false
+        manifest.integrity?.let { integrity ->
+            for ((path, hash) in integrity.files) {
+                val file = File(directory, path)
+                if (!file.isFile || dev.w2in.core.sha256Hex(file.readBytes()) != hash) {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    private fun rollbackReference(currentKey: String, newPath: String, oldPath: String?) {
+        val old = oldPath?.let { File(it) }
+        val activeIsNew = prefs.getString("active") == newPath
+        if (old != null && old.isDirectory && readInstalled(old) != null) {
+            val values = LinkedHashMap<String, String>()
+            values[currentKey] = old.absolutePath
+            if (activeIsNew) values["active"] = old.absolutePath
+            prefs.put(values)
+        } else {
+            val remove = LinkedHashSet<String>()
+            remove += currentKey
+            if (activeIsNew) remove += "active"
+            if (prefs.getString("last") == newPath) remove += "last"
+            prefs.put(emptyMap(), remove)
+        }
     }
 
     // ---------- listing and references ----------
