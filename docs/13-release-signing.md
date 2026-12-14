@@ -59,3 +59,12 @@ Expected certificate SHA-256 is the fingerprint in §13.1.
 - `versionName`: `0.1.0-beta`
 - The internal Beta.2 development build is the content of this first
   public pre-release.
+
+## 13.6 Second pre-release
+
+- Tag: `v0.1.0-beta.2`
+- APK: `W2IN-Box.apk`
+- `versionCode`: 4
+- `versionName`: `0.1.0-beta.2`
+- Same application id and signing certificate as `v0.1.0-beta`, so it can
+  update the earlier public install.

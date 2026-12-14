@@ -13,7 +13,7 @@ WingRDP Display が実際に受信・解釈したイベント列を証跡とす�
 | OS | Android 16 / API 36 | LineageOS 14 / Android 14 / API 34 |
 | 画面 | 1084 × 2412、420 dpi | 1080 × 1920、430 dpi |
 | ホスト | WingRDP Display 1.4.2 | WingRDP Display 1.3.1（既存 debug ビルド） |
-| ランタイム | `dev.w2in.reference` 0.1.0-beta.2 | 同左 |
+| ランタイム | `dev.w2in.reference` 0.1.0-beta.2（Release） | 同左（最終確認は Release APK） |
 | パッケージ | `dev.w2in.sample` 0.1.1 | sample 0.1.1 / VN 0.1.0 / FX 0.1.0 |
 | トランスポート | legacy TCP `127.0.0.1:3390` | 同左 |
 | ビルド | JDK 17、Gradle 8.7、AGP 8.4.2、Kotlin 1.9.23、SDK 34 | 同左 |
@@ -250,6 +250,39 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
   実機での操作証跡がまだ限定的。未検証として扱う。
 - FX の完全移植は未完。`dist/fx.w2in` は機能サブセットのまま。
 
+### 11.5.9 FX 機能移植と Release 再検証
+
+- `packages/fx` を WingRDPad-FX の JSON 形式へ合わせて再実装:
+  `{app:"WingRDPad-FX",version:1,activePreset,presets:{name:[comp]}}`、
+  `comp` は `type` / `label` / `x,y,w,h` / `entries[{kind,value}]`。
+- shared JSON (`name` + `preset`) と selected export を取り込み・往復可能。
+- 旧 system ラベル（`Enter`, `Ctrl`, `左クリック` 等）を stable ID へ正規化。
+- 20×24 グリッド、上 2 行システム領域、部品パレット、移動・追加・削除・
+  割当、Trackpad / Trackpad+Scroll、複数プリセット、ファイル入出力、
+  クリップボード、触覚を実装。
+- `python tools/fx_model_check.py` が成功。
+- debug APK 上で `window.runW2inFxTest()` が `FX test PASSED`。
+  Display 側 logcat（`captures/g8341-fx-final-input.log`）で Esc、Unicode、
+  左クリック、マウス移動、2 本指スクロールを確認。
+- Release APK 0.1.0-beta.2（versionCode 4）で FX を取り込み・承認・実行し、
+  ESC 部品と Enter 部品のタップが Display に `KEY sc=0x01` /
+  `KEY sc=0x1C` として到達（`captures/g8341-release-fx-input.log`）。
+
+### 11.5.10 新しいホスト API と互換性
+
+- `storage.document`, `feedback.haptic`, `clipboard.write`,
+  `system.share` は Runtime Core の JVM テストで権限・サイズ制限・
+  非対応ホストを確認。
+- Android HostServices は SAF、Vibrator、ClipboardManager、共有確認 UI を
+  実装したが、実機での全操作（ファイル選択の往復、振動の体感、
+  クリップボード貼り付け、共有先選択）はまだ限定的。
+- 既存の VN/FX JSON は stable ID へ正規化して取り込む。未知フィールドは
+  Runtime ではなくパッケージが扱う。
+- 入力イベントの比較は VN/FX 自己テストのイベント列と Display 受信ログで
+  行った。本家 APK と同一操作のタイミング比較は未完了。
+- 後方互換性: 旧 manifest の権限配列、旧 VN/FX system ラベル、
+  `layouts` 形式の FX backup を受け入れるテストがある。
+
 ## 11.6 ソケット / プロセス確認
 
 - Display の `127.0.0.1:3390` が LISTEN。
@@ -299,8 +332,9 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 | 鍵連続性（TOFU） | 合格 | §11.5.6 |
 | origin 分離 | 合格 | §11.5.5 |
 | ネットワーク遮断 | 合格 | §11.5.4 |
-| VN 参照パッケージ | 合格（パッケージ自己テスト + Display 受信） | §11.5.2 |
-| FX 参照パッケージ | 合格（パッケージ自己テスト + Display 受信） | §11.5.3 |
+| VN 参照パッケージ | 合格（機能移植 + 自己テスト + Release で入力到達） | §11.5.2, §11.5.8 |
+| FX 参照パッケージ | 合格（機能移植 + 自己テスト + Release で入力到達） | §11.5.3, §11.5.9 |
+| 新規ホスト API | 実装・JVM 合格、実機操作は一部未検証 | §11.5.10 |
 | Release APK の署名・取込・承認・実行・切替 | 合格 | §11.5.7 |
 | Release APK に debug フックが無いこと | 合格 | §11.5.7 |
 | RDP セッションへの最終注入 | **未検証** | §11.7 |

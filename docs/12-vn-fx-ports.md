@@ -39,25 +39,30 @@ Status: Beta。VN/FX は Runtime の特別扱いを受けない通常の `.w2in`
 
 ## 12.3 FX パッケージ
 
-`packages/fx/`（現状は機能サブセット。本家完全互換は次段階）:
+`packages/fx/`:
 
 | ファイル | 役割 |
 | --- | --- |
-| `manifest.json` | 権限（+ 任意 display-touch / disconnect） |
-| `content/index.html` | 20×24 グリッド、system row、editor、preset dialog |
-| `content/style.css` | グリッド、overlay、dialog |
-| `content/fx-model.js` | **DOM 非依存**のグリッド・エントリ・プリセット変換 |
-| `content/app.js` | 描画、入力、trackpad overlay、編集 UI |
+| `manifest.json` | 権限（document/haptic/clipboard、任意 display-touch / disconnect） |
+| `content/index.html` | 20×24 グリッド、system row、palette、assign/editor、preset dialog |
+| `content/style.css` | グリッド、部品、palette、dialog |
+| `content/fx-model.js` | **DOM 非依存**の部品・プリセット・FX shared JSON 変換 |
+| `content/app.js` | 描画、入力、trackpad、編集、プリセット、JSON |
 
 再現する操作:
 
-- 20 列 × 24 行。上 2 行はシステム領域（キー、修飾キー、TRACK/SCROLL）。
-- 1 ボタン最大 3 エントリ。tap = 1、long press = 2、double tap = 3。
-- TRACKPAD overlay: tap=クリック、drag=移動、長押し=左ボタン保持。
-- SCROLL overlay: 累積 34 px ごとに ±120 ホイール。
-- Edit モードでボタンの label と 3 エントリを編集。
-- FX shared JSON の取込、W2IN canonical / FX shared の書き出し。
-- 編集・取込は `storage.private` に自動保存し、起動時に復元。
+- 20 列 × 24 行。上 2 行はシステム領域（キー、修飾キー）。
+- 部品はキー、Trackpad、Trackpad+スクロール。パレットからドラッグして追加。
+- 部品をドラッグして移動、タップでラベル/最大 3 エントリを編集、削除。
+- 1 部品最大 3 エントリ。修飾キーは down → 通常キー → up の順。
+- Trackpad: 1 本指移動/タップ/500 ms 長押し、2 本指タップ/スクロール、
+  下部左右クリック、右端スクロール帯。
+- `cursorSpeed` / `scrollSpeed` / `naturalScroll` を `display.info` から適用。
+- 複数プリセットの新規/改名/削除/切替。
+- FX backup / selected / shared JSON の入出力、旧 system ラベルの正規化。
+- `storage.document` のファイル入出力、`clipboard.write` のコピー、
+  `feedback.haptic` の触覚。
+- 編集内容は `storage.private` に自動保存し、起動時に復元。
 
 ## 12.4 W2IN Creator への再利用
 
@@ -80,8 +85,8 @@ Runtime 拡張を要求してはならない。
 
 - VN は本家の機能構成を移植済みだが、UI は HTML/CSS による近似で、
   ピクセル一致ではない。
-- FX は機能サブセットのまま。部品のドラッグ＆ドロップ配置編集、
-  複数プリセット管理、ホスト API 連携など完全互換は次段階。
+- FX は機能移植済みだが、UI は HTML/CSS による近似で、複数ポインタの
+  端ケースや本家 Canvas の見た目とは差がある。
 - VN JSON は本家形式（`app`, `version:2`, `presets`）と旧フラット形式を
   取り込むが、未知フィールドは保持しない。
 - FX shared JSON は実データの全バリエーションを網羅していない。

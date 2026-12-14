@@ -29,7 +29,7 @@ based on implementation findings.
 | Runtime Core | Implemented (session, permission intersection, ledger, limits, storage) |
 | WebView sandbox | Implemented (per-package origin, CSP, network denied, native APIs denied) |
 | Legacy TCP adapter | Implemented against unmodified WingRDP 1.4.2 |
-| Reference packages | `sample`; VN full functional port; FX functional subset |
+| Reference packages | `sample`; VN and FX functional ports |
 | APK `W2IN Box` | Built; `app/build/outputs/apk/release/app-release.apk` |
 | Actual input delivery | Verified in unmodified WingRDP Display log on A142 and G8341; see `docs/11-verification.md` |
 | RDP session injection | **Not** end-to-end tested; Display receipt is the Beta evidence |

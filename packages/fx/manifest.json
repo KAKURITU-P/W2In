@@ -38,6 +38,18 @@
       {
         "id": "display.info",
         "reason": "Follow host theme, layout, and scroll settings."
+      },
+      {
+        "id": "storage.document",
+        "reason": "Import and export FX shared JSON through the user's file picker."
+      },
+      {
+        "id": "feedback.haptic",
+        "reason": "Confirm key, trackpad, and editor actions."
+      },
+      {
+        "id": "clipboard.write",
+        "reason": "Copy exported FX JSON to the clipboard on user request."
       }
     ],
     "optional": [

@@ -84,7 +84,7 @@ W2IN canonical と FX shared の両方へ書き出せる。Runtime にアプリ�
 | パッケージ | ソース | ビルド | スキーマ | 実機 |
 | --- | --- | --- | --- | --- |
 | `packages/vn` | ◯ 機能完全移植 | ◯ `dist/vn.w2in` | ◯ | Release APK で取込・承認・実行、trackpad 入力到達 |
-| `packages/fx` | △ 機能サブセット | ◯ `dist/fx.w2in` | ◯ | G8341 で自己テスト + Display 受信 |
+| `packages/fx` | ◯ 機能移植 | ◯ `dist/fx.w2in` | ◯ | G8341 で自己テスト + Display 受信、Release APK で ESC/Enter 到達 |
 
 ## 2.8 VN 完全移植（0.1.0）
 
@@ -104,7 +104,25 @@ W2IN canonical と FX shared の両方へ書き出せる。Runtime にアプリ�
 | 設定画面 | ◯ |
 | ピクセル単位の UI 一致 | △ HTML/CSS で近似 |
 
-FX の完全移植は次の段階。`fx-model.js` の DOM 非依存性は維持する。
+## 2.9 FX 機能移植（0.1.0）
+
+| 機能 | 状態 |
+| --- | --- |
+| 20×24 グリッド、上 2 行システム領域 | ◯ |
+| 部品（キー、Trackpad、Trackpad+スクロール） | ◯ |
+| 部品サイズ（パレット 17 種） | ◯ |
+| 編集モード: 追加、移動、削除、割当 | ◯ |
+| 1 部品あたり最大 3 エントリ | ◯ |
+| Trackpad: 1本指移動/タップ/長押し、2本指タップ/スクロール、下部左右、右端スクロール帯 | ◯ |
+| cursorSpeed / scrollSpeed / naturalScroll | ◯ |
+| 複数プリセットの新規/改名/削除/切替 | ◯ |
+| FX backup / selected / shared JSON の入出力 | ◯ |
+| 既存 system ラベル（旧日本語ラベル含む）の正規化 | ◯ |
+| ファイル入出力・クリップボード | ◯ `storage.document`, `clipboard.write` |
+| 触覚フィードバック | ◯ `feedback.haptic` |
+| ピクセル単位の UI 一致 | △ HTML/CSS で近似 |
+
+`fx-model.js` は DOM 非依存のまま、W2IN Creator から再利用できる。
 
 VN/FX は Runtime の特別扱いを受けない。どちらも通常の `.w2in` として
 同じ SDK と同じ権限モデルを使う。

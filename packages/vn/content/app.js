@@ -75,6 +75,8 @@
   var slotState = {};
   var screen = 'vn';
   var naturalScroll = false;
+  var cursorSensitivity = 1.5;
+  var scrollFactor = 1.5;
   var connection = 'disconnected';
   var logLines = [];
   var nameCallback = null;
@@ -614,8 +616,8 @@
       padGesture.lastBX = b.x;
       padGesture.lastBY = b.y;
       var direction = naturalScroll ? -1 : 1;
-      var scrollX = Math.trunc((midX - prevMidX) * 1.5 * direction);
-      var scrollY = Math.trunc((midY - prevMidY) * 1.5 * direction);
+      var scrollX = Math.trunc((midX - prevMidX) * scrollFactor * direction);
+      var scrollY = Math.trunc((midY - prevMidY) * scrollFactor * direction);
       padGesture.totalDist += Math.hypot(dx, dy);
       if (scrollX || scrollY) {
         padGesture.sent = true;
@@ -626,7 +628,10 @@
 
     if (padGesture.id !== event.pointerId) return;
     padGesture.totalDist += Math.hypot(dx, dy);
-    W2IN.pointer.move(Math.round(dx * 1.5), Math.round(dy * 1.5));
+    W2IN.pointer.move(
+      Math.round(dx * cursorSensitivity),
+      Math.round(dy * cursorSensitivity)
+    );
   });
 
   function finishPadPointer(event, cancelled) {
@@ -857,6 +862,12 @@
   function applyConfig(config) {
     if (!config) return;
     naturalScroll = !!config.naturalScroll;
+    if (typeof config.cursorSpeed === 'number') {
+      cursorSensitivity = Math.max(0.5, Math.min(3, config.cursorSpeed));
+    }
+    if (typeof config.scrollSpeed === 'number') {
+      scrollFactor = 1.5 * Math.max(0.5, Math.min(3, config.scrollSpeed));
+    }
     document.body.classList.toggle('light', config.theme === 'light');
     if (config.uiLanguage) {
       var next = String(config.uiLanguage).toLowerCase().indexOf('ja') === 0 ? 'ja' : 'en';

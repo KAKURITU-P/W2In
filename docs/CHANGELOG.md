@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 0.1.0-beta.2
 
 - `storage.document`: user-selected document open/save through host SAF.
 - `feedback.haptic`: bounded haptic effects, foreground only.
@@ -12,7 +12,9 @@
   settings, Japanese/English UI, trackpad gestures.
 - VN package declares `storage.document`, `feedback.haptic`, `clipboard.write`.
 - `tools/vn_model_check.py` and `tools/fx_model_check.py`.
-- FX remains a functional subset; full FX parity is still open.
+- FX functional port: 20x24 grid, two system rows, part palette, move/add/
+  delete/assign editing, trackpad and trackpad-scroll, multiple presets,
+  FX backup/selected/shared JSON, document/clipboard/haptic APIs.
 - Device verification of the new host APIs is limited and explicitly tracked.
 
 ## 0.1.0-beta — 2026-12-14

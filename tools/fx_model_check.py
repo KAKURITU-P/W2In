@@ -22,24 +22,36 @@ def main() -> None:
     ctx.execute(
         """
         var M = window.W2IN_FX_MODEL;
-        var s = M.createEmpty();
-        M.setEntry(s, 2, 0, 0, {type: 'key', code: 'A', label: 'A'});
-        M.setEntry(s, 2, 0, 1, {type: 'key', code: 'B', label: 'B'});
-        var b = M.buttonAt(s, 2, 0);
-        if (!b || b.entries.length !== 2) throw new Error('entries');
-        var w = M.toW2inPreset(s);
-        if (w.presets[0].buttons.length !== 1) throw new Error('w2in export');
-        var f = M.toFxShared(s);
-        if (f.app !== 'WingRDPad-FX') throw new Error('fx export');
-        var imported = M.normalizePreset({
-          app: 'WingRDPad-FX', version: 1, activePreset: 'main',
-          presets: [{id: 'main', name: 'Main', buttons: [
-            {row: 3, column: 4, label: 'X', entries: ['X']}
-          ]}]
-        });
-        if (M.buttonAt(imported, 3, 4).entries[0].code !== 'X') throw new Error('fx import');
-        var own = M.normalizePreset(JSON.parse(JSON.stringify(w)));
-        if (!M.buttonAt(own, 2, 0)) throw new Error('roundtrip');
+        var s = M.defaultState();
+        if (!M.activeComps(s).length) throw new Error('default comps');
+        var backup = M.exportBackup(s);
+        if (backup.app !== 'WingRDPad-FX' || backup.version !== 1) throw new Error('backup header');
+        var restored = M.normalizeState(JSON.parse(JSON.stringify(backup)));
+        if (!M.activeComps(restored).length) throw new Error('backup roundtrip');
+        var selected = M.exportSelected(s);
+        if (!Array.isArray(selected.preset)) throw new Error('selected format');
+        var shared = M.normalizeState(JSON.parse(JSON.stringify(selected)));
+        if (!M.activeComps(shared).length) throw new Error('shared roundtrip');
+        var before = M.activeComps(s).length;
+        if (M.addComp(s, {type: 'key', x: 0, y: 2, w: 4, h: 2, entries: []})) {
+          throw new Error('overlap was accepted');
+        }
+        if (M.activeComps(s).length !== before) throw new Error('state changed on reject');
+        var invalid = false;
+        try {
+          M.normalizeState({app: 'WingRDPad-FX', presets: {
+            bad: [{type: 'key', x: 19, y: 2, w: 4, h: 2, entries: []}]
+          }});
+        } catch (e) { invalid = true; }
+        if (!invalid) throw new Error('out-of-bounds comp was accepted');
+        var legacy = M.normalizeState({app: 'WingRDPad-FX', version: 1,
+          activePreset: 'P', presets: {P: [
+            {type: 'key', label: 'X', x: 0, y: 2, w: 4, h: 2,
+             entries: [{kind: 'system', value: '左クリック'}]}
+          ]}});
+        if (M.activeComps(legacy)[0].entries[0].value !== 'left_click') {
+          throw new Error('legacy system label');
+        }
         """
     )
     print("fx model OK")
