@@ -1,5 +1,10 @@
 # 16. Source provenance for the VN/FX parity work
 
+> **注**: この表は 0.1.0 の移植で使用した供給アーカイブの記録である。
+> 0.2.0 の忠実移植は GitHub のリポジトリを直接 clone して行い、VN は
+> `V1.0.1-9-g968e1d9`、FX は `V1.0.1`、W2IN は `v0.1.0-beta.7` を参照した。
+> 詳細は [`17-vn-fx-faithful-port.md`](17-vn-fx-faithful-port.md) を参照。
+
 Status: Beta. These are the upstream sources used for the parity review.
 The files were supplied as archives; they contain no `.git` directory.
 

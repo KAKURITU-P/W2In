@@ -1,5 +1,9 @@
 # 15. VN / FX parity matrix (Beta)
 
+> **Note**: this matrix records the 0.1.0 ports. The 0.2.0 faithful port,
+> its verification and remaining gaps are documented in
+> [`17-vn-fx-faithful-port.md`](17-vn-fx-faithful-port.md).
+
 This matrix uses the upstream APK sources as the reference, not the earlier
 W2IN reference packages.
 

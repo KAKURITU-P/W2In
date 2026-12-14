@@ -3,119 +3,114 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="color-scheme" content="dark light">
-  <title>W2IN VN Pad</title>
+  <meta name="color-scheme" content="light dark">
+  <title>WingRDPad VN</title>
   <link rel="stylesheet" href="style.css">
   <script src="/__w2in/sdk.js"></script>
 </head>
 <body>
-  <header class="statusbar">
-    <span id="connection-dot" class="dot" title="connection"></span>
-    <button id="btn-settings" class="status-button" type="button">Settings</button>
-    <button id="btn-save" class="status-button hold" type="button">
-      <span class="hold-progress"></span><span class="hold-label">Save</span>
-    </button>
-    <button id="btn-load" class="status-button hold" type="button">
-      <span class="hold-progress"></span><span class="hold-label">Load</span>
-    </button>
-    <button id="btn-mouse" class="status-button" type="button">Mouse</button>
-  </header>
+  <div id="root">
+    <div id="main-column">
+      <header id="status-bar">
+        <div id="connection-dot" class="connection-dot" role="img" aria-label="Connecting"></div>
+        <button id="btn-settings" class="key-button status-button" type="button">Settings</button>
+        <div id="btn-save" class="key-button status-button hold-button" role="button" tabindex="0">
+          <span class="hold-fill" aria-hidden="true"></span>
+          <span class="hold-label">Save</span>
+        </div>
+        <div id="btn-load" class="key-button status-button hold-button" role="button" tabindex="0">
+          <span class="hold-fill" aria-hidden="true"></span>
+          <span class="hold-label">Load</span>
+        </div>
+        <button id="btn-mouse" class="key-button status-button" type="button">Mouse</button>
+      </header>
 
-  <div class="presetbar">
-    <button id="btn-preset" class="preset-button" type="button">Preset: Default ▾</button>
+      <div id="preset-bar">
+        <button id="preset-button" class="key-button preset-button" type="button"></button>
+      </div>
+
+      <main id="content">
+        <section id="vn-mode" class="mode">
+          <div id="vn-left">
+            <button id="btn-esc" class="vn-action" type="button">
+              <span class="vn-label">ESC</span>
+            </button>
+            <button id="btn-auto" class="vn-action" type="button">
+              <span class="vn-label">Auto</span>
+              <span id="mapping-auto" class="vn-mapping"></span>
+            </button>
+            <button id="btn-backlog" class="vn-action" type="button">
+              <span class="vn-label">Backlog</span>
+              <span id="mapping-backlog" class="vn-mapping"></span>
+              <span id="backlog-hint" class="vn-hint"></span>
+            </button>
+          </div>
+          <button id="btn-forward" class="vn-action vn-forward" type="button">
+            <span class="vn-label">Forward</span>
+            <span id="mapping-forward" class="vn-mapping"></span>
+          </button>
+        </section>
+
+        <section id="mouse-mode" class="mode" hidden>
+          <div id="mouse-pad">
+            <div id="mouse-move">
+              <span id="mouse-guide">TRACKPAD</span>
+            </div>
+            <div id="mouse-strip">
+              <div id="mouse-left"></div>
+              <div id="mouse-right"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <section id="settings-screen" hidden aria-label="Settings"></section>
   </div>
 
-  <main class="main">
-    <section id="screen-vn" class="screen vn-screen">
-      <div class="vn-side">
-        <button id="vn-esc" class="vn-action vn-esc" type="button">ESC</button>
-        <button class="vn-action" data-action="auto" type="button">
-          <span class="action-name">Auto</span><span class="action-mapping" id="mapping-auto"></span>
-        </button>
-        <button id="vn-backlog" class="vn-action" data-action="backlog" type="button">
-          <span class="action-name">Backlog</span><span class="action-mapping" id="mapping-backlog"></span>
-        </button>
-      </div>
-      <button class="vn-forward" data-action="forward" type="button">
-        <span class="action-name">送り</span><span class="action-mapping" id="mapping-forward"></span>
-      </button>
-    </section>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-    <section id="screen-mouse" class="screen mouse-screen" hidden>
-      <div id="mouse-pad" class="mouse-pad">
-        <div class="pad-guide">TRACKPAD</div>
-        <div class="pad-strip">
-          <div id="pad-left" class="pad-half">LEFT</div>
-          <div id="pad-right" class="pad-half">RIGHT</div>
-        </div>
-      </div>
-    </section>
-
-    <section id="screen-settings" class="screen settings-screen" hidden>
-      <div class="settings-header">
-        <strong id="settings-title">Key Assignment Settings</strong>
-        <button id="settings-close" type="button">Close</button>
-      </div>
-      <p id="settings-hint" class="settings-hint"></p>
-      <div class="settings-presets">
-        <select id="preset-select" aria-label="preset"></select>
-        <button id="preset-new" type="button">New</button>
-        <button id="preset-rename" type="button">Rename</button>
-        <button id="preset-delete" type="button">Delete</button>
-      </div>
-      <div id="action-editors" class="action-editors"></div>
-      <div class="json-actions">
-        <button id="json-export" type="button">Export JSON</button>
-        <button id="json-import" type="button">Import JSON</button>
-        <button id="json-save" type="button">Save file</button>
-        <button id="json-open" type="button">Open file</button>
-        <button id="settings-reset" type="button">Reset</button>
-        <button id="settings-license" type="button">License</button>
-      </div>
-    </section>
-  </main>
-
-  <footer id="log" class="log" aria-live="polite"></footer>
-
-  <dialog id="preset-dialog" class="dialog">
-    <h2>Presets</h2>
-    <div id="preset-list" class="preset-list"></div>
-    <menu><button id="preset-close" type="button">Close</button></menu>
-  </dialog>
-
-  <dialog id="json-dialog" class="dialog">
-    <h2 id="json-title">Preset JSON</h2>
-    <textarea id="json-text" spellcheck="false"></textarea>
-    <menu>
-      <button id="json-copy" type="button">Copy</button>
-      <button id="json-save-file" type="button">Save file</button>
-      <button id="json-apply" type="button" class="primary">Import text</button>
-      <button id="json-close" type="button">Close</button>
-    </menu>
+  <dialog id="preset-picker-dialog" class="dialog">
+    <h2 id="preset-picker-title">Presets</h2>
+    <div id="preset-picker-list" class="preset-picker-list"></div>
+    <div class="dialog-buttons">
+      <button id="preset-picker-cancel" class="secondary-button" type="button">Cancel</button>
+    </div>
   </dialog>
 
   <dialog id="name-dialog" class="dialog">
-    <h2 id="name-title">Preset name</h2>
-    <input id="name-input" type="text" maxlength="64" autocomplete="off">
-    <menu>
-      <button id="name-ok" type="button" class="primary">OK</button>
-      <button id="name-cancel" type="button">Cancel</button>
-    </menu>
-  </dialog>
-
-  <dialog id="license-dialog" class="dialog">
-    <h2>License</h2>
-    <pre id="license-text" class="license-text"></pre>
-    <menu><button id="license-close" type="button">Close</button></menu>
+    <h2 id="name-dialog-title"></h2>
+    <input id="name-dialog-input" type="text" maxlength="64" autocomplete="off">
+    <div class="dialog-buttons">
+      <button id="name-dialog-cancel" class="secondary-button" type="button">Cancel</button>
+      <button id="name-dialog-ok" class="primary-button" type="button">OK</button>
+    </div>
   </dialog>
 
   <dialog id="confirm-dialog" class="dialog">
-    <h2 id="confirm-title">Confirm</h2>
-    <p id="confirm-message"></p>
-    <menu>
-      <button id="confirm-yes" type="button" class="danger">OK</button>
-      <button id="confirm-no" type="button">Cancel</button>
-    </menu>
+    <h2 id="confirm-dialog-title"></h2>
+    <p id="confirm-dialog-message"></p>
+    <div class="dialog-buttons">
+      <button id="confirm-dialog-cancel" class="secondary-button" type="button">Cancel</button>
+      <button id="confirm-dialog-ok" class="primary-button" type="button">OK</button>
+    </div>
+  </dialog>
+
+  <dialog id="export-dialog" class="dialog">
+    <h2 id="export-dialog-title">JSON Export</h2>
+    <div class="dialog-buttons column">
+      <button id="export-copy" class="primary-button" type="button">Copy all</button>
+      <button id="export-save" class="secondary-button" type="button">Save file</button>
+      <button id="export-cancel" class="secondary-button" type="button">Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog id="license-dialog" class="dialog license-dialog">
+    <h2 id="license-dialog-title">License</h2>
+    <pre id="license-dialog-text" class="license-text"></pre>
+    <div class="dialog-buttons">
+      <button id="license-dialog-ok" class="primary-button" type="button">OK</button>
+    </div>
   </dialog>
 
   <script src="vn-model.js"></script>

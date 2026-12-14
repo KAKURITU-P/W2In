@@ -1,0 +1,21 @@
+{
+  "runAt": "2026-12-14",
+  "environment": "Chromium preview (402x662 iframes for VN, 393x451 for the interaction suite), mock /__w2in/sdk.js",
+  "passed": 13,
+  "failed": 0,
+  "lines": [
+    "PASS VN layout uses MainActivity weights",
+    "PASS VN save hold is 550 ms and cancels on release",
+    "PASS VN trackpad move, tap, long press, two-finger scroll and right tap",
+    "PASS VN backlog tap and flick",
+    "PASS VN preset picker and settings structure",
+    "PASS FX grid fills the viewport and default keys match upstream",
+    "PASS FX trackpad gestures and scroll strip",
+    "PASS FX edit mode: palette add, drag delete, assignment",
+    "PASS FX preset edit and shared JSON dialog",
+    "PASS VN JSON export, import and clipboard",
+    "PASS FX backup export, import and invalid import",
+    "PASS VN migrates the previous W2IN vn.settings storage",
+    "PASS FX migrates the previous W2IN fx.state storage"
+  ]
+}

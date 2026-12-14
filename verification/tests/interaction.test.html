@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VN / FX interaction tests</title>
+<style>
+  body { margin: 0; padding: 12px; background: #101418; color: #eceff4; font: 13px ui-monospace, monospace; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  #result { white-space: pre-wrap; line-height: 1.5; }
+  .pass { color: #7fe3a0; }
+  .fail { color: #e37f7f; }
+  iframe { position: fixed; left: -5000px; top: 0; width: 393px; height: 451px; border: 0; }
+</style>
+</head>
+<body>
+<h1>VN / FX interaction tests (393 x 451 CSS px)</h1>
+<div id="result">running…</div>
+<script>
+(function () {
+  'use strict';
+  var resultNode = document.getElementById('result');
+  var lines = [];
+  var passed = 0;
+  var failed = 0;
+
+  function record(ok, name, detail) {
+    if (ok) passed++; else failed++;
+    lines.push((ok ? 'PASS ' : 'FAIL ') + name + (ok || !detail ? '' : ' :: ' + detail));
+    resultNode.textContent = lines.join('\n');
+  }
+  function assert(condition, message) {
+    if (!condition) throw new Error(message || 'assertion failed');
+  }
+  function equal(actual, expected, message) {
+    var a = JSON.stringify(actual);
+    var b = JSON.stringify(expected);
+    if (a !== b) throw new Error((message || 'not equal') + ' got=' + a + ' want=' + b);
+  }
+  function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+  function loadFrame(url) {
+    return new Promise(function (resolve, reject) {
+      var frame = document.createElement('iframe');
+      frame.src = url;
+      frame.onload = function () { setTimeout(function () { resolve(frame); }, 350); };
+      frame.onerror = reject;
+      document.body.appendChild(frame);
+    });
+  }
+
+  function point(win, target, type, id, x, y) {
+    var rect = target.getBoundingClientRect();
+    var event = new win.PointerEvent(type, {
+      pointerId: id, clientX: rect.left + x, clientY: rect.top + y,
+      bubbles: true, cancelable: true, pointerType: 'touch',
+      buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1
+    });
+    target.dispatchEvent(event);
+  }
+  function tap(win, target, id, x, y) {
+    point(win, target, 'pointerdown', id, x, y);
+    point(win, target, 'pointerup', id, x, y);
+  }
+  function events(win) { return win.__W2IN_EVENTS.slice(); }
+  function clear(win) { win.__W2IN_CLEAR_EVENTS(); }
+  function types(list) { return list.map(function (e) { return e.type; }); }
+  function withoutHaptics(list) {
+    return list.filter(function (e) { return e.type.indexOf('haptic') !== 0; });
+  }
+
+  var tests = [];
+  function test(name, fn) { tests.push({ name: name, fn: fn }); }
+
+  // ---------- VN ----------
+  test('VN layout uses MainActivity weights', async function () {
+    var frame = await loadFrame('/packages/vn/content/index.html?lang=ja&theme=light&cursor=1.5');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var status = doc.getElementById('status-bar').getBoundingClientRect();
+    var preset = doc.getElementById('preset-bar').getBoundingClientRect();
+    var content = doc.getElementById('content').getBoundingClientRect();
+    var expectedStatus = (451 - 34) * 0.14;
+    assert(Math.abs(status.height - expectedStatus) < 1.5, 'status height ' + status.height + ' expected ' + expectedStatus);
+    assert(Math.abs(preset.height - 34) < 0.6, 'preset bar is 34dp');
+    assert(Math.abs(status.height + preset.height + content.height - 451) < 1.5, 'columns fill the viewport');
+    var left = doc.getElementById('vn-left').getBoundingClientRect();
+    assert(Math.abs(left.width / (content.width - 8) - 0.38) < 0.01, 'left column weight 38%');
+    var forward = doc.getElementById('btn-forward').getBoundingClientRect();
+    assert(Math.abs(forward.width / (content.width - 8) - 0.62) < 0.01, 'forward weight 62%');
+    var auto = doc.getElementById('btn-auto').getBoundingClientRect();
+    var backlog = doc.getElementById('btn-backlog').getBoundingClientRect();
+    assert(backlog.height > auto.height * 1.8, 'backlog is the tall button');
+    frame.remove();
+  });
+
+  test('VN save hold is 550 ms and cancels on release', async function () {
+    var frame = await loadFrame('/packages/vn/content/index.html?lang=ja&theme=light');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var save = doc.getElementById('btn-save');
+    var rect = save.getBoundingClientRect();
+    clear(win);
+    point(win, save, 'pointerdown', 1, rect.width / 2, rect.height / 2);
+    await sleep(300);
+    point(win, save, 'pointerup', 1, rect.width / 2, rect.height / 2);
+    equal(events(win), [], 'short hold sends nothing');
+    point(win, save, 'pointerdown', 2, rect.width / 2, rect.height / 2);
+    await sleep(650);
+    point(win, save, 'pointerup', 2, rect.width / 2, rect.height / 2);
+    var ev = withoutHaptics(events(win));
+    equal(ev, [
+      { type: 'key.down', code: 31, extended: false },
+      { type: 'key.up', code: 31, extended: false }
+    ], '550 ms hold sends the Sanoba default S');
+    frame.remove();
+  });
+
+  test('VN trackpad move, tap, long press, two-finger scroll and right tap', async function () {
+    var frame = await loadFrame('/packages/vn/content/index.html?lang=ja&cursor=1.5&scroll=1');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    doc.getElementById('btn-mouse').click();
+    var pad = doc.getElementById('mouse-pad');
+    clear(win);
+    point(win, pad, 'pointerdown', 11, 100, 100);
+    point(win, pad, 'pointermove', 11, 140, 100);
+    point(win, pad, 'pointerup', 11, 140, 100);
+    equal(withoutHaptics(events(win)), [{ type: 'pointer.move', dx: 30, dy: 0 }],
+      '40 px * 1.5 sensitivity, halved for the legacy x2 adapter');
+    clear(win);
+    tap(win, pad, 12, 100, 100);
+    equal(withoutHaptics(events(win)), [{ type: 'pointer.click', button: 'left' }], 'tap is a left click');
+    clear(win);
+    point(win, pad, 'pointerdown', 13, 100, 100);
+    await sleep(460);
+    point(win, pad, 'pointerup', 13, 100, 100);
+    equal(withoutHaptics(events(win)), [
+      { type: 'pointer.button', button: 'left', down: true },
+      { type: 'pointer.button', button: 'left', down: false }
+    ], '420 ms long press holds the left button');
+    clear(win);
+    point(win, pad, 'pointerdown', 14, 100, 100);
+    point(win, pad, 'pointerdown', 15, 200, 100);
+    point(win, pad, 'pointermove', 14, 100, 130);
+    point(win, pad, 'pointermove', 15, 200, 130);
+    point(win, pad, 'pointerup', 14, 100, 130);
+    point(win, pad, 'pointerup', 15, 200, 130);
+    equal(withoutHaptics(events(win)), [{ type: 'wheel', dx: 0, dy: 45 }],
+      'two-finger 30 px scroll at factor 1.5');
+    clear(win);
+    point(win, pad, 'pointerdown', 16, 100, 100);
+    point(win, pad, 'pointerdown', 17, 200, 100);
+    point(win, pad, 'pointerup', 16, 100, 100);
+    point(win, pad, 'pointerup', 17, 200, 100);
+    equal(withoutHaptics(events(win)), [{ type: 'pointer.click', button: 'right' }],
+      'two-finger tap is a right click');
+    frame.remove();
+  });
+
+  test('VN backlog tap and flick', async function () {
+    var frame = await loadFrame('/packages/vn/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var backlog = doc.getElementById('btn-backlog');
+    clear(win);
+    tap(win, backlog, 21, 40, 40);
+    equal(withoutHaptics(events(win)), [
+      { type: 'key.down', code: 19, extended: false },
+      { type: 'key.up', code: 19, extended: false }
+    ], 'backlog tap sends R (Sanoba default)');
+    clear(win);
+    point(win, backlog, 'pointerdown', 22, 40, 120);
+    point(win, backlog, 'pointermove', 22, 40, 80);
+    point(win, backlog, 'pointerup', 22, 40, 80);
+    equal(withoutHaptics(events(win)), [
+      { type: 'key.down', code: 73, extended: true },
+      { type: 'key.up', code: 73, extended: true }
+    ], 'upward flick sends PageUp');
+    frame.remove();
+  });
+
+  test('VN preset picker and settings structure', async function () {
+    var frame = await loadFrame('/packages/vn/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    doc.getElementById('preset-button').click();
+    var picker = doc.getElementById('preset-picker-dialog');
+    assert(picker.open, 'preset picker opens');
+    equal(Array.prototype.map.call(doc.querySelectorAll('.preset-picker-item'), function (n) { return n.textContent; }),
+      ['既定'], 'one distribution preset');
+    doc.getElementById('preset-picker-cancel').click();
+    doc.getElementById('btn-settings').click();
+    assert(!doc.getElementById('settings-screen').hidden, 'settings opens');
+    equal(doc.querySelectorAll('.action-card, [data-action]').length >= 5, true, 'five action cards');
+    equal(doc.querySelectorAll('.slot-block').length, 15, '5 actions x 3 slots');
+    doc.getElementById('settings-close').click();
+    frame.remove();
+  });
+
+  // ---------- FX ----------
+  test('FX grid fills the viewport and default keys match upstream', async function () {
+    var frame = await loadFrame('/packages/fx/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var canvas = doc.getElementById('pad');
+    equal([canvas.width, canvas.height], [393, 451], 'canvas covers the viewport at dpr 1');
+    var cw = 393 / 20, ch = 451 / 24;
+    clear(win);
+    tap(win, canvas, 31, 2 * cw, 3 * ch);
+    equal(withoutHaptics(events(win)), [
+      { type: 'key.down', code: 18, extended: false }, { type: 'key.up', code: 18, extended: false },
+      { type: 'key.down', code: 31, extended: false }, { type: 'key.up', code: 31, extended: false },
+      { type: 'key.down', code: 46, extended: false }, { type: 'key.up', code: 46, extended: false }
+    ], 'default ESC label is interpreted as E+S+C (upstream quirk)');
+    clear(win);
+    tap(win, canvas, 32, 10 * cw, 7 * ch);
+    equal(withoutHaptics(events(win)), [
+      { type: 'key.down', code: 28, extended: false }, { type: 'key.up', code: 28, extended: false }
+    ], 'Enter component sends Enter');
+    frame.remove();
+  });
+
+  test('FX trackpad gestures and scroll strip', async function () {
+    var frame = await loadFrame('/packages/fx/content/index.html?lang=ja&cursor=1&scroll=1');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var canvas = doc.getElementById('pad');
+    var cw = 393 / 20, ch = 451 / 24;
+    var tpY = 14 * ch;
+    clear(win);
+    point(win, canvas, 'pointerdown', 41, 8 * cw, tpY);
+    point(win, canvas, 'pointermove', 41, 8 * cw + 30, tpY);
+    point(win, canvas, 'pointerup', 41, 8 * cw + 30, tpY);
+    equal(withoutHaptics(events(win)), [{ type: 'pointer.move', dx: 15, dy: 0 }],
+      'trackpad move halves the legacy x2 delta');
+    clear(win);
+    point(win, canvas, 'pointerdown', 42, 5 * cw, tpY);
+    point(win, canvas, 'pointerdown', 43, 10 * cw, tpY);
+    point(win, canvas, 'pointermove', 42, 5 * cw, tpY + 20);
+    point(win, canvas, 'pointermove', 43, 10 * cw, tpY + 20);
+    point(win, canvas, 'pointerup', 42, 5 * cw, tpY + 20);
+    point(win, canvas, 'pointerup', 43, 10 * cw, tpY + 20);
+    equal(withoutHaptics(events(win)), [{ type: 'wheel', dx: 0, dy: 30 }],
+      'two-finger 20 px scroll at factor 1.5');
+    clear(win);
+    point(win, canvas, 'pointerdown', 44, 19 * cw, tpY);
+    point(win, canvas, 'pointermove', 44, 19 * cw, tpY + 20);
+    point(win, canvas, 'pointerup', 44, 19 * cw, tpY + 20);
+    equal(withoutHaptics(events(win)), [{ type: 'wheel', dx: 0, dy: 30 }],
+      'right scroll strip sends the same wheel');
+    frame.remove();
+  });
+
+  test('FX edit mode: palette add, drag delete, assignment', async function () {
+    var frame = await loadFrame('/packages/fx/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var canvas = doc.getElementById('pad');
+    var cw = 393 / 20, ch = 451 / 24;
+    function snapshot() {
+      var raw = win.localStorage.getItem('w2in.preview.fx.state');
+      return JSON.parse(raw).presets['既定'];
+    }
+    tap(win, canvas, 51, 17.5 * cw, ch);
+    var before = snapshot().length;
+    tap(win, canvas, 52, 13.5 * cw, ch);
+    // palette item 2 (2x2 key) at y = ch + 36 + 2*(46+8) + 23
+    point(win, canvas, 'pointerdown', 53, 280, ch + 36 + 2 * 54 + 23);
+    point(win, canvas, 'pointermove', 53, 60, 12 * ch);
+    point(win, canvas, 'pointerup', 53, 60, 12 * ch);
+    var afterAdd = snapshot();
+    assert(afterAdd.length === before + 1, 'palette drag adds a component');
+    var added = afterAdd[afterAdd.length - 1];
+    point(win, canvas, 'pointerdown', 54, (added.x + 1.5) * cw, (added.y + 1.5) * ch);
+    point(win, canvas, 'pointermove', 54, 13.5 * cw, ch);
+    point(win, canvas, 'pointerup', 54, 13.5 * cw, ch);
+    assert(snapshot().length === before, 'dragging onto Add deletes the component');
+
+    // assign Z to the A key through its badge
+    point(win, canvas, 'pointerdown', 55, 4 * cw + 9, 2 * ch + 9);
+    point(win, canvas, 'pointerup', 55, 4 * cw + 9, 2 * ch + 9);
+    var dialog = doc.getElementById('assign-dialog');
+    assert(dialog.open, 'assignment dialog opens from the badge');
+    var slot = dialog.querySelectorAll('.assign-slot')[0];
+    var type = slot.querySelector('select');
+    type.value = '2';
+    type.dispatchEvent(new win.Event('change', { bubbles: true }));
+    var text = slot.querySelector('input');
+    text.value = 'Z';
+    text.dispatchEvent(new win.Event('input', { bubbles: true }));
+    doc.getElementById('assign-ok').click();
+    tap(win, canvas, 56, 17.5 * cw, ch);
+    clear(win);
+    tap(win, canvas, 57, 6 * cw, 4 * ch);
+    equal(withoutHaptics(events(win)), [
+      { type: 'key.down', code: 44, extended: false }, { type: 'key.up', code: 44, extended: false }
+    ], 'assigned Z is sent by the A key');
+    frame.remove();
+  });
+
+  test('FX preset edit and shared JSON dialog', async function () {
+    var frame = await loadFrame('/packages/fx/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var canvas = doc.getElementById('pad');
+    var cw = 393 / 20, ch = 451 / 24;
+    tap(win, canvas, 61, 17.5 * cw, ch);
+    tap(win, canvas, 62, 10.5 * cw, ch);
+    var dialog = doc.getElementById('preset-dialog');
+    assert(dialog.open, 'preset dialog opens');
+    doc.getElementById('layout-name').value = 'Second';
+    doc.getElementById('save-layout').click();
+    var stored = JSON.parse(win.localStorage.getItem('w2in.preview.fx.state'));
+    assert(Object.keys(stored.presets).indexOf('Second') >= 0, 'layout saved');
+    assert(stored.activePreset === 'Second', 'saved layout becomes active');
+    doc.getElementById('json-share-export').click();
+    var output = doc.getElementById('json-output-dialog');
+    assert(output.open, 'shared JSON dialog opens');
+    var text = doc.getElementById('json-output-text').textContent;
+    assert(text.indexOf('"app": "WingRDPad-FX"') >= 0, 'shared JSON header');
+    assert(text.indexOf('"name": "Second"') >= 0, 'shared JSON name');
+    doc.getElementById('json-output-close').click();
+    doc.getElementById('preset-close').click();
+    frame.remove();
+  });
+
+  test('VN JSON export, import and clipboard', async function () {
+    var frame = await loadFrame('/packages/vn/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    doc.getElementById('btn-settings').click();
+    function rowButton(label) {
+      return Array.prototype.filter.call(doc.querySelectorAll('.button-row .small-button'), function (b) {
+        return b.textContent === label;
+      })[0];
+    }
+    clear(win);
+    rowButton('エクスポート').click();
+    doc.getElementById('export-copy').click();
+    var clipboard = events(win).filter(function (e) { return e.type === 'clipboard.write'; })[0];
+    assert(clipboard && clipboard.text.indexOf('"app": "WingRDPad-VN"') >= 0, 'clipboard export');
+
+    rowButton('エクスポート').click();
+    doc.getElementById('export-save').click();
+    await sleep(60);
+    var saved = win.__W2IN_SAVED_DOCUMENT;
+    assert(saved && saved.name === 'wingrdpad-vn-settings.json', 'export filename');
+    var payload = JSON.parse(saved.text);
+    equal(payload.app, 'WingRDPad-VN', 'export app');
+    equal(payload.version, 2, 'export version');
+
+    payload.presets = { Imported: payload.presets[payload.activePreset] };
+    payload.activePreset = 'Imported';
+    win.__W2IN_NEXT_DOCUMENT = JSON.stringify(payload);
+    rowButton('インポート').click();
+    await sleep(120);
+    var stored = JSON.parse(win.localStorage.getItem('w2in.preview.key_presets'));
+    assert(Object.keys(stored).indexOf('Imported') >= 0, 'import applied');
+    equal(win.localStorage.getItem('w2in.preview.active_preset'), 'Imported', 'active preset stored');
+
+    win.__W2IN_NEXT_DOCUMENT = '{bad json';
+    rowButton('インポート').click();
+    await sleep(120);
+    var storedAfter = JSON.parse(win.localStorage.getItem('w2in.preview.key_presets'));
+    assert(Object.keys(storedAfter).indexOf('Imported') >= 0, 'invalid import keeps state');
+    equal(doc.getElementById('toast').textContent, 'JSONの形式が不正です', 'invalid import toast');
+    frame.remove();
+  });
+
+  test('FX backup export, import and invalid import', async function () {
+    var frame = await loadFrame('/packages/fx/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    var canvas = doc.getElementById('pad');
+    var cw = 393 / 20, ch = 451 / 24;
+    tap(win, canvas, 71, 17.5 * cw, ch);
+    tap(win, canvas, 72, 10.5 * cw, ch);
+
+    doc.getElementById('json-backup-export').click();
+    await sleep(60);
+    var saved = win.__W2IN_SAVED_DOCUMENT;
+    assert(saved && saved.name === 'wingrdpad-fx-backup.json', 'FX backup filename');
+    var backup = JSON.parse(saved.text);
+    equal(backup.app, 'WingRDPad-FX', 'FX backup app');
+    equal(backup.version, 1, 'FX backup version');
+
+    backup.presets = { Restored: backup.presets[backup.activePreset] };
+    backup.activePreset = 'Restored';
+    win.__W2IN_NEXT_DOCUMENT = JSON.stringify(backup);
+    doc.getElementById('json-backup-import').click();
+    await sleep(120);
+    var stored = JSON.parse(win.localStorage.getItem('w2in.preview.fx.state'));
+    assert(Object.keys(stored.presets).indexOf('Restored') >= 0, 'FX backup restored');
+    equal(stored.activePreset, 'Restored', 'FX active restored');
+
+    win.__W2IN_NEXT_DOCUMENT = '{"app":"WingRDPad-FX","presets":{"Bad":[{"type":"key","x":19,"y":2,"w":4,"h":2}]}}';
+    doc.getElementById('json-backup-import').click();
+    await sleep(120);
+    var after = JSON.parse(win.localStorage.getItem('w2in.preview.fx.state'));
+    assert(Object.keys(after.presets).indexOf('Restored') >= 0, 'FX invalid import keeps state');
+    equal(doc.getElementById('toast').textContent,
+      'JSONの形式が不正です。現在の設定は変更されていません', 'FX invalid toast');
+    frame.remove();
+  });
+
+  test('VN migrates the previous W2IN vn.settings storage', async function () {
+    var legacy = {
+      presets: {
+        'Legacy preset': {
+          save: { entries: [{ text: 'S' }] }, load: { entries: [] },
+          auto: { entries: [] }, backlog: { entries: [] }, forward: { entries: [] }
+        }
+      },
+      activePreset: 'Legacy preset'
+    };
+    localStorage.setItem('w2in.preview.vn.settings', JSON.stringify(legacy));
+    ['key_presets', 'active_preset', 'key_mappings'].forEach(function (key) {
+      localStorage.removeItem('w2in.preview.' + key);
+    });
+    var frame = await loadFrame('/packages/vn/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    var doc = frame.contentDocument;
+    await sleep(120);
+    equal(doc.getElementById('preset-button').textContent, 'プリセット: Legacy preset ▾',
+      'legacy active preset is restored');
+    var stored = JSON.parse(win.localStorage.getItem('w2in.preview.key_presets'));
+    assert(Object.keys(stored).indexOf('Legacy preset') >= 0, 'legacy preset migrated to the new key');
+    frame.remove();
+    ['vn.settings', 'key_presets', 'active_preset', 'key_mappings'].forEach(function (key) {
+      localStorage.removeItem('w2in.preview.' + key);
+    });
+  });
+
+  test('FX migrates the previous W2IN fx.state storage', async function () {
+    var legacy = {
+      presets: {
+        Migrated: [{ type: 'key', label: 'A', x: 4, y: 2, w: 4, h: 4, entries: [] }]
+      },
+      activePreset: 'Migrated'
+    };
+    localStorage.setItem('w2in.preview.fx.state', JSON.stringify(legacy));
+    var frame = await loadFrame('/packages/fx/content/index.html?lang=ja');
+    var win = frame.contentWindow;
+    await sleep(120);
+    var stored = JSON.parse(win.localStorage.getItem('w2in.preview.fx.state'));
+    equal(Object.keys(stored.presets), ['Migrated'], 'legacy FX preset kept');
+    equal(stored.activePreset, 'Migrated', 'legacy FX active preset kept');
+    frame.remove();
+    localStorage.removeItem('w2in.preview.fx.state');
+  });
+
+  // ---------- run ----------
+  (async function () {
+    try {
+      localStorage.clear();
+      for (var i = 0; i < tests.length; i++) {
+        try {
+          await tests[i].fn();
+          record(true, tests[i].name);
+        } catch (error) {
+          record(false, tests[i].name, error && error.message ? error.message : String(error));
+        }
+      }
+    } finally {
+      window.__TEST_RESULTS = { passed: passed, failed: failed, lines: lines };
+      resultNode.textContent = lines.join('\n') + '\n\n' + passed + ' passed, ' + failed + ' failed';
+      document.title = failed ? 'FAIL ' + failed : 'PASS ' + passed;
+    }
+  })();
+})();
+</script>
+</body>
+</html>

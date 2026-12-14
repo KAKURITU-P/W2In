@@ -2,9 +2,9 @@
   "specVersion": "0.1",
   "id": "dev.w2in.vn",
   "name": "W2IN VN Pad",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "entry": "content/index.html",
-  "description": "Functional W2IN port of the WingRDPad-VN interaction model: trackpad with 420 ms hold, tap/flick gestures, preset shortcuts, and a Japanese visual-novel oriented key pad.",
+  "description": "Faithful W2IN port of WingRDPad-VN 1.0.0: VN action pad with 550 ms save/load hold, backlog swipe/flick, full-area trackpad gestures, 5 actions x 3 slots, presets, and the original VN JSON format with migration from the earlier W2IN port.",
   "publisher": {
     "id": "dev.w2in",
     "name": "W2IN Reference"
@@ -17,27 +17,23 @@
     "required": [
       {
         "id": "input.keyboard",
-        "reason": "Visual-novel keys, modifiers, and text input."
+        "reason": "Visual-novel keys, modifiers, and mapped system keys."
       },
       {
         "id": "input.pointer",
-        "reason": "Trackpad movement, clicks, and drag."
+        "reason": "Trackpad movement, clicks, drag, and two-finger right click."
       },
       {
         "id": "input.scroll",
-        "reason": "Two-finger scrolling and wheel shortcuts."
-      },
-      {
-        "id": "input.text",
-        "reason": "Send Japanese text to the remote text field."
+        "reason": "Two-finger scrolling, backlog swipe, and wheel mappings."
       },
       {
         "id": "storage.private",
-        "reason": "Save the active VN preset."
+        "reason": "Save presets and key assignments."
       },
       {
         "id": "display.info",
-        "reason": "Follow the host theme, language, and scroll settings."
+        "reason": "Follow the host language, theme, and touchpad settings."
       },
       {
         "id": "storage.document",
@@ -45,19 +41,14 @@
       },
       {
         "id": "feedback.haptic",
-        "reason": "Confirm long-press save/load and button actions."
+        "reason": "Confirm key presses, long presses, and save/load completion."
       },
       {
         "id": "clipboard.write",
         "reason": "Copy exported preset JSON to the clipboard on user request."
       }
     ],
-    "optional": [
-      {
-        "id": "session.disconnect",
-        "reason": "Close the input transport from the VN pad."
-      }
-    ]
+    "optional": []
   },
   "protocol": {
     "min": 1,

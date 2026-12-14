@@ -2,9 +2,9 @@
   "specVersion": "0.1",
   "id": "dev.w2in.fx",
   "name": "W2IN FX Pad",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "entry": "content/index.html",
-  "description": "Functional W2IN port of the WingRDPad-FX grid model: 20x24 grid, system rows, multi-entry buttons, trackpad and trackpad-scroll modes, and FX shared-JSON preset import. The grid and preset modules are reusable by W2IN Creator.",
+  "description": "Faithful Canvas port of WingRDPad-FX 1.0.1: 20x24 grid with 2 system rows, palette drag with live snap, move/delete editing, 3 entries per key, trackpad/scroll gestures with inertia, and FX backup/selected/shared JSON. Grid model reusable by W2IN Creator.",
   "publisher": {
     "id": "dev.w2in",
     "name": "W2IN Reference"
@@ -21,27 +21,23 @@
       },
       {
         "id": "input.pointer",
-        "reason": "Trackpad movement and mouse buttons."
+        "reason": "Trackpad movement, mouse buttons, and drag editing."
       },
       {
         "id": "input.scroll",
-        "reason": "Trackpad scroll mode and wheel actions."
-      },
-      {
-        "id": "input.text",
-        "reason": "Text entries and the text input field."
+        "reason": "Trackpad scroll mode, the scroll strip, and wheel entries."
       },
       {
         "id": "storage.private",
-        "reason": "Save the FX grid preset."
+        "reason": "Save layouts and presets."
       },
       {
         "id": "display.info",
-        "reason": "Follow host theme, layout, and scroll settings."
+        "reason": "Follow host language and trackpad settings."
       },
       {
         "id": "storage.document",
-        "reason": "Import and export FX shared JSON through the user's file picker."
+        "reason": "Import and export FX JSON through the user's file picker."
       },
       {
         "id": "feedback.haptic",
@@ -52,16 +48,7 @@
         "reason": "Copy exported FX JSON to the clipboard on user request."
       }
     ],
-    "optional": [
-      {
-        "id": "input.display-touch",
-        "reason": "The FX system row can toggle display touch."
-      },
-      {
-        "id": "session.disconnect",
-        "reason": "Close the input transport from the FX pad."
-      }
-    ]
+    "optional": []
   },
   "protocol": {
     "min": 1,

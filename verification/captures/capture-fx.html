@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>FX capture harness (402 x 714)</title>
+<style>
+  body { margin: 0; padding: 10px; background: #333; }
+  #grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .panel { background: #222; }
+  .caption { padding: 3px 5px; color: #fff; font: 11px monospace; height: 18px; }
+  iframe { display: block; width: 402px; height: 714px; border: 0; background: #fff; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script>
+(function () {
+  var W = 402, H = 714;
+  function tapCanvas(win, x, y, id) {
+    var canvas = win.document.getElementById('pad');
+    var rect = canvas.getBoundingClientRect();
+    var opts = { pointerId: id, clientX: rect.left + x, clientY: rect.top + y, bubbles: true, pointerType: 'touch' };
+    canvas.dispatchEvent(new win.PointerEvent('pointerdown', opts));
+    canvas.dispatchEvent(new win.PointerEvent('pointerup', opts));
+  }
+  function topTap(win, cellX, id) {
+    var cw = W / 20, ch = H / 24;
+    tapCanvas(win, cellX * cw, ch, id);
+  }
+  var configs = [
+    { label: 'FX main ja', url: '/packages/fx/content/index.html?lang=ja' },
+    { label: 'FX edit mode ja', url: '/packages/fx/content/index.html?lang=ja',
+      setup: function (win) { topTap(win, 17.5, 1); } },
+    { label: 'FX palette ja', url: '/packages/fx/content/index.html?lang=ja',
+      setup: function (win) { topTap(win, 17.5, 2); topTap(win, 13.5, 3); } },
+    { label: 'FX assignment dialog ja', url: '/packages/fx/content/index.html?lang=ja',
+      setup: function (win) {
+        topTap(win, 17.5, 4);
+        tapCanvas(win, 4 * W / 20 + 9, 2 * H / 24 + 9, 5);
+      } },
+    { label: 'FX preset edit dialog ja', url: '/packages/fx/content/index.html?lang=ja',
+      setup: function (win) { topTap(win, 17.5, 6); topTap(win, 10.5, 7); } },
+    { label: 'FX main en', url: '/packages/fx/content/index.html?lang=en' }
+  ];
+  var grid = document.getElementById('grid');
+  configs.forEach(function (cfg) {
+    var panel = document.createElement('div');
+    panel.className = 'panel';
+    var caption = document.createElement('div');
+    caption.className = 'caption';
+    caption.textContent = cfg.label;
+    var frame = document.createElement('iframe');
+    frame.width = W;
+    frame.height = H;
+    frame.src = cfg.url;
+    panel.appendChild(caption);
+    panel.appendChild(frame);
+    grid.appendChild(panel);
+    frame.addEventListener('load', function () {
+      setTimeout(function () {
+        try { if (cfg.setup) cfg.setup(frame.contentWindow, frame.contentDocument); }
+        catch (error) { caption.textContent += ' ERROR: ' + error.message; }
+      }, 350);
+    });
+  });
+})();
+</script>
+</body>
+</html>

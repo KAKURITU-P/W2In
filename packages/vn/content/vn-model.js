@@ -1,7 +1,17 @@
 /*
- * W2IN VN model - DOM-free key catalog, entry conversion, and preset JSON.
- * Compatible with WingRDPad-VN's export format:
- *   { app: "WingRDPad-VN", version: 2, activePreset, presets: { name: { action: { entries: [...] } } } }
+ * W2IN VN model - DOM-free data model for the WingRDPad-VN port.
+ *
+ * Derived from WingRDPad-VN (Apache License 2.0), Copyright 2026 kakuritu:
+ *   KeyMapping.kt, KeyCatalog.kt, MainActivity.kt
+ *
+ * JSON compatibility (the exact shapes written by the Android app):
+ *   entry:  { "text": "S" } | { "sc": 28, "ext": false, "mouse": "none" }
+ *   preset: { "save": { "entries": [ ... ] }, ... }
+ *   export: { "app": "WingRDPad-VN", "version": 2,
+ *             "activePreset": "...", "presets": { "name": preset } }
+ *   legacy: a flat preset object (action -> { entries: [...] })
+ *
+ * This file has no DOM dependency so it can be reused and tested directly.
  */
 (function (global) {
   'use strict';
@@ -9,42 +19,42 @@
   var ACTIONS = ['save', 'load', 'auto', 'backlog', 'forward'];
   var MAX_SLOTS = 3;
 
-  // Same order and scan codes as WingRDPad-VN KeyCatalog.kt.
+  /* R.array.system_key_options order from WingRDPad-VN. Labels are i18n keys. */
   var SYSTEM_OPTIONS = [
-    { id: 'none', sc: 0, ext: false, mouse: 'none' },
-    { id: 'enter', sc: 0x1C, ext: false, mouse: 'none' },
-    { id: 'space', sc: 0x39, ext: false, mouse: 'none' },
-    { id: 'ctrl', sc: 0x1D, ext: false, mouse: 'none' },
-    { id: 'shift', sc: 0x2A, ext: false, mouse: 'none' },
-    { id: 'alt', sc: 0x38, ext: false, mouse: 'none' },
-    { id: 'esc', sc: 0x01, ext: false, mouse: 'none' },
-    { id: 'tab', sc: 0x0F, ext: false, mouse: 'none' },
-    { id: 'backspace', sc: 0x0E, ext: false, mouse: 'none' },
-    { id: 'delete', sc: 0x53, ext: true, mouse: 'none' },
-    { id: 'f1', sc: 0x3B, ext: false, mouse: 'none' },
-    { id: 'f2', sc: 0x3C, ext: false, mouse: 'none' },
-    { id: 'f3', sc: 0x3D, ext: false, mouse: 'none' },
-    { id: 'f4', sc: 0x3E, ext: false, mouse: 'none' },
-    { id: 'f5', sc: 0x3F, ext: false, mouse: 'none' },
-    { id: 'f6', sc: 0x40, ext: false, mouse: 'none' },
-    { id: 'f7', sc: 0x41, ext: false, mouse: 'none' },
-    { id: 'f8', sc: 0x42, ext: false, mouse: 'none' },
-    { id: 'f9', sc: 0x43, ext: false, mouse: 'none' },
-    { id: 'f10', sc: 0x44, ext: false, mouse: 'none' },
-    { id: 'f11', sc: 0x57, ext: false, mouse: 'none' },
-    { id: 'f12', sc: 0x58, ext: false, mouse: 'none' },
-    { id: 'up', sc: 0x48, ext: true, mouse: 'none' },
-    { id: 'down', sc: 0x50, ext: true, mouse: 'none' },
-    { id: 'left', sc: 0x4B, ext: true, mouse: 'none' },
-    { id: 'right', sc: 0x4D, ext: true, mouse: 'none' },
-    { id: 'pageup', sc: 0x49, ext: true, mouse: 'none' },
-    { id: 'pagedown', sc: 0x51, ext: true, mouse: 'none' },
-    { id: 'home', sc: 0x47, ext: true, mouse: 'none' },
-    { id: 'end', sc: 0x4F, ext: true, mouse: 'none' },
-    { id: 'mouse-left', sc: 0, ext: false, mouse: 'left' },
-    { id: 'mouse-right', sc: 0, ext: false, mouse: 'right' },
-    { id: 'wheel-up', sc: 0, ext: false, mouse: 'wheel_up' },
-    { id: 'wheel-down', sc: 0, ext: false, mouse: 'wheel_down' }
+    { id: 'none', sc: 0, ext: false, mouse: 'none', labelKey: 'sys.none' },
+    { id: 'enter', sc: 0x1C, ext: false, mouse: 'none', labelKey: 'sys.enter' },
+    { id: 'space', sc: 0x39, ext: false, mouse: 'none', labelKey: 'sys.space' },
+    { id: 'ctrl', sc: 0x1D, ext: false, mouse: 'none', labelKey: 'sys.ctrl' },
+    { id: 'shift', sc: 0x2A, ext: false, mouse: 'none', labelKey: 'sys.shift' },
+    { id: 'alt', sc: 0x38, ext: false, mouse: 'none', labelKey: 'sys.alt' },
+    { id: 'esc', sc: 0x01, ext: false, mouse: 'none', labelKey: 'sys.esc' },
+    { id: 'tab', sc: 0x0F, ext: false, mouse: 'none', labelKey: 'sys.tab' },
+    { id: 'backspace', sc: 0x0E, ext: false, mouse: 'none', labelKey: 'sys.backspace' },
+    { id: 'delete', sc: 0x53, ext: true, mouse: 'none', labelKey: 'sys.delete' },
+    { id: 'f1', sc: 0x3B, ext: false, mouse: 'none', labelKey: 'sys.f1' },
+    { id: 'f2', sc: 0x3C, ext: false, mouse: 'none', labelKey: 'sys.f2' },
+    { id: 'f3', sc: 0x3D, ext: false, mouse: 'none', labelKey: 'sys.f3' },
+    { id: 'f4', sc: 0x3E, ext: false, mouse: 'none', labelKey: 'sys.f4' },
+    { id: 'f5', sc: 0x3F, ext: false, mouse: 'none', labelKey: 'sys.f5' },
+    { id: 'f6', sc: 0x40, ext: false, mouse: 'none', labelKey: 'sys.f6' },
+    { id: 'f7', sc: 0x41, ext: false, mouse: 'none', labelKey: 'sys.f7' },
+    { id: 'f8', sc: 0x42, ext: false, mouse: 'none', labelKey: 'sys.f8' },
+    { id: 'f9', sc: 0x43, ext: false, mouse: 'none', labelKey: 'sys.f9' },
+    { id: 'f10', sc: 0x44, ext: false, mouse: 'none', labelKey: 'sys.f10' },
+    { id: 'f11', sc: 0x57, ext: false, mouse: 'none', labelKey: 'sys.f11' },
+    { id: 'f12', sc: 0x58, ext: false, mouse: 'none', labelKey: 'sys.f12' },
+    { id: 'up', sc: 0x48, ext: true, mouse: 'none', labelKey: 'sys.up' },
+    { id: 'down', sc: 0x50, ext: true, mouse: 'none', labelKey: 'sys.down' },
+    { id: 'left', sc: 0x4B, ext: true, mouse: 'none', labelKey: 'sys.left' },
+    { id: 'right', sc: 0x4D, ext: true, mouse: 'none', labelKey: 'sys.right' },
+    { id: 'pageup', sc: 0x49, ext: true, mouse: 'none', labelKey: 'sys.pageup' },
+    { id: 'pagedown', sc: 0x51, ext: true, mouse: 'none', labelKey: 'sys.pagedown' },
+    { id: 'home', sc: 0x47, ext: true, mouse: 'none', labelKey: 'sys.home' },
+    { id: 'end', sc: 0x4F, ext: true, mouse: 'none', labelKey: 'sys.end' },
+    { id: 'mouse-left', sc: 0, ext: false, mouse: 'left', labelKey: 'sys.leftClick' },
+    { id: 'mouse-right', sc: 0, ext: false, mouse: 'right', labelKey: 'sys.rightClick' },
+    { id: 'wheel-up', sc: 0, ext: false, mouse: 'wheel_up', labelKey: 'sys.wheelUp' },
+    { id: 'wheel-down', sc: 0, ext: false, mouse: 'wheel_down', labelKey: 'sys.wheelDown' }
   ];
 
   var TEXT_SCANCODES = {
@@ -56,115 +66,169 @@
     '6': 0x07, '7': 0x08, '8': 0x09, '9': 0x0A, '0': 0x0B
   };
 
-  function optionById(id) {
-    for (var i = 0; i < SYSTEM_OPTIONS.length; i++) if (SYSTEM_OPTIONS[i].id === id) return SYSTEM_OPTIONS[i];
-    return SYSTEM_OPTIONS[0];
-  }
+  var MODIFIER_SCANCODES = [0x1D, 0x2A, 0x38];
+  var MOUSE_ACTIONS = ['none', 'left', 'right', 'wheel_up', 'wheel_down'];
 
-  function optionForEntry(entry) {
-    if (!entry) return SYSTEM_OPTIONS[0];
-    if (entry.mouse && entry.mouse !== 'none') {
-      return SYSTEM_OPTIONS.filter(function (o) { return o.mouse === entry.mouse; })[0] || SYSTEM_OPTIONS[0];
-    }
-    return SYSTEM_OPTIONS.filter(function (o) {
-      return o.mouse === 'none' && o.sc === entry.sc && o.ext === !!entry.ext;
-    })[0] || SYSTEM_OPTIONS[0];
-  }
-
-  function normalizeEntry(raw) {
-    if (!raw || typeof raw !== 'object') return null;
-    var text = String(raw.text == null ? '' : raw.text).trim();
-    if (text) {
-      var ch = text.charAt(0).toUpperCase();
-      return /^[A-Z0-9]$/.test(ch) ? { text: ch } : null;
-    }
-    var mouse = String(raw.mouse || 'none').toLowerCase();
-    if (['left', 'right', 'wheel_up', 'wheel_down'].indexOf(mouse) >= 0) {
-      return { sc: 0, ext: false, mouse: mouse };
-    }
-    var sc = parseInt(raw.sc, 10);
-    if (isNaN(sc) || sc < 0 || sc > 0x7F) return null;
-    if (sc === 0) return null;
-    return { sc: sc, ext: !!raw.ext, mouse: 'none' };
-  }
-
-  function entryToOption(entry) {
-    return optionForEntry(entry).id;
-  }
-
-  function entryFromOption(id) {
-    var option = optionById(id);
-    if (!option || option.id === 'none') return null;
-    return { sc: option.sc, ext: option.ext, mouse: option.mouse };
-  }
-
-  function normalizeMapping(raw) {
-    var entries = [];
-    if (raw && Array.isArray(raw.entries)) {
-      raw.entries.slice(0, MAX_SLOTS).forEach(function (entry) {
-        var normalized = normalizeEntry(entry);
-        if (normalized) entries.push(normalized);
-      });
-    }
-    return { entries: entries };
-  }
-
-  function normalizePresetsObject(raw) {
-    var presets = {};
-    var names = Object.keys(raw || {});
-    names.forEach(function (name) {
-      var source = raw[name];
-      if (!source || typeof source !== 'object') return;
-      var mapping = {};
-      var known = 0;
-      ACTIONS.forEach(function (action) {
-        if (source[action] && typeof source[action] === 'object') {
-          mapping[action] = normalizeMapping(source[action]);
-          known++;
-        } else {
-          mapping[action] = { entries: [] };
-        }
-      });
-      if (known > 0) presets[String(name).slice(0, 64)] = mapping;
-    });
-    return presets;
-  }
-
-  function defaultPresets() {
-    function text(value) { return { entries: [{ text: value }] }; }
-    function system(sc, ext) { return { entries: [{ sc: sc, ext: !!ext, mouse: 'none' }] }; }
-    function mouse(value) { return { entries: [{ sc: 0, ext: false, mouse: value }] }; }
-    // WingRDPad-VN 1.0.0 KeyEntry.defaultFor(): E / wheel up / A / F5 / F7.
+  function entry(text, sc, ext, mouse) {
     return {
-      'Default': {
-        save: system(0x3F, false),
-        load: system(0x41, false),
-        auto: text('A'),
-        backlog: mouse('wheel_up'),
-        forward: text('E')
-      }
+      text: text == null ? null : String(text),
+      sc: sc || 0,
+      ext: !!ext,
+      mouse: mouse || 'none'
     };
   }
 
-  function createState() {
-    return { presets: defaultPresets(), activePreset: 'Default' };
+  function isNone(e) {
+    return e.text == null && e.sc <= 0 && e.mouse === 'none';
   }
 
-  function cloneMappings(mapping) {
+  function isModifier(e) {
+    return e.mouse === 'none' && MODIFIER_SCANCODES.indexOf(e.sc) >= 0;
+  }
+
+  function scanCodeForChar(ch) {
+    var key = String(ch || '').toUpperCase();
+    return TEXT_SCANCODES[key] || 0;
+  }
+
+  function defaultEntriesFor(action) {
+    switch (action) {
+      case 'forward': return [entry('E')];
+      case 'backlog': return [entry(null, 0, false, 'wheel_up')];
+      case 'auto': return [entry('A')];
+      case 'save': return [entry(null, 0x3F, false, 'none')];
+      case 'load': return [entry(null, 0x41, false, 'none')];
+      default: return [];
+    }
+  }
+
+  // The Android 1.0.x distribution default is the "Sanoba Witch" assignment.
+  function sanobaMappings() {
+    return {
+      save: { entries: [entry('S')] },
+      load: { entries: [entry('L')] },
+      auto: { entries: [entry('A')] },
+      backlog: { entries: [entry('R')] },
+      forward: { entries: [entry(null, 0x1C, false, 'none')] }
+    };
+  }
+
+  function defaultMappings() {
     var result = {};
     ACTIONS.forEach(function (action) {
-      result[action] = {
-        entries: ((mapping && mapping[action] && mapping[action].entries) || [])
-          .slice(0, MAX_SLOTS).map(function (entry) { return JSON.parse(JSON.stringify(entry)); })
-      };
+      result[action] = { entries: defaultEntriesFor(action) };
     });
     return result;
   }
 
-  function exportJson(state) {
+  function cloneEntry(e) {
+    return entry(e.text, e.sc, e.ext, e.mouse);
+  }
+
+  function cloneMapping(mapping) {
+    return {
+      entries: ((mapping && mapping.entries) || []).slice(0, MAX_SLOTS).map(cloneEntry)
+    };
+  }
+
+  function cloneMappings(mappings) {
+    var result = {};
+    ACTIONS.forEach(function (action) {
+      result[action] = cloneMapping(mappings && mappings[action]);
+    });
+    return result;
+  }
+
+  function mappingFromJson(obj) {
+    if (!obj || typeof obj !== 'object') throw new Error('mapping must be an object');
+    var arr = obj.entries;
+    var result = [];
+    if (arr != null) {
+      if (!Array.isArray(arr)) throw new Error('entries must be an array');
+      var count = Math.min(arr.length, MAX_SLOTS);
+      for (var i = 0; i < count; i++) {
+        var raw = arr[i];
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          throw new Error('entry must be an object');
+        }
+        result.push(entryFromJson(raw));
+      }
+    }
+    return { entries: result };
+  }
+
+  function entryFromJson(raw) {
+    var text = String(raw.text == null ? '' : raw.text).trim();
+    if (text) return entry(text.charAt(0).toUpperCase());
+    var mouse = String(raw.mouse == null ? 'none' : raw.mouse).toLowerCase();
+    if (MOUSE_ACTIONS.indexOf(mouse) < 0) mouse = 'none';
+    var sc = parseInt(raw.sc, 10);
+    if (isNaN(sc)) sc = 0;
+    return entry(null, sc, !!raw.ext, mouse);
+  }
+
+  function entryToJson(e) {
+    if (e.text != null) return { text: e.text };
+    return { sc: e.sc, ext: !!e.ext, mouse: e.mouse || 'none' };
+  }
+
+  function mappingToJson(mapping) {
+    return {
+      entries: ((mapping && mapping.entries) || []).slice(0, MAX_SLOTS).map(entryToJson)
+    };
+  }
+
+  /**
+   * MainActivity.parseMappingsValidated: at least one known action object is
+   * required; missing actions fall back to ActionMapping.defaultFor(action).
+   */
+  function parseMappingsValidated(obj) {
+    var found = false;
+    var result = {};
+    ACTIONS.forEach(function (action) {
+      var actionObj = obj ? obj[action] : null;
+      if (actionObj && typeof actionObj === 'object' && !Array.isArray(actionObj)) {
+        found = true;
+        result[action] = mappingFromJson(actionObj);
+      }
+    });
+    if (!found) return null;
+    ACTIONS.forEach(function (action) {
+      if (!result[action]) result[action] = { entries: defaultEntriesFor(action) };
+    });
+    return result;
+  }
+
+  function parseMappings(obj) {
+    var result = {};
+    ACTIONS.forEach(function (action) {
+      var actionObj = obj ? obj[action] : null;
+      result[action] = actionObj && typeof actionObj === 'object'
+        ? mappingFromJson(actionObj)
+        : { entries: defaultEntriesFor(action) };
+    });
+    return result;
+  }
+
+  function createInitialState(defaultPresetName) {
+    var name = defaultPresetName || 'Default';
+    var presets = {};
+    presets[name] = sanobaMappings();
+    return { presets: presets, activePreset: name };
+  }
+
+  function mappingsToJson(mappings) {
+    var obj = {};
+    ACTIONS.forEach(function (action) {
+      obj[action] = mappingToJson(mappings[action] || { entries: defaultEntriesFor(action) });
+    });
+    return obj;
+  }
+
+  function exportPayload(state) {
     var presets = {};
     Object.keys(state.presets).forEach(function (name) {
-      presets[name] = cloneMappings(state.presets[name]);
+      presets[name] = mappingsToJson(state.presets[name]);
     });
     return {
       app: 'WingRDPad-VN',
@@ -175,32 +239,89 @@
   }
 
   /**
-   * Accepts the VN preset format and the older flat assignment-only format.
-   * Throws on JSON with no known actions.
+   * MainActivity.importSettingsJson. Returns a new state, or null when the
+   * document is invalid (the caller keeps the current state).
    */
-  function importJson(raw, currentState) {
-    if (!raw || typeof raw !== 'object') throw new Error('preset must be an object');
-    var base = currentState || createState();
-    var next = {
-      presets: JSON.parse(JSON.stringify(base.presets)),
-      activePreset: base.activePreset
-    };
-    if (raw.presets && typeof raw.presets === 'object' && !Array.isArray(raw.presets)) {
-      var imported = normalizePresetsObject(raw.presets);
-      if (!Object.keys(imported).length) throw new Error('no known actions');
-      next.presets = imported;
-      var requested = String(raw.activePreset || '');
-      next.activePreset = imported[requested] ? requested : Object.keys(imported)[0];
-      return next;
+  function importPayload(raw, currentState) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var presetsObj = raw.presets;
+    if (presetsObj && typeof presetsObj === 'object' && !Array.isArray(presetsObj)) {
+      var loaded = {};
+      var loadedOrder = [];
+      var names = Object.keys(presetsObj);
+      for (var i = 0; i < names.length; i++) {
+        var rawName = names[i];
+        var name = String(rawName).trim();
+        var presetObj = presetsObj[rawName];
+        if (!presetObj || typeof presetObj !== 'object' || Array.isArray(presetObj)) continue;
+        if (!name) continue;
+        var parsed = parseMappingsValidated(presetObj);
+        if (!parsed) return null;
+        if (!Object.prototype.hasOwnProperty.call(loaded, name)) loadedOrder.push(name);
+        loaded[name] = parsed;
+      }
+      if (!loadedOrder.length) return null;
+      var requested = String(raw.activePreset == null ? '' : raw.activePreset);
+      return {
+        presets: loaded,
+        presetOrder: loadedOrder,
+        activePreset: Object.prototype.hasOwnProperty.call(loaded, requested)
+          ? requested : loadedOrder[0]
+      };
     }
-    var flat = normalizePresetsObject({ Imported: raw });
-    if (!flat.Imported) throw new Error('no known actions');
-    next.presets[next.activePreset] = flat.Imported;
-    return next;
+    var imported = parseMappingsValidated(raw);
+    if (!imported) return null;
+    var base = currentState || createInitialState();
+    var presets = {};
+    var order = base.presetOrder ? base.presetOrder.slice() : Object.keys(base.presets);
+    order.forEach(function (name) { presets[name] = cloneMappings(base.presets[name]); });
+    presets[base.activePreset] = imported;
+    if (order.indexOf(base.activePreset) < 0) order.push(base.activePreset);
+    return { presets: presets, presetOrder: order, activePreset: base.activePreset };
   }
 
   function parseJson(text, currentState) {
-    return importJson(JSON.parse(String(text)), currentState);
+    try {
+      return importPayload(JSON.parse(String(text)), currentState);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function mappingToEntryIndexes(mapping) {
+    var indexes = [];
+    ((mapping && mapping.entries) || []).forEach(function (e) {
+      if (isNone(e)) return;
+      var index = -1;
+      if (e.text != null) return; // text entries are not in the system list
+      for (var i = 0; i < SYSTEM_OPTIONS.length; i++) {
+        var o = SYSTEM_OPTIONS[i];
+        if (o.mouse === e.mouse && o.sc === e.sc && o.ext === !!e.ext) { index = i; break; }
+      }
+      indexes.push(index);
+    });
+    return indexes;
+  }
+
+  function optionForEntry(e) {
+    if (!e) return SYSTEM_OPTIONS[0];
+    for (var i = 0; i < SYSTEM_OPTIONS.length; i++) {
+      var o = SYSTEM_OPTIONS[i];
+      if (o.mouse !== 'none' && o.mouse === e.mouse) return o;
+      if (o.mouse === 'none' && e.mouse === 'none' && o.sc === e.sc && o.ext === !!e.ext) return o;
+    }
+    return SYSTEM_OPTIONS[0];
+  }
+
+  function optionFromId(id) {
+    for (var i = 0; i < SYSTEM_OPTIONS.length; i++) {
+      if (SYSTEM_OPTIONS[i].id === id) return SYSTEM_OPTIONS[i];
+    }
+    return SYSTEM_OPTIONS[0];
+  }
+
+  function mappingsEqual(a, b) {
+    return JSON.stringify(mappingsToJson(a)) === JSON.stringify(mappingsToJson(b));
   }
 
   global.W2IN_VN_MODEL = {
@@ -208,17 +329,31 @@
     MAX_SLOTS: MAX_SLOTS,
     SYSTEM_OPTIONS: SYSTEM_OPTIONS,
     TEXT_SCANCODES: TEXT_SCANCODES,
-    optionById: optionById,
-    optionForEntry: optionForEntry,
-    entryToOption: entryToOption,
-    entryFromOption: entryFromOption,
-    normalizeEntry: normalizeEntry,
-    normalizeMapping: normalizeMapping,
-    defaultPresets: defaultPresets,
-    createState: createState,
+    MODIFIER_SCANCODES: MODIFIER_SCANCODES,
+    entry: entry,
+    isNone: isNone,
+    isModifier: isModifier,
+    scanCodeForChar: scanCodeForChar,
+    defaultEntriesFor: defaultEntriesFor,
+    defaultMappings: defaultMappings,
+    sanobaMappings: sanobaMappings,
+    cloneEntry: cloneEntry,
+    cloneMapping: cloneMapping,
     cloneMappings: cloneMappings,
-    exportJson: exportJson,
-    importJson: importJson,
-    parseJson: parseJson
+    entryFromJson: entryFromJson,
+    entryToJson: entryToJson,
+    mappingFromJson: mappingFromJson,
+    mappingToJson: mappingToJson,
+    parseMappingsValidated: parseMappingsValidated,
+    parseMappings: parseMappings,
+    createInitialState: createInitialState,
+    mappingsToJson: mappingsToJson,
+    exportPayload: exportPayload,
+    importPayload: importPayload,
+    parseJson: parseJson,
+    optionForEntry: optionForEntry,
+    optionFromId: optionFromId,
+    mappingToEntryIndexes: mappingToEntryIndexes,
+    mappingsEqual: mappingsEqual
   };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

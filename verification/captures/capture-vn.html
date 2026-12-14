@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>VN capture harness (402 x 662)</title>
+<style>
+  body { margin: 0; padding: 10px; background: #333; }
+  #grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .panel { background: #222; }
+  .caption { padding: 3px 5px; color: #fff; font: 11px monospace; height: 18px; }
+  iframe { display: block; width: 402px; height: 662px; border: 0; background: #000; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script>
+(function () {
+  var configs = [
+    { label: 'VN main ja light', url: '/packages/vn/content/index.html?lang=ja&theme=light' },
+    { label: 'VN main ja dark', url: '/packages/vn/content/index.html?lang=ja&theme=dark' },
+    { label: 'VN mouse mode ja', url: '/packages/vn/content/index.html?lang=ja&theme=light',
+      setup: function (win) { win.document.getElementById('btn-mouse').click(); } },
+    { label: 'VN settings ja', url: '/packages/vn/content/index.html?lang=ja&theme=light',
+      setup: function (win) { win.document.getElementById('btn-settings').click(); } },
+    { label: 'VN preset picker ja', url: '/packages/vn/content/index.html?lang=ja&theme=light',
+      setup: function (win) { win.document.getElementById('preset-button').click(); } },
+    { label: 'VN export dialog ja', url: '/packages/vn/content/index.html?lang=ja&theme=light',
+      setup: function (win) {
+        win.document.getElementById('btn-settings').click();
+        var buttons = win.document.querySelectorAll('.button-row .small-button');
+        for (var i = 0; i < buttons.length; i++) if (buttons[i].textContent === 'エクスポート') buttons[i].click();
+      } },
+    { label: 'VN main en light', url: '/packages/vn/content/index.html?lang=en&theme=light' },
+    { label: 'VN settings en', url: '/packages/vn/content/index.html?lang=en&theme=light',
+      setup: function (win) { win.document.getElementById('btn-settings').click(); } }
+  ];
+  var grid = document.getElementById('grid');
+  configs.forEach(function (cfg) {
+    var panel = document.createElement('div');
+    panel.className = 'panel';
+    var caption = document.createElement('div');
+    caption.className = 'caption';
+    caption.textContent = cfg.label;
+    var frame = document.createElement('iframe');
+    frame.width = 402;
+    frame.height = 662;
+    frame.src = cfg.url;
+    panel.appendChild(caption);
+    panel.appendChild(frame);
+    grid.appendChild(panel);
+    frame.addEventListener('load', function () {
+      setTimeout(function () {
+        try { if (cfg.setup) cfg.setup(frame.contentWindow, frame.contentDocument); }
+        catch (error) { caption.textContent += ' ERROR: ' + error.message; }
+      }, 350);
+    });
+  });
+  window.__CAPTURE_READY = function () { return configs.length; };
+})();
+</script>
+</body>
+</html>

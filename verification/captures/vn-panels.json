@@ -1,0 +1,14 @@
+{
+  "image": "C:/Users/kobai/.cache/opencode/browser-exports/d337b5777c176258b45c0d43481c86bcefd7fbef58cfe0dbbd599a370b63a895/b4b7195a-e424-49dc-aeca-afe1a74c2f56/0/screenshot.png",
+  "output": "verification/captures/vn",
+  "panels": [
+    { "label": "VN main ja light", "x": 10, "y": 34, "w": 402, "h": 662 },
+    { "label": "VN main ja dark", "x": 422, "y": 34, "w": 402, "h": 662 },
+    { "label": "VN mouse mode ja", "x": 10, "y": 730, "w": 402, "h": 662 },
+    { "label": "VN settings ja", "x": 422, "y": 730, "w": 402, "h": 662 },
+    { "label": "VN preset picker ja", "x": 10, "y": 1426, "w": 402, "h": 662 },
+    { "label": "VN export dialog ja", "x": 422, "y": 1426, "w": 402, "h": 662 },
+    { "label": "VN main en light", "x": 10, "y": 2122, "w": 402, "h": 662 },
+    { "label": "VN settings en", "x": 422, "y": 2122, "w": 402, "h": 662 }
+  ]
+}

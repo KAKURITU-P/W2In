@@ -1,5 +1,9 @@
 # 12. VN / FX 参照パッケージと W2IN Creator
 
+> **注**: この文書は 0.1.0 時点の記録である。0.2.0 では VN/FX を本家ソースから
+> 忠実移植し直した。最新の内容は
+> [`17-vn-fx-faithful-port.md`](17-vn-fx-faithful-port.md) を参照。
+
 Status: Beta。VN/FX は Runtime の特別扱いを受けない通常の `.w2in` である。
 
 ## 12.1 方針

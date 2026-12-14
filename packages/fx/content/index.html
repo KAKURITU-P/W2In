@@ -3,121 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="color-scheme" content="dark light">
-  <title>W2IN FX Pad</title>
+  <meta name="color-scheme" content="light">
+  <title>WingRDPad FX</title>
   <link rel="stylesheet" href="style.css">
   <script src="/__w2in/sdk.js"></script>
 </head>
-<body class="light">
-  <header class="topbar">
-    <div class="brand">W2IN <span>FX Pad</span></div>
-    <div id="transport" class="pill">TCP: --</div>
-    <div id="web" class="pill">web: --</div>
-    <button id="preset-open" class="ghost" type="button">Preset</button>
-    <button id="edit-toggle" class="ghost" type="button">Edit</button>
-    <button id="help" class="ghost" type="button">Help</button>
-    <button id="disconnect" class="danger" type="button">Disc</button>
-  </header>
-
-  <div id="system-row" class="system-row" aria-label="FX system rows"></div>
-
-  <main class="fx-main">
-    <div id="edit-toolbar" class="edit-toolbar" hidden>
-      <select id="preset-select" aria-label="preset"></select>
-      <button id="preset-new" type="button">New</button>
-      <button id="preset-rename" type="button">Rename</button>
-      <button id="preset-delete" type="button">Delete</button>
-    </div>
-
-    <div class="workspace">
-      <div id="grid-wrap" class="grid-wrap">
-        <div id="grid" class="grid" aria-label="FX 20 by 24 grid"></div>
-      </div>
-      <aside id="palette" class="palette" hidden></aside>
-    </div>
-
-    <div class="textrow">
-      <input id="text" type="text" maxlength="64" autocomplete="off" autocapitalize="off"
-             spellcheck="false" placeholder="Text entry (BMP, 64 chars)">
-      <button id="send-text" class="primary" type="button">Send</button>
-    </div>
-  </main>
+<body>
+  <canvas id="pad"></canvas>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <dialog id="assign-dialog" class="dialog">
-    <form method="dialog">
-      <h2 id="assign-title">Edit component</h2>
-      <label class="field">Label
-        <input id="assign-label" type="text" maxlength="24" autocomplete="off">
-      </label>
-      <div id="assign-entries"></div>
-      <menu>
-        <button id="assign-delete" type="button" class="danger">Delete</button>
-        <button id="assign-save" type="button" class="primary">Save</button>
-        <button value="cancel" type="submit">Cancel</button>
-      </menu>
-    </form>
+    <h2 id="assign-title">Key assignment</h2>
+    <div id="assign-slots" class="assign-slots"></div>
+    <p id="assign-hint" class="dialog-hint"></p>
+    <div class="dialog-buttons">
+      <button id="assign-cancel" class="text-button" type="button">Cancel</button>
+      <button id="assign-ok" class="text-button accent" type="button">OK</button>
+    </div>
   </dialog>
 
-  <dialog id="preset-dialog" class="dialog">
-    <form method="dialog">
-      <h2>FX preset JSON</h2>
-      <p class="muted">WingRDPad-FX backup / selected / shared JSON を取り込めます。</p>
-      <textarea id="preset-text" spellcheck="false"></textarea>
-      <menu>
-        <button id="preset-export-backup" type="button">Export backup</button>
-        <button id="preset-export-selected" type="button">Export selected</button>
-        <button id="preset-import" type="button" class="primary">Import</button>
-        <button id="preset-copy" type="button">Copy</button>
-        <button id="preset-save-file" type="button">Save file</button>
-        <button id="preset-open-file" type="button">Open file</button>
-        <button value="close" type="submit">Close</button>
-      </menu>
-    </form>
+  <dialog id="preset-dialog" class="dialog preset-dialog">
+    <h2 id="preset-dialog-title">Edit presets</h2>
+    <div class="preset-body">
+      <input id="layout-name" type="text" maxlength="64" autocomplete="off">
+      <button id="save-layout" class="block-button" type="button">Save current layout</button>
+      <button id="delete-layout" class="block-button" type="button">Delete selected</button>
+
+      <div id="json-section-title" class="section-title"></div>
+      <button id="json-backup-export" class="block-button" type="button"></button>
+      <button id="json-backup-import" class="block-button" type="button"></button>
+      <button id="json-share-import" class="block-button" type="button"></button>
+      <button id="json-share-export" class="block-button" type="button"></button>
+
+      <div id="layout-list-title" class="section-title"></div>
+      <div id="layout-list" class="layout-list"></div>
+    </div>
+    <div class="dialog-buttons">
+      <button id="preset-close" class="text-button" type="button">Close</button>
+    </div>
   </dialog>
 
-  <dialog id="name-dialog" class="dialog">
-    <h2 id="name-title">Preset name</h2>
-    <input id="name-input" type="text" maxlength="64" autocomplete="off">
-    <menu>
-      <button id="name-ok" type="button" class="primary">OK</button>
-      <button id="name-cancel" type="button">Cancel</button>
-    </menu>
+  <dialog id="json-output-dialog" class="dialog">
+    <h2 id="json-output-title">Shared preset JSON</h2>
+    <pre id="json-output-text" class="json-output"></pre>
+    <div class="dialog-buttons">
+      <button id="json-output-copy" class="text-button" type="button">Copy</button>
+      <button id="json-output-save" class="text-button" type="button">Save file</button>
+      <button id="json-output-close" class="text-button accent" type="button">Close</button>
+    </div>
   </dialog>
-
-  <dialog id="confirm-dialog" class="dialog">
-    <h2 id="confirm-title">Confirm</h2>
-    <p id="confirm-message"></p>
-    <menu>
-      <button id="confirm-yes" type="button" class="danger">OK</button>
-      <button id="confirm-no" type="button">Cancel</button>
-    </menu>
-  </dialog>
-
-  <dialog id="disconnect-dialog" class="dialog">
-    <form method="dialog">
-      <p>入力セッションを切断します。続行しますか？</p>
-      <menu>
-        <button value="cancel" type="submit">Cancel</button>
-        <button value="confirm" class="danger" type="submit">切断</button>
-      </menu>
-    </form>
-  </dialog>
-
-  <dialog id="help-dialog" class="dialog">
-    <form method="dialog">
-      <h2>FX Pad</h2>
-      <p>WingRDPad-FX の 20×24 グリッド、上 2 行のシステム領域、部品配置、1 ボタン最大 3 エントリ、Trackpad / Trackpad Scroll、複数プリセット、shared JSON を W2IN SDK だけで再現する参照パッケージです。</p>
-      <ul>
-        <li>通常画面: キーをタップすると割り当てを送信。Trackpad は 1 本指移動/タップ/長押し、2 本指タップ/スクロール、下部左右ボタン。</li>
-        <li>Edit: 部品の移動、追加、削除、キー割り当て、プリセット管理。</li>
-        <li>JSON は FX backup / selected / shared 形式に対応。</li>
-        <li><code>fx-model.js</code> は DOM 非依存で、W2IN Creator から再利用できます。</li>
-      </ul>
-      <menu><button value="close" type="submit">Close</button></menu>
-    </form>
-  </dialog>
-
-  <footer id="log" class="log" aria-live="polite"></footer>
 
   <script src="fx-model.js"></script>
   <script src="app.js"></script>

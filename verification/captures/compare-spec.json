@@ -1,0 +1,24 @@
+{
+  "pairs": [
+    {
+      "name": "vn-main-upstream-vs-dark",
+      "upstream": "captures/upstream-vn-main.png",
+      "upstreamCrop": [0, 75, 1080, 1855],
+      "port": "verification/captures/vn/vn-main-ja-dark.png",
+      "output": "verification/captures/compare"
+    },
+    {
+      "name": "vn-main-upstream-vs-light",
+      "upstream": "captures/upstream-vn-main.png",
+      "upstreamCrop": [0, 75, 1080, 1855],
+      "port": "verification/captures/vn/vn-main-ja-light.png",
+      "output": "verification/captures/compare"
+    },
+    {
+      "name": "fx-main-upstream-vs-ja",
+      "upstream": "captures/upstream-fx-main.png",
+      "port": "verification/captures/fx/fx-main-ja.png",
+      "output": "verification/captures/compare"
+    }
+  ]
+}

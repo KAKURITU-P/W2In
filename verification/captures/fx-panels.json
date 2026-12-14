@@ -1,0 +1,12 @@
+{
+  "image": "C:/Users/kobai/.cache/opencode/browser-exports/d337b5777c176258b45c0d43481c86bcefd7fbef58cfe0dbbd599a370b63a895/920805d0-aff9-4f89-893e-02e315d4fe85/0/screenshot.png",
+  "output": "verification/captures/fx",
+  "panels": [
+    { "label": "FX main ja", "x": 10, "y": 34, "w": 402, "h": 714 },
+    { "label": "FX edit mode ja", "x": 422, "y": 34, "w": 402, "h": 714 },
+    { "label": "FX palette ja", "x": 10, "y": 782, "w": 402, "h": 714 },
+    { "label": "FX assignment dialog ja", "x": 422, "y": 782, "w": 402, "h": 714 },
+    { "label": "FX preset edit dialog ja", "x": 10, "y": 1530, "w": 402, "h": 714 },
+    { "label": "FX main en", "x": 422, "y": 1530, "w": 402, "h": 714 }
+  ]
+}

@@ -29,7 +29,7 @@ based on implementation findings.
 | Runtime Core | Implemented (session, permission intersection, ledger, limits, storage) |
 | WebView sandbox | Implemented (per-package origin, CSP, network denied, native APIs denied) |
 | Legacy TCP adapter | Implemented against unmodified WingRDP 1.4.2 |
-| Reference packages | `sample`; VN and FX functional ports |
+| Reference packages | `sample`; VN and FX faithful ports 0.2.0 (see `docs/17-vn-fx-faithful-port.md`) |
 | APK `W2IN Box` | Built; `app/build/outputs/apk/release/app-release.apk` |
 | Actual input delivery | Verified in unmodified WingRDP Display log on A142 and G8341; see `docs/11-verification.md` |
 | RDP session injection | **Not** end-to-end tested; Display receipt is the Beta evidence |
@@ -164,5 +164,6 @@ third-party permissions.
 - `docs/12-vn-fx-ports.md` — reference package ports and Creator reuse
 - `docs/13-release-signing.md` — release key handling and update rules
 - `docs/14-security-review.md` — review findings, fixes, residual risk
-- `docs/15-parity-matrix.md` — VN/FX feature matrix against upstream
+- `docs/15-parity-matrix.md` — VN/FX feature matrix against upstream (0.1.0 record)
 - `docs/16-source-provenance.md` — upstream tags, commits, archive hashes
+- `docs/17-vn-fx-faithful-port.md` — VN/FX 0.2.0 faithful port, comparison metrics, remaining gaps and spec proposals
