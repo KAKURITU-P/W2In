@@ -22,8 +22,47 @@ object W2in {
     const val MAX_STORAGE_KEY = 64
     const val MAX_STORAGE_VALUE = 64 * 1024
     const val MAX_STORAGE_TOTAL = 256 * 1024
+    const val MAX_DOCUMENT_BYTES = 256 * 1024
+    const val MAX_CLIPBOARD_BYTES = 8 * 1024
+    const val MAX_SHARE_BYTES = 16 * 1024
+    const val MAX_HAPTIC_MS = 60
     const val MESSAGE_RATE_PER_SECOND = 400
     const val MESSAGE_BURST = 200
+}
+
+/** Abstract haptic effects. A host maps them to its own vibration API. */
+enum class HapticEffect(val wire: String) {
+    TICK("tick"),
+    TAP("tap"),
+    LONG_PRESS("long-press"),
+    CONFIRM("confirm"),
+    REJECT("reject"),
+    ;
+
+    companion object {
+        fun fromWire(value: String): HapticEffect? = values().firstOrNull { it.wire == value }
+    }
+}
+
+/**
+ * Host-side operations that cannot be implemented inside runtime-core.
+ * All methods return false when the host cannot perform the operation.
+ */
+interface HostServices {
+    fun openDocument(requestId: Any, mimeTypes: List<String>): Boolean = false
+    fun saveDocument(
+        requestId: Any,
+        suggestedName: String,
+        mimeType: String,
+        text: String,
+    ): Boolean = false
+    fun haptic(effect: HapticEffect): Boolean = false
+    fun writeClipboard(text: String): Boolean = false
+    fun shareText(text: String, subject: String?): Boolean = false
+
+    companion object {
+        val NONE: HostServices = object : HostServices {}
+    }
 }
 
 /**
@@ -67,6 +106,26 @@ enum class W2inPermission(
         true,
         "Read host display configuration such as layout, theme, and speed.",
     ),
+    STORAGE_DOCUMENT(
+        "storage.document",
+        true,
+        "Read or save a document the user explicitly chooses through the host.",
+    ),
+    FEEDBACK_HAPTIC(
+        "feedback.haptic",
+        true,
+        "Request short haptic feedback for a user action.",
+    ),
+    CLIPBOARD_WRITE(
+        "clipboard.write",
+        true,
+        "Write text to the system clipboard after an explicit user action.",
+    ),
+    SYSTEM_SHARE(
+        "system.share",
+        true,
+        "Ask the host to show its standard share UI for user-visible text.",
+    ),
     INPUT_DISPLAY_TOUCH(
         "input.display-touch",
         false,
@@ -94,6 +153,10 @@ object Capabilities {
     const val INPUT_TEXT = "input.text"
     const val STORAGE_PRIVATE = "storage.private"
     const val DISPLAY_INFO = "display.info"
+    const val STORAGE_DOCUMENT = "storage.document"
+    const val FEEDBACK_HAPTIC = "feedback.haptic"
+    const val CLIPBOARD_WRITE = "clipboard.write"
+    const val SYSTEM_SHARE = "system.share"
     const val INPUT_DISPLAY_TOUCH = "input.display-touch"
     const val SESSION_DISCONNECT = "session.disconnect"
     const val TEXT_UNICODE = "text.unicode"
@@ -106,6 +169,10 @@ object Capabilities {
         INPUT_TEXT,
         STORAGE_PRIVATE,
         DISPLAY_INFO,
+        STORAGE_DOCUMENT,
+        FEEDBACK_HAPTIC,
+        CLIPBOARD_WRITE,
+        SYSTEM_SHARE,
         INPUT_DISPLAY_TOUCH,
         SESSION_DISCONNECT,
         TEXT_UNICODE,

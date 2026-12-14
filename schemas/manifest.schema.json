@@ -142,6 +142,10 @@
         "input.text",
         "storage.private",
         "display.info",
+        "storage.document",
+        "feedback.haptic",
+        "clipboard.write",
+        "system.share",
         "input.display-touch",
         "session.disconnect"
       ]

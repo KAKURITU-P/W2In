@@ -19,6 +19,11 @@
     { "$ref": "#/$defs/sessionDisconnect" },
     { "$ref": "#/$defs/storageGet" },
     { "$ref": "#/$defs/storageSet" },
+    { "$ref": "#/$defs/documentOpen" },
+    { "$ref": "#/$defs/documentSave" },
+    { "$ref": "#/$defs/hapticPulse" },
+    { "$ref": "#/$defs/clipboardWrite" },
+    { "$ref": "#/$defs/shareText" },
     { "$ref": "#/$defs/ping" },
     { "$ref": "#/$defs/sessionReady" },
     { "$ref": "#/$defs/displayConfig" },
@@ -28,6 +33,7 @@
     { "$ref": "#/$defs/permissionsChanged" },
     { "$ref": "#/$defs/storageValue" },
     { "$ref": "#/$defs/storageAck" },
+    { "$ref": "#/$defs/documentResult" },
     { "$ref": "#/$defs/pong" },
     { "$ref": "#/$defs/error" }
   ],
@@ -433,6 +439,78 @@
         "key": { "type": "string" }
       },
       "required": ["requestId", "ok"],
+      "additionalProperties": true
+    },
+    "documentOpen": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "properties": {
+        "type": { "const": "document.open" },
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "mimeTypes": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9*!#$&^_.+-]+/[A-Za-z0-9*!#$&^_.+-]+$" },
+          "uniqueItems": true
+        }
+      },
+      "required": ["requestId"],
+      "additionalProperties": true
+    },
+    "documentSave": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "properties": {
+        "type": { "const": "document.save" },
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "text": { "type": "string" },
+        "suggestedName": { "type": "string", "maxLength": 128 },
+        "mimeType": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["requestId", "text"],
+      "additionalProperties": true
+    },
+    "documentResult": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "properties": {
+        "type": { "const": "document.result" },
+        "requestId": { "$ref": "#/$defs/requestId" },
+        "action": { "enum": ["open", "save"] },
+        "ok": { "type": "boolean" },
+        "cancelled": { "type": "boolean" },
+        "name": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "text": { "type": "string" },
+        "size": { "type": "integer", "minimum": 0 },
+        "error": { "type": "string" }
+      },
+      "required": ["requestId", "action", "ok", "cancelled"],
+      "additionalProperties": true
+    },
+    "hapticPulse": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "properties": {
+        "type": { "const": "haptic.pulse" },
+        "effect": { "enum": ["tick", "tap", "long-press", "confirm", "reject"] }
+      },
+      "required": ["effect"],
+      "additionalProperties": true
+    },
+    "clipboardWrite": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "properties": {
+        "type": { "const": "clipboard.write" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 8192 }
+      },
+      "required": ["text"],
+      "additionalProperties": true
+    },
+    "shareText": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "properties": {
+        "type": { "const": "share.text" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 16384 },
+        "subject": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["text"],
       "additionalProperties": true
     },
     "pong": {

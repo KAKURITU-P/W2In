@@ -83,8 +83,28 @@ W2IN canonical と FX shared の両方へ書き出せる。Runtime にアプリ�
 
 | パッケージ | ソース | ビルド | スキーマ | 実機 |
 | --- | --- | --- | --- | --- |
-| `packages/vn` | ◯ | ◯ `dist/vn.w2in` | ◯ | G8341 で自己テスト + Display 受信 |
-| `packages/fx` | ◯ | ◯ `dist/fx.w2in` | ◯ | G8341 で自己テスト + Display 受信 |
+| `packages/vn` | ◯ 機能完全移植 | ◯ `dist/vn.w2in` | ◯ | Release APK で取込・承認・実行、trackpad 入力到達 |
+| `packages/fx` | △ 機能サブセット | ◯ `dist/fx.w2in` | ◯ | G8341 で自己テスト + Display 受信 |
+
+## 2.8 VN 完全移植（0.1.0）
+
+| 機能 | 状態 |
+| --- | --- |
+| セーブ/ロード 550 ms 長押し + 進捗表示 | ◯ |
+| 長押し・ボタンの触覚フィードバック | ◯ `feedback.haptic` |
+| Backlog の上下フリック → PageUp/PageDown | ◯ |
+| Trackpad: 1本指移動/タップ/420 ms 長押し、2本指タップ/スクロール、下部左右ボタン | ◯ |
+| 5 アクション × 最大 3 スロット | ◯ |
+| プリセットの新規/改名/削除/切替 | ◯ |
+| VN JSON 形式の入出力（`app`, `version:2`, `presets`） | ◯ |
+| 旧フラット JSON の取込 | ◯ |
+| ファイル入出力 | ◯ `storage.document`（SAF はホストが仲介） |
+| クリップボードへコピー | ◯ `clipboard.write`（書込のみ） |
+| 多言語（日本語/英語） | ◯ `display.info` の `uiLanguage` |
+| 設定画面 | ◯ |
+| ピクセル単位の UI 一致 | △ HTML/CSS で近似 |
+
+FX の完全移植は次の段階。`fx-model.js` の DOM 非依存性は維持する。
 
 VN/FX は Runtime の特別扱いを受けない。どちらも通常の `.w2in` として
 同じ SDK と同じ権限モデルを使う。

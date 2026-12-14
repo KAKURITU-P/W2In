@@ -108,6 +108,10 @@ sample.w2in
 - 同じ権限を required と optional の両方に置けない。
 - 未知の権限は拒否。
 - 旧形式の配列は「すべて required、理由なし」として解釈する。
+- 0.1 のコア権限: `input.keyboard`, `input.pointer`, `input.scroll`,
+  `input.text`, `storage.private`, `display.info`, `storage.document`,
+  `feedback.haptic`, `clipboard.write`, `system.share`。
+- ホスト拡張: `input.display-touch`, `session.disconnect`。
 
 ## 5.5 整合性
 

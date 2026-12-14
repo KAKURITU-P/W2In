@@ -31,6 +31,10 @@ Status: Beta。ここは「誰が何を保証するか」を混同しないた�
 | `input.text` | BMP の印刷可能テキスト | `text` |
 | `storage.private` | パッケージ専用のキー/値保存 | `storage.*` |
 | `display.info` | 表示設定の取得 | `display.config`, `session.ready.display` |
+| `storage.document` | ユーザー選択文書の読込・保存 | `document.*`, `document.result` |
+| `feedback.haptic` | 短い触覚フィードバック | `haptic.pulse` |
+| `clipboard.write` | クリップボードへの書込 | `clipboard.write` |
+| `system.share` | OS 標準共有 UI | `share.text` |
 
 ### ホスト拡張
 
@@ -42,6 +46,11 @@ Status: Beta。ここは「誰が何を保証するか」を混同しないた�
 `text.unicode` と `transport.legacy-tcp-v1` は**能力 (capability)** であり、
 パッケージが要求する権限ではない。`input.releaseAll` と `client.bye` は
 権限不要（常に安全側に働くため）。
+
+`storage.document` はホストのファイル選択 UI を仲介し、ユーザーが選んだ
+内容だけを渡す。`feedback.haptic` と `clipboard.write` は前面セッションでのみ
+動作する。`system.share` は共有内容をユーザーが確認できる UI を必須とする。
+いずれも Android のクラスや Intent を規格上の API にしない。
 
 ## 6.3 要求・許可・能力の関係
 

@@ -41,7 +41,9 @@ G8341 は Sony Xperia XZ1 相当で、LineageOS が入っている。
 - `SessionTest`: hello 前の拒否、未宣言/未承認/剥奪の区別、
   未認可入力が transport に転送されないこと、前面/背面、
   bye による実行認可取消、保存の往復、
-  **解放 → flush → stop の順序**、切断時の台帳ロールバックと `sent:0`
+  **解放 → flush → stop の順序**、切断時の台帳ロールバックと `sent:0`、
+  document/haptic/clipboard/share の権限・サイズ制限・
+  非対応ホストの拒否
 - `WebOriginPolicyTest`: パッケージ別 origin、外部/非 HTTPS の拒否、
   予約パス
 - `LegacyTcpTransportTest`: hello/config、各フレームの形、
@@ -229,6 +231,24 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
   自動操作証跡は限定的（debug ビルドでは FX 自己テスト済み）。
 - 承認画面の証跡: `captures/g8341-release-vn-consent.xml`,
   `captures/g8341-release-fx-consent.xml`。
+
+### 11.5.8 VN 完全移植と追加ホスト API（Beta.3 開発）
+
+- `packages/vn` を VN 本家の機能構成へ拡張: 550 ms セーブ/ロード、
+  Backlog フリック、5 アクション×3 スロット、プリセット管理、
+  VN JSON 入出力、設定画面、日英 UI、Trackpad の 1/2 本指操作。
+- `storage.document`, `feedback.haptic`, `clipboard.write`,
+  `system.share` を権限モデルへ追加。Runtime Core は抽象
+  `HostServices` だけを持ち、Android 実装は W2IN Box 側に置く。
+- Runtime Core の JVM テストで、未認可時にホスト API が呼ばれないこと、
+  文書要求の非同期結果、サイズ制限、権限剥奪を確認。
+- `python tools/vn_model_check.py` で VN preset の往復・旧形式取込・
+  不正 JSON 拒否を確認。
+- 新しい `VN.w2in`（16,829 bytes）を Release APK に取り込み・承認・実行。
+  Trackpad タップが WingRDP Display へ `TAP left` として到達。
+- `document.open/save` の SAF 往復、触覚、クリップボード、共有 UI は
+  実機での操作証跡がまだ限定的。未検証として扱う。
+- FX の完全移植は未完。`dist/fx.w2in` は機能サブセットのまま。
 
 ## 11.6 ソケット / プロセス確認
 

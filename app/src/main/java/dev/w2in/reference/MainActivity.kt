@@ -2,9 +2,16 @@ package dev.w2in.reference
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.OpenableColumns
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -20,6 +27,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import dev.w2in.core.DisplayConfig
+import dev.w2in.core.HapticEffect
+import dev.w2in.core.HostServices
 import dev.w2in.core.PackageStorage
 import dev.w2in.core.PermissionRequest
 import dev.w2in.core.SecurityNotice
@@ -32,6 +41,7 @@ import dev.w2in.transport.legacy.LegacyTcpTransport
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Base64
 import java.util.Date
@@ -61,6 +71,14 @@ class MainActivity : Activity() {
     internal val prefs by lazy { getSharedPreferences("w2in_runtime", MODE_PRIVATE) }
 
     private var pendingImport: Uri? = null
+    private var pendingDocument: PendingDocument? = null
+
+    private data class PendingDocument(
+        val requestId: Any,
+        val action: String,
+        val mimeType: String,
+        val text: String?,
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -283,6 +301,7 @@ class MainActivity : Activity() {
             approvedPermissions = granted,
             transport = tcp,
             storage = packageStorage,
+            hostServices = AndroidHostServices(),
             listener = sessionListener,
             initialViewport = currentViewport(),
         )
@@ -345,9 +364,73 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_PICK_PACKAGE && resultCode == RESULT_OK) {
-            data?.data?.let { importPackage(it) }
+        when (requestCode) {
+            REQ_PICK_PACKAGE -> {
+                if (resultCode == RESULT_OK) data?.data?.let { importPackage(it) }
+            }
+            REQ_DOCUMENT_OPEN, REQ_DOCUMENT_SAVE -> {
+                handleDocumentResult(requestCode, resultCode, data)
+            }
         }
+    }
+
+    private fun handleDocumentResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val pending = pendingDocument ?: return
+        pendingDocument = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            session?.deliverDocumentResult(
+                pending.requestId,
+                pending.action,
+                ok = false,
+                cancelled = true,
+            )
+            return
+        }
+        try {
+            if (requestCode == REQ_DOCUMENT_OPEN) {
+                val bytes = contentResolver.openInputStream(uri)?.use {
+                    readLimited(it, W2in.MAX_DOCUMENT_BYTES)
+                } ?: throw IOException("cannot open the selected document")
+                session?.deliverDocumentResult(
+                    pending.requestId,
+                    "open",
+                    ok = true,
+                    name = displayName(uri),
+                    mimeType = contentResolver.getType(uri) ?: pending.mimeType,
+                    text = String(bytes, Charsets.UTF_8),
+                    size = bytes.size,
+                )
+            } else {
+                val text = pending.text ?: ""
+                val bytes = text.toByteArray(Charsets.UTF_8)
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: throw IOException("cannot write the selected document")
+                session?.deliverDocumentResult(
+                    pending.requestId,
+                    "save",
+                    ok = true,
+                    name = displayName(uri),
+                    mimeType = pending.mimeType,
+                    size = bytes.size,
+                )
+            }
+        } catch (e: Exception) {
+            appendLog("error", "document operation failed: ${e.message}")
+            session?.deliverDocumentResult(
+                pending.requestId,
+                pending.action,
+                ok = false,
+                error = e.javaClass.simpleName,
+            )
+        }
+    }
+
+    private fun displayName(uri: Uri): String? = try {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    } catch (_: Exception) {
+        null
     }
 
     private fun importPackage(uri: Uri) {
@@ -384,19 +467,21 @@ class MainActivity : Activity() {
         } else {
             contentResolver.openInputStream(uri) ?: throw IOException("cannot open package")
         }
-        input.use {
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            var total = 0
-            while (true) {
-                val read = it.read(buffer)
-                if (read < 0) break
-                total += read
-                if (total > limit) throw IOException("package exceeds ${limit / 1024 / 1024} MiB")
-                out.write(buffer, 0, read)
-            }
-            return out.toByteArray()
+        return readLimited(input, limit)
+    }
+
+    private fun readLimited(input: InputStream, limit: Int): ByteArray = input.use {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        var total = 0
+        while (true) {
+            val read = it.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > limit) throw IOException("input exceeds ${limit / 1024} KiB")
+            out.write(buffer, 0, read)
         }
+        out.toByteArray()
     }
 
     // ---------- permissions ----------
@@ -568,6 +653,10 @@ class MainActivity : Activity() {
         W2inPermission.INPUT_TEXT -> "Unicode text input"
         W2inPermission.STORAGE_PRIVATE -> "Private package storage (presets)"
         W2inPermission.DISPLAY_INFO -> "Read display configuration"
+        W2inPermission.STORAGE_DOCUMENT -> "Open or save a user-selected document"
+        W2inPermission.FEEDBACK_HAPTIC -> "Short haptic feedback"
+        W2inPermission.CLIPBOARD_WRITE -> "Write text to the clipboard"
+        W2inPermission.SYSTEM_SHARE -> "Show the system share UI"
         W2inPermission.INPUT_DISPLAY_TOUCH -> "Toggle display touch mode (host extension)"
         W2inPermission.SESSION_DISCONNECT -> "Disconnect the input session (host extension)"
     }
@@ -708,6 +797,111 @@ class MainActivity : Activity() {
         }
     }
 
+    private inner class AndroidHostServices : HostServices {
+
+        override fun openDocument(requestId: Any, mimeTypes: List<String>): Boolean {
+            if (pendingDocument != null) return false
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = if (mimeTypes.size == 1) mimeTypes[0] else "*/*"
+                if (mimeTypes.isNotEmpty()) {
+                    putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
+                }
+            }
+            return try {
+                pendingDocument = PendingDocument(
+                    requestId,
+                    "open",
+                    mimeTypes.firstOrNull() ?: "application/octet-stream",
+                    null,
+                )
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQ_DOCUMENT_OPEN)
+                true
+            } catch (_: Exception) {
+                pendingDocument = null
+                false
+            }
+        }
+
+        override fun saveDocument(
+            requestId: Any,
+            suggestedName: String,
+            mimeType: String,
+            text: String,
+        ): Boolean {
+            if (pendingDocument != null) return false
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = mimeType
+                putExtra(Intent.EXTRA_TITLE, suggestedName)
+            }
+            return try {
+                pendingDocument = PendingDocument(requestId, "save", mimeType, text)
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQ_DOCUMENT_SAVE)
+                true
+            } catch (_: Exception) {
+                pendingDocument = null
+                false
+            }
+        }
+
+        override fun haptic(effect: HapticEffect): Boolean {
+            if (session?.isActive() != true) return false
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Vibrator::class.java)
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return false
+            val (duration, amplitude) = when (effect) {
+                HapticEffect.TICK -> 10L to 80
+                HapticEffect.TAP -> 20L to 120
+                HapticEffect.LONG_PRESS -> 40L to 180
+                HapticEffect.CONFIRM -> 30L to 160
+                HapticEffect.REJECT -> 60L to 255
+            }
+            return try {
+                vibrator.vibrate(VibrationEffect.createOneShot(duration, amplitude))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        override fun writeClipboard(text: String): Boolean {
+            if (session?.isActive() != true) return false
+            val clipboard = getSystemService(ClipboardManager::class.java) ?: return false
+            clipboard.setPrimaryClip(ClipData.newPlainText("W2IN", text))
+            return true
+        }
+
+        override fun shareText(text: String, subject: String?): Boolean {
+            if (session?.isActive() != true) return false
+            val preview = if (text.length > 500) text.take(500) + "…" else text
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("Share from W2IN")
+                .setMessage(preview)
+                .setPositiveButton("Share") { _, _ ->
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        subject?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
+                    }
+                    try {
+                        startActivity(Intent.createChooser(send, "Share W2IN text"))
+                    } catch (e: Exception) {
+                        appendLog("warn", "share failed: ${e.message}")
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+            return true
+        }
+    }
+
     private fun renderSecurityBanner() {
         if (!::securityView.isInitialized) return
         if (securityCounts.isEmpty()) {
@@ -816,6 +1010,8 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_PICK_PACKAGE = 1001
+        private const val REQ_DOCUMENT_OPEN = 1002
+        private const val REQ_DOCUMENT_SAVE = 1003
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }

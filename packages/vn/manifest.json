@@ -37,7 +37,19 @@
       },
       {
         "id": "display.info",
-        "reason": "Follow the host theme and scroll settings."
+        "reason": "Follow the host theme, language, and scroll settings."
+      },
+      {
+        "id": "storage.document",
+        "reason": "Import and export VN preset JSON through the user's file picker."
+      },
+      {
+        "id": "feedback.haptic",
+        "reason": "Confirm long-press save/load and button actions."
+      },
+      {
+        "id": "clipboard.write",
+        "reason": "Copy exported preset JSON to the clipboard on user request."
       }
     ],
     "optional": [

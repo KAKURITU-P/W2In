@@ -9,107 +9,103 @@
   <script src="/__w2in/sdk.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">W2IN <span>VN Pad</span></div>
-    <div id="transport" class="pill">TCP: --</div>
-    <div id="web" class="pill">web: --</div>
-    <button id="preset-open" class="ghost" type="button">Preset</button>
+  <header class="statusbar">
+    <span id="connection-dot" class="dot" title="connection"></span>
+    <button id="btn-mouse" class="status-button" type="button">Mouse</button>
+    <button id="btn-settings" class="status-button" type="button">Settings</button>
+    <button id="btn-save" class="status-button hold" type="button">
+      <span class="hold-progress"></span><span class="hold-label">Save</span>
+    </button>
+    <button id="btn-load" class="status-button hold" type="button">
+      <span class="hold-progress"></span><span class="hold-label">Load</span>
+    </button>
   </header>
 
-  <main class="layout">
-    <section id="trackpad" class="trackpad" aria-label="Trackpad">
-      <div class="hint">
-        <strong>Trackpad</strong>
-        <span>tap=左クリック / 長押し=ドラッグ / 2本指=スクロール / フリック=PageUp・PageDown</span>
+  <div class="presetbar">
+    <button id="btn-preset" class="preset-button" type="button">Preset: Default ▾</button>
+  </div>
+
+  <main class="main">
+    <section id="screen-vn" class="screen vn-screen">
+      <div class="vn-side">
+        <button id="vn-esc" class="vn-action vn-esc" type="button">ESC</button>
+        <button class="vn-action" data-action="auto" type="button">
+          <span class="action-name">Auto</span><span class="action-mapping" id="mapping-auto"></span>
+        </button>
+        <button id="vn-backlog" class="vn-action" data-action="backlog" type="button">
+          <span class="action-name">Backlog</span><span class="action-mapping" id="mapping-backlog"></span>
+        </button>
       </div>
-      <div id="gesture" class="gesture"></div>
-      <div id="cursor" class="cursor"></div>
+      <button class="vn-forward" data-action="forward" type="button">
+        <span class="action-name">送り</span><span class="action-mapping" id="mapping-forward"></span>
+      </button>
     </section>
 
-    <section class="pad" aria-label="VN keys">
-      <div class="shortcut-row" id="shortcuts"></div>
-
-      <div class="key-grid">
-        <button class="key mod" data-mod="CTRL" type="button">Ctrl</button>
-        <button class="key mod" data-mod="SHIFT" type="button">Shift</button>
-        <button class="key mod" data-mod="ALT" type="button">Alt</button>
-        <button class="key" data-key="ESC" type="button">Esc</button>
-        <button class="key" data-key="TAB" type="button">Tab</button>
-        <button class="key" data-key="ENTER" type="button">Enter</button>
-        <button class="key" data-key="SPACE" type="button">Space</button>
-        <button class="key" data-repeat="BACKSPACE" data-key="BACKSPACE" type="button">⌫</button>
-        <button class="key" data-repeat="DELETE" data-key="DELETE" type="button">Del</button>
-        <button class="key" data-key="PAGEUP" type="button">PgUp</button>
-        <button class="key" data-key="PAGEDOWN" type="button">PgDn</button>
-        <button class="key" data-key="HOME" type="button">Home</button>
-        <button class="key" data-key="END" type="button">End</button>
-        <button class="key" data-key="UP" type="button">↑</button>
-        <button class="key" data-key="LEFT" type="button">←</button>
-        <button class="key" data-key="DOWN" type="button">↓</button>
-        <button class="key" data-key="RIGHT" type="button">→</button>
-        <button class="key" data-key="F1" type="button">F1</button>
-        <button class="key" data-key="F2" type="button">F2</button>
-        <button class="key" data-key="F3" type="button">F3</button>
-        <button class="key" data-key="F4" type="button">F4</button>
-        <button class="key" data-key="F5" type="button">F5</button>
+    <section id="screen-mouse" class="screen mouse-screen" hidden>
+      <div id="mouse-pad" class="mouse-pad">
+        <div class="pad-guide">TRACKPAD</div>
+        <div class="pad-strip">
+          <div id="pad-left" class="pad-half">LEFT</div>
+          <div id="pad-right" class="pad-half">RIGHT</div>
+        </div>
       </div>
+    </section>
 
-      <div class="textrow">
-        <input id="text" type="text" maxlength="64" autocomplete="off" autocapitalize="off"
-               spellcheck="false" placeholder="日本語テキスト（BMP・64文字まで）">
-        <button id="send-text" class="primary" type="button">送信</button>
+    <section id="screen-settings" class="screen settings-screen" hidden>
+      <div class="settings-presets">
+        <select id="preset-select" aria-label="preset"></select>
+        <button id="preset-new" type="button">New</button>
+        <button id="preset-rename" type="button">Rename</button>
+        <button id="preset-delete" type="button">Delete</button>
       </div>
-
-      <div class="actions">
-        <button id="release" class="ghost" type="button">Release all</button>
-        <button id="save" class="secondary" type="button">Save</button>
-        <button id="load" class="secondary" type="button">Load</button>
-        <button id="help" class="ghost" type="button">Help</button>
-        <button id="disconnect" class="danger" type="button">切断</button>
+      <div id="action-editors" class="action-editors"></div>
+      <div class="json-actions">
+        <button id="json-export" type="button">Export JSON</button>
+        <button id="json-import" type="button">Import JSON</button>
+        <button id="json-save" type="button">Save file</button>
+        <button id="json-open" type="button">Open file</button>
       </div>
     </section>
   </main>
 
-  <dialog id="preset-dialog" class="dialog">
-    <form method="dialog">
-      <h2>VN preset</h2>
-      <p class="muted">W2IN canonical preset JSON。FX/VN 形式は互換フィールドのみ取り込みます。</p>
-      <textarea id="preset-text" spellcheck="false"></textarea>
-      <menu>
-        <button id="preset-export" value="export" type="button">Export</button>
-        <button id="preset-import" value="import" type="button" class="primary">Import</button>
-        <button value="close" type="submit">Close</button>
-      </menu>
-    </form>
-  </dialog>
-
-  <dialog id="disconnect-dialog" class="dialog">
-    <form method="dialog">
-      <p>入力セッションを切断します。続行しますか？</p>
-      <menu>
-        <button value="cancel" type="submit">Cancel</button>
-        <button value="confirm" class="danger" type="submit">切断</button>
-      </menu>
-    </form>
-  </dialog>
-
-  <dialog id="help-dialog" class="dialog">
-    <form method="dialog">
-      <h2>VN Pad</h2>
-      <p>WingRDPad-VN の操作感を W2IN SDK だけで再現した参照パッケージです。Runtime に VN 固有の分岐はありません。</p>
-      <ul>
-        <li>Trackpad: 420 ms 長押しで左ボタン保持、移動でドラッグ。</li>
-        <li>Tap: 24 px / 280 ms 以内で左クリック。</li>
-        <li>2 本指: 34 px ごとに ±120 のホイール。</li>
-        <li>Flick: 素早い上下移動で PageUp / PageDown。</li>
-        <li>Preset: shortcut chips を JSON で入出力。</li>
-      </ul>
-      <menu><button value="close" type="submit">Close</button></menu>
-    </form>
-  </dialog>
-
   <footer id="log" class="log" aria-live="polite"></footer>
 
+  <dialog id="preset-dialog" class="dialog">
+    <h2>Presets</h2>
+    <div id="preset-list" class="preset-list"></div>
+    <menu><button id="preset-close" type="button">Close</button></menu>
+  </dialog>
+
+  <dialog id="json-dialog" class="dialog">
+    <h2 id="json-title">Preset JSON</h2>
+    <textarea id="json-text" spellcheck="false"></textarea>
+    <menu>
+      <button id="json-copy" type="button">Copy</button>
+      <button id="json-save-file" type="button">Save file</button>
+      <button id="json-apply" type="button" class="primary">Import text</button>
+      <button id="json-close" type="button">Close</button>
+    </menu>
+  </dialog>
+
+  <dialog id="name-dialog" class="dialog">
+    <h2 id="name-title">Preset name</h2>
+    <input id="name-input" type="text" maxlength="64" autocomplete="off">
+    <menu>
+      <button id="name-ok" type="button" class="primary">OK</button>
+      <button id="name-cancel" type="button">Cancel</button>
+    </menu>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="dialog">
+    <h2 id="confirm-title">Confirm</h2>
+    <p id="confirm-message"></p>
+    <menu>
+      <button id="confirm-yes" type="button" class="danger">OK</button>
+      <button id="confirm-no" type="button">Cancel</button>
+    </menu>
+  </dialog>
+
+  <script src="vn-model.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

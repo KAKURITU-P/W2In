@@ -11,7 +11,9 @@
 
   var listeners = Object.create(null);
   var pendingStorage = Object.create(null);
+  var pendingDocuments = Object.create(null);
   var seq = 1;
+  var documentSeq = 1;
   var ready = false;
   var session = null;
   var display = null;
@@ -78,6 +80,23 @@
     } catch (e) {
       return { ok: false, error: { code: 'bridge_error', message: String(e) } };
     }
+  }
+
+  function requestDocument(message, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var requestId = message.requestId;
+      var timer = setTimeout(function () {
+        delete pendingDocuments[requestId];
+        reject(new Error('document request timed out'));
+      }, timeoutMs || 120000);
+      pendingDocuments[requestId] = { resolve: resolve, reject: reject, timer: timer };
+      var ack = post(message);
+      if (!ack || ack.ok === false) {
+        clearTimeout(timer);
+        delete pendingDocuments[requestId];
+        reject(new Error(ack && ack.error ? ack.error.code : 'document request failed'));
+      }
+    });
   }
 
   function normalizedCode(code) {
@@ -253,6 +272,47 @@
       }
     },
 
+    document: {
+      open: function (options) {
+        options = options || {};
+        return requestDocument({
+          type: 'document.open',
+          requestId: documentSeq++,
+          mimeTypes: options.mimeTypes
+        }, options.timeoutMs);
+      },
+      save: function (text, options) {
+        options = options || {};
+        return requestDocument({
+          type: 'document.save',
+          requestId: documentSeq++,
+          text: String(text == null ? '' : text),
+          suggestedName: options.suggestedName || 'w2in-document.json',
+          mimeType: options.mimeType || 'application/json'
+        }, options.timeoutMs);
+      }
+    },
+
+    haptic: {
+      play: function (effect) {
+        return post({ type: 'haptic.pulse', effect: String(effect || 'tap') });
+      }
+    },
+
+    clipboard: {
+      write: function (text) {
+        return post({ type: 'clipboard.write', text: String(text == null ? '' : text) });
+      }
+    },
+
+    share: {
+      text: function (text, subject) {
+        var message = { type: 'share.text', text: String(text == null ? '' : text) };
+        if (subject != null) message.subject = String(subject);
+        return post(message);
+      }
+    },
+
     get ready() { return ready; },
     get session() { return session; },
     get display() { return display; },
@@ -332,12 +392,31 @@
         emit('storage', message);
         return;
       }
+      if (type === 'document.result') {
+        var pendingDocument = pendingDocuments[message.requestId];
+        if (pendingDocument) {
+          clearTimeout(pendingDocument.timer);
+          delete pendingDocuments[message.requestId];
+          if (message.ok) pendingDocument.resolve(message);
+          else pendingDocument.reject(new Error(
+            message.cancelled ? 'cancelled' : (message.error || 'document request failed')
+          ));
+        }
+        emit('document', message);
+        return;
+      }
       if (type === 'error') {
         if (message.requestId != null && pendingStorage[message.requestId]) {
           var failed = pendingStorage[message.requestId];
           clearTimeout(failed.timer);
           delete pendingStorage[message.requestId];
           failed.reject(new Error(message.message || message.code));
+        }
+        if (message.requestId != null && pendingDocuments[message.requestId]) {
+          var failedDocument = pendingDocuments[message.requestId];
+          clearTimeout(failedDocument.timer);
+          delete pendingDocuments[message.requestId];
+          failedDocument.reject(new Error(message.message || message.code));
         }
         emit('error', message);
         return;
@@ -356,7 +435,9 @@
       // Client features, not permission grants. The manifest declares permissions.
       capabilities: [
         'text.unicode', 'pointer.relative', 'wheel.axis',
-        'display.touch', 'storage.kv', 'session.disconnect'
+        'display.touch', 'storage.kv', 'storage.document',
+        'feedback.haptic', 'clipboard.write', 'system.share',
+        'session.disconnect'
       ]
     });
   }

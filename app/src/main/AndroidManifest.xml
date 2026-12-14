@@ -3,6 +3,7 @@
 
     <!-- Loopback TCP (127.0.0.1:3390) only. Package content never receives network access. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="false"

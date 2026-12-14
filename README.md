@@ -29,7 +29,7 @@ based on implementation findings.
 | Runtime Core | Implemented (session, permission intersection, ledger, limits, storage) |
 | WebView sandbox | Implemented (per-package origin, CSP, network denied, native APIs denied) |
 | Legacy TCP adapter | Implemented against unmodified WingRDP 1.4.2 |
-| Reference packages | `sample`, `vn`, `fx` sources under `packages/` |
+| Reference packages | `sample`; VN full functional port; FX functional subset |
 | APK `W2IN Box` | Built; `app/build/outputs/apk/release/app-release.apk` |
 | Actual input delivery | Verified in unmodified WingRDP Display log on A142 and G8341; see `docs/11-verification.md` |
 | RDP session injection | **Not** end-to-end tested; Display receipt is the Beta evidence |
@@ -83,7 +83,8 @@ Set `ANDROID_HOME` or the legacy `sdk.dir` in `local.properties`.
 # JSON Schema examples (requires: pip install jsonschema)
 python tools/validate_schemas.py
 
-# FX model logic (requires: pip install js2py)
+# VN/FX model logic (requires: pip install js2py)
+python tools/vn_model_check.py
 python tools/fx_model_check.py
 ```
 

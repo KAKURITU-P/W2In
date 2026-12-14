@@ -21,6 +21,7 @@ Status: Beta。`W2IN Box` の実装構成と、SWingRDP などへの
 │  Protocol / Ed25519          │  └──────────────────────────┘
 │  InputTransport (interface)  │
 │  PackageStorage (interface)  │
+│  HostServices (interface)    │
 └───────────────┬──────────────┘
                 │
 ┌───────────────▼──────────────┐
@@ -117,6 +118,11 @@ interface InputTransport {
 これ以上抽象化しない。W2IN の標準トランスポートは未定であり、
 Beta では legacy TCP だけを実装する。将来の transport は
 `kind` を変えて追加できる。
+
+`HostServices` は OS 固有の UI・文書選択・触覚・クリップボード・共有を
+抽象化する。`runtime-core` は Android 型を参照せず、`W2IN Box` 側が
+`storage.document`, `feedback.haptic`, `clipboard.write`, `system.share`
+を実装する。非対応ホストは `NOT_SUPPORTED` を返す。
 
 ## 8.6 SWingRDP への再利用
 

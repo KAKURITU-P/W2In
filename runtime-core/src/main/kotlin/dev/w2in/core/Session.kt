@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 
+private val MIME_PATTERN = Regex("^[A-Za-z0-9*!#$&^_.+-]+/[A-Za-z0-9*!#$&^_.+-]+$")
+
 enum class SecurityNoticeKind {
     /** The package used an operation it never declared in its manifest. */
     UNDECLARED_CAPABILITY,
@@ -53,6 +55,7 @@ class W2inSession(
     approvedPermissions: Set<W2inPermission>,
     private val transport: InputTransport,
     private val storage: PackageStorage,
+    private val hostServices: HostServices = HostServices.NONE,
     private val listener: Listener,
     initialViewport: Viewport,
     private val nowNanos: () -> Long = System::nanoTime,
@@ -85,6 +88,7 @@ class W2inSession(
     private var revoked: Set<W2inPermission> = emptySet()
 
     private val ledger = InputLedger()
+    private val pendingDocuments = LinkedHashSet<Any>()
 
     @Volatile
     private var viewport: Viewport = initialViewport
@@ -220,6 +224,37 @@ class W2inSession(
         }
     }
 
+    /**
+     * Completes an asynchronous host document operation. The host must call
+     * this for every open/save request, including cancellation and errors.
+     */
+    fun deliverDocumentResult(
+        requestId: Any,
+        action: String,
+        ok: Boolean,
+        cancelled: Boolean = false,
+        name: String? = null,
+        mimeType: String? = null,
+        text: String? = null,
+        size: Int = 0,
+        error: String? = null,
+    ) {
+        synchronized(this) {
+            if (!pendingDocuments.remove(requestId)) return
+            val body = JSONObject()
+                .put("requestId", requestId)
+                .put("action", action)
+                .put("ok", ok)
+                .put("cancelled", cancelled)
+                .put("size", size)
+            if (name != null) body.put("name", name)
+            if (mimeType != null) body.put("mimeType", mimeType)
+            if (text != null) body.put("text", text)
+            if (error != null) body.put("error", error)
+            emit("document.result", body)
+        }
+    }
+
     fun availableCapabilities(): List<String> =
         (Capabilities.native + "transport.${transport.kind}").distinct().sorted()
 
@@ -231,6 +266,7 @@ class W2inSession(
         stopped = true
         active = false
         webReady = false
+        pendingDocuments.clear()
         releaseAll(reason)
         if (!transport.flush(1000)) {
             listener.onLog("warn", "timed out flushing held input before stop")
@@ -405,7 +441,11 @@ class W2inSession(
                     .put("maxTextCodePoints", W2in.MAX_TEXT_CODE_POINTS)
                     .put("maxDelta", W2in.MAX_DELTA)
                     .put("maxWheel", W2in.MAX_WHEEL)
-                    .put("maxStorageValue", W2in.MAX_STORAGE_VALUE),
+                    .put("maxStorageValue", W2in.MAX_STORAGE_VALUE)
+                    .put("maxDocumentBytes", W2in.MAX_DOCUMENT_BYTES)
+                    .put("maxClipboardBytes", W2in.MAX_CLIPBOARD_BYTES)
+                    .put("maxShareBytes", W2in.MAX_SHARE_BYTES)
+                    .put("maxHapticMs", W2in.MAX_HAPTIC_MS),
             )
             .put(
                 "client",
@@ -547,6 +587,11 @@ class W2inSession(
             }
             "storage.get" -> handleStorageGet(message)
             "storage.set" -> handleStorageSet(message)
+            "document.open" -> handleDocumentOpen(message)
+            "document.save" -> handleDocumentSave(message)
+            "haptic.pulse" -> handleHaptic(message)
+            "clipboard.write" -> handleClipboardWrite(message)
+            "share.text" -> handleShareText(message)
             else -> throw SessionException("unknown_message_type", "unknown message type: $type")
         }
     }
@@ -576,6 +621,135 @@ class W2inSession(
         val ok = storage.put(key, value)
         emit("storage.ack", JSONObject().put("requestId", requestId).put("ok", ok).put("key", key))
         if (!ok) throw invalid("storage_full", "storage limit reached", requestId)
+    }
+
+    private fun handleDocumentOpen(message: JSONObject) {
+        requirePermission(W2inPermission.STORAGE_DOCUMENT)
+        val requestId = readRequestId(message)
+        if (!pendingDocuments.add(requestId)) {
+            throw invalid("document_request_pending", "a document request is already pending", requestId)
+        }
+        val mimeTypes = readMimeTypes(message)
+        if (!hostServices.openDocument(requestId, mimeTypes)) {
+            pendingDocuments.remove(requestId)
+            throw SessionException(
+                "NOT_SUPPORTED",
+                "the host cannot open a document picker",
+                requestId = requestId,
+                detail = "document_host_unavailable",
+            )
+        }
+    }
+
+    private fun handleDocumentSave(message: JSONObject) {
+        requirePermission(W2inPermission.STORAGE_DOCUMENT)
+        val requestId = readRequestId(message)
+        val text = message.optString("text", "")
+        if (text.toByteArray(StandardCharsets.UTF_8).size > W2in.MAX_DOCUMENT_BYTES) {
+            throw invalid("document_too_large", "document exceeds the size limit", requestId)
+        }
+        val suggestedName = readSuggestedName(message)
+        val mimeType = readMimeType(message, "mimeType", "application/json")
+        if (!pendingDocuments.add(requestId)) {
+            throw invalid("document_request_pending", "a document request is already pending", requestId)
+        }
+        if (!hostServices.saveDocument(requestId, suggestedName, mimeType, text)) {
+            pendingDocuments.remove(requestId)
+            throw SessionException(
+                "NOT_SUPPORTED",
+                "the host cannot save a document",
+                requestId = requestId,
+                detail = "document_host_unavailable",
+            )
+        }
+    }
+
+    private fun handleHaptic(message: JSONObject) {
+        requirePermission(W2inPermission.FEEDBACK_HAPTIC)
+        val wire = message.optString("effect", "")
+        val effect = HapticEffect.fromWire(wire)
+            ?: throw invalid("invalid_haptic_effect", "unknown haptic effect: $wire")
+        if (!hostServices.haptic(effect)) {
+            throw SessionException(
+                "NOT_SUPPORTED",
+                "haptic feedback is not available",
+                detail = "haptic_unavailable",
+            )
+        }
+    }
+
+    private fun handleClipboardWrite(message: JSONObject) {
+        requirePermission(W2inPermission.CLIPBOARD_WRITE)
+        val text = readBoundedText(message, "text", W2in.MAX_CLIPBOARD_BYTES)
+        if (!hostServices.writeClipboard(text)) {
+            throw SessionException(
+                "NOT_SUPPORTED",
+                "clipboard write is not available",
+                detail = "clipboard_unavailable",
+            )
+        }
+    }
+
+    private fun handleShareText(message: JSONObject) {
+        requirePermission(W2inPermission.SYSTEM_SHARE)
+        val text = readBoundedText(message, "text", W2in.MAX_SHARE_BYTES)
+        val subject = message.optString("subject", "").trim().takeIf { it.isNotEmpty() }
+        if (subject != null && (subject.length > 128 || subject.any { it.code < 0x20 })) {
+            throw invalid("invalid_subject", "share subject is invalid")
+        }
+        if (!hostServices.shareText(text, subject)) {
+            throw SessionException(
+                "NOT_SUPPORTED",
+                "system share is not available",
+                detail = "share_unavailable",
+            )
+        }
+    }
+
+    private fun readMimeTypes(message: JSONObject): List<String> {
+        val array = message.optJSONArray("mimeTypes") ?: return listOf(
+            "application/json",
+            "text/plain",
+        )
+        if (array.length() > 8) throw invalid("invalid_mime_types", "too many MIME types")
+        val result = LinkedHashSet<String>()
+        for (i in 0 until array.length()) {
+            val value = array.optString(i, "").lowercase()
+            if (!MIME_PATTERN.matches(value)) {
+                throw invalid("invalid_mime_types", "invalid MIME type")
+            }
+            result += value
+        }
+        return if (result.isEmpty()) listOf("application/json", "text/plain") else result.toList()
+    }
+
+    private fun readMimeType(message: JSONObject, name: String, fallback: String): String {
+        val value = message.optString(name, fallback).lowercase()
+        if (!MIME_PATTERN.matches(value)) throw invalid("invalid_mime_type", "invalid MIME type")
+        return value
+    }
+
+    private fun readSuggestedName(message: JSONObject): String {
+        val name = message.optString("suggestedName", "w2in-document.json").trim()
+        if (name.isEmpty() ||
+            name.length > 128 ||
+            name.any { it.code < 0x20 } ||
+            name.contains('/') ||
+            name.contains('\\') ||
+            name.contains(':')
+        ) {
+            throw invalid("invalid_document_name", "invalid suggested document name")
+        }
+        return name
+    }
+
+    private fun readBoundedText(message: JSONObject, name: String, maxBytes: Int): String {
+        val text = message.optString(name, "")
+        if (text.isEmpty()) throw invalid("empty_${name}", "$name is empty")
+        if (text.toByteArray(StandardCharsets.UTF_8).size > maxBytes) {
+            throw invalid("${name}_too_large", "$name exceeds the size limit")
+        }
+        return text
     }
 
     private fun readScanCode(message: JSONObject): Int {

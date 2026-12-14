@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## Unreleased
+
+- `storage.document`: user-selected document open/save through host SAF.
+- `feedback.haptic`: bounded haptic effects, foreground only.
+- `clipboard.write`: write-only clipboard with size limit.
+- `system.share`: text share through the host's standard UI after confirmation.
+- Runtime `HostServices` abstraction; Android implementation stays in W2IN Box.
+- VN full functional port: 550 ms save/load hold, backlog flick,
+  5 actions x 3 slots, preset management, VN JSON import/export,
+  settings, Japanese/English UI, trackpad gestures.
+- VN package declares `storage.document`, `feedback.haptic`, `clipboard.write`.
+- `tools/vn_model_check.py` and `tools/fx_model_check.py`.
+- FX remains a functional subset; full FX parity is still open.
+- Device verification of the new host APIs is limited and explicitly tracked.
+
 ## 0.1.0-beta — 2026-12-14
 
 初回公開 Pre-release（W2IN Box）。

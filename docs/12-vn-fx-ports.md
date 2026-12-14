@@ -16,24 +16,30 @@ Status: Beta。VN/FX は Runtime の特別扱いを受けない通常の `.w2in`
 
 | ファイル | 役割 |
 | --- | --- |
-| `manifest.json` | 権限（keyboard/pointer/scroll/text/storage/display、任意 disconnect） |
-| `content/index.html` | VN レイアウト、キー、テキスト、プリセット dialog |
+| `manifest.json` | 権限（keyboard/pointer/scroll/text/storage/display/document/haptic/clipboard、任意 disconnect） |
+| `content/index.html` | VN 画面、マウス画面、設定画面、プリセット/JSON dialog |
 | `content/style.css` | 明暗テーマ、レスポンシブ、HTML dialog |
-| `content/app.js` | trackpad、modifier、repeat、preset |
+| `content/vn-model.js` | DOM 非依存のキーカタログ・プリセット JSON 変換 |
+| `content/app.js` | trackpad、hold、backlog flick、設定、プリセット |
 
 再現する操作:
 
-- Trackpad 420 ms 長押し → 左ボタン保持。移動でドラッグ、離して小移動なら
-  右クリック。
-- ≤24 px / ≤280 ms のタップ → 左クリック。
-- 2 本指 → 34 px ごとに ±120 ホイール（natural scroll を反映）。
-- 素早い上下移動 → PageUp / PageDown。
-- 修飾キーの one-shot / lock、キー長押し repeat。
-- プリセット shortcut chips の保存・読込・JSON 入出力。
+- Trackpad: 1 本指移動、≤24 px / ≤280 ms タップで左クリック、
+  420 ms 長押しで左ボタン保持（ドラッグ可）。
+- 2 本指タップで右クリック、2 本指ドラッグでスクロール
+  （sensitivity 1.5、natural scroll 対応）。
+- 下部左/右半分のボタンは押している間 left/right を保持。
+- Backlog ボタン: タップで割当送信、上下フリックで PageUp/PageDown。
+- セーブ/ロードは 550 ms 長押しで確定。進捗表示と触覚フィードバック。
+- 5 アクション × 最大 3 スロット。修飾キーは down → 通常キー → up の順。
+- プリセットの新規/改名/削除/切替。
+- VN JSON（`app:"WingRDPad-VN"`, `version:2`）と旧フラット形式の入出力。
+- `storage.document` によるファイル入出力、`clipboard.write` によるコピー。
+- 日英 UI（`display.info` の `uiLanguage`）。
 
 ## 12.3 FX パッケージ
 
-`packages/fx/`:
+`packages/fx/`（現状は機能サブセット。本家完全互換は次段階）:
 
 | ファイル | 役割 |
 | --- | --- |
@@ -72,13 +78,16 @@ Runtime 拡張を要求してはならない。
 
 ## 12.5 制限
 
-- G8341 実機で VN/FX のパッケージ自己テストと Display 受信を確認済み。
-  VN/FX 本体との操作感の並置比較はまだ完全ではない。
-- VN の旧 export 形式（`WingRDPad-VN` version 2）は未知フィールドが多いため、
-  現状は `shortcuts` を持つ互換 JSON のみ取り込む。
+- VN は本家の機能構成を移植済みだが、UI は HTML/CSS による近似で、
+  ピクセル一致ではない。
+- FX は機能サブセットのまま。部品のドラッグ＆ドロップ配置編集、
+  複数プリセット管理、ホスト API 連携など完全互換は次段階。
+- VN JSON は本家形式（`app`, `version:2`, `presets`）と旧フラット形式を
+  取り込むが、未知フィールドは保持しない。
 - FX shared JSON は実データの全バリエーションを網羅していない。
   未知の形は `fx-model.js` の `normalizePreset` で拡張する。
-- ピクセル単位の VN/FX 再現は目標ではない。
+- `storage.document` / `feedback.haptic` / `clipboard.write` /
+  `system.share` の実機操作証跡は限定的。
 - Creator の GUI はまだ無い。モデルと設計だけを用意している。
 
 ## 12.6 次の検証

@@ -52,6 +52,44 @@ class SessionTest {
         }
     }
 
+    private class FakeHostServices(
+        var available: Boolean = true,
+    ) : HostServices {
+        val operations = ArrayList<String>()
+        val mimeTypes = ArrayList<List<String>>()
+
+        override fun openDocument(requestId: Any, mimeTypes: List<String>): Boolean {
+            operations += "open:$requestId"
+            this.mimeTypes += mimeTypes
+            return available
+        }
+
+        override fun saveDocument(
+            requestId: Any,
+            suggestedName: String,
+            mimeType: String,
+            text: String,
+        ): Boolean {
+            operations += "save:$requestId:$suggestedName:$mimeType:${text.length}"
+            return available
+        }
+
+        override fun haptic(effect: HapticEffect): Boolean {
+            operations += "haptic:${effect.wire}"
+            return available
+        }
+
+        override fun writeClipboard(text: String): Boolean {
+            operations += "clipboard:${text.length}"
+            return available
+        }
+
+        override fun shareText(text: String, subject: String?): Boolean {
+            operations += "share:${text.length}:${subject ?: "-"}"
+            return available
+        }
+    }
+
     private class FakeStorage : PackageStorage {
         val values = LinkedHashMap<String, String>()
         override fun get(key: String): String? = values[key]
@@ -105,6 +143,7 @@ class SessionTest {
         transport: FakeTransport = FakeTransport(),
         listener: RecordingListener = RecordingListener(),
         storage: FakeStorage = FakeStorage(),
+        host: HostServices = HostServices.NONE,
     ): Triple<W2inSession, FakeTransport, RecordingListener> {
         val session = W2inSession(
             identity = identity,
@@ -112,6 +151,7 @@ class SessionTest {
             approvedPermissions = granted,
             transport = transport,
             storage = storage,
+            hostServices = host,
             listener = listener,
             initialViewport = viewport,
         )
@@ -396,6 +436,142 @@ class SessionTest {
 
         session.updateGrants(W2inPermission.all.toSet())
         assertTrue(listener.messages.any { it.optString("type") == "display.config" })
+    }
+
+    @Test
+    fun documentRequestIsAuthorizedAndDeliveredAsynchronously() {
+        val host = FakeHostServices()
+        val (session, _, listener) = session(host = host)
+        hello(session)
+
+        val ack = session.handleWebMessage(
+            """{"v":1,"type":"document.open","requestId":7,"mimeTypes":["application/json"]}""",
+        )
+        assertTrue(ack.getBoolean("ok"))
+        assertEquals(listOf("open:7"), host.operations)
+        assertEquals(listOf("application/json"), host.mimeTypes.single())
+
+        session.deliverDocumentResult(
+            7,
+            "open",
+            ok = true,
+            name = "preset.json",
+            mimeType = "application/json",
+            text = "{}",
+            size = 2,
+        )
+        val result = listener.messages.last { it.optString("type") == "document.result" }
+        assertEquals(7, result.getInt("requestId"))
+        assertEquals("{}", result.getString("text"))
+    }
+
+    @Test
+    fun documentRequestNeedsPermissionAndSinglePendingRequest() {
+        val host = FakeHostServices()
+        val (denied, _, _) = session(
+            granted = W2inPermission.all.toSet() - W2inPermission.STORAGE_DOCUMENT,
+            host = host,
+        )
+        hello(denied)
+        val deniedAck = denied.handleWebMessage(
+            """{"v":1,"type":"document.open","requestId":1}""",
+        )
+        assertEquals("PERMISSION_DENIED", error(deniedAck).getString("code"))
+        assertTrue(host.operations.isEmpty())
+
+        val (session, _, _) = session(host = host)
+        hello(session)
+        assertTrue(
+            session.handleWebMessage("""{"v":1,"type":"document.open","requestId":2}""")
+                .getBoolean("ok"),
+        )
+        val duplicate = session.handleWebMessage(
+            """{"v":1,"type":"document.open","requestId":2}""",
+        )
+        assertEquals("INVALID_ARGUMENT", error(duplicate).getString("code"))
+        assertEquals("document_request_pending", error(duplicate).getString("detail"))
+    }
+
+    @Test
+    fun unavailableHostRejectsDocumentRequest() {
+        val host = FakeHostServices(available = false)
+        val (session, _, _) = session(host = host)
+        hello(session)
+        val ack = session.handleWebMessage(
+            """{"v":1,"type":"document.save","requestId":3,"text":"{}","suggestedName":"p.json"}""",
+        )
+        assertEquals("NOT_SUPPORTED", error(ack).getString("code"))
+        assertEquals("document_host_unavailable", error(ack).getString("detail"))
+    }
+
+    @Test
+    fun hapticClipboardAndShareArePermissionedAndBounded() {
+        val host = FakeHostServices()
+        val (session, _, _) = session(host = host)
+        hello(session)
+        assertTrue(
+            session.handleWebMessage(
+                """{"v":1,"type":"haptic.pulse","effect":"long-press"}""",
+            ).getBoolean("ok"),
+        )
+        assertTrue(
+            session.handleWebMessage("""{"v":1,"type":"clipboard.write","text":"hello"}""")
+                .getBoolean("ok"),
+        )
+        assertTrue(
+            session.handleWebMessage(
+                """{"v":1,"type":"share.text","text":"hello","subject":"W2IN"}""",
+            ).getBoolean("ok"),
+        )
+        assertEquals(
+            listOf("haptic:long-press", "clipboard:5", "share:5:W2IN"),
+            host.operations,
+        )
+
+        val badEffect = error(
+            session.handleWebMessage("""{"v":1,"type":"haptic.pulse","effect":"nope"}"""),
+        )
+        assertEquals("INVALID_ARGUMENT", badEffect.getString("code"))
+        assertEquals("invalid_haptic_effect", badEffect.getString("detail"))
+
+        val tooLarge = error(
+            session.handleWebMessage(
+                """{"v":1,"type":"clipboard.write","text":"${"a".repeat(W2in.MAX_CLIPBOARD_BYTES + 1)}"}""",
+            ),
+        )
+        assertEquals("INVALID_ARGUMENT", tooLarge.getString("code"))
+        assertEquals("text_too_large", tooLarge.getString("detail"))
+    }
+
+    @Test
+    fun newHostPermissionsAreDeniedByDefault() {
+        val host = FakeHostServices()
+        val (session, _, _) = session(
+            granted = W2inPermission.all.toSet() -
+                setOf(
+                    W2inPermission.FEEDBACK_HAPTIC,
+                    W2inPermission.CLIPBOARD_WRITE,
+                    W2inPermission.SYSTEM_SHARE,
+                ),
+            host = host,
+        )
+        hello(session)
+        assertEquals(
+            "PERMISSION_DENIED",
+            error(session.handleWebMessage("""{"v":1,"type":"haptic.pulse","effect":"tap"}"""))
+                .getString("code"),
+        )
+        assertEquals(
+            "PERMISSION_DENIED",
+            error(session.handleWebMessage("""{"v":1,"type":"clipboard.write","text":"x"}"""))
+                .getString("code"),
+        )
+        assertEquals(
+            "PERMISSION_DENIED",
+            error(session.handleWebMessage("""{"v":1,"type":"share.text","text":"x"}"""))
+                .getString("code"),
+        )
+        assertTrue(host.operations.isEmpty())
     }
 
     @Test

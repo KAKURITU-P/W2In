@@ -67,7 +67,10 @@ W2IN 仕様としては「1 メッセージ = 1 JSON オブジェクト」であ
 `invalid_button`, `invalid_wheel`, `input_limit`, `key_already_held`,
 `button_already_held`, `empty_text`, `text_too_long`, `text_unsupported`,
 `missing_request_id`, `invalid_request_id`, `invalid_storage_key`,
-`storage_value_too_large`, `storage_full`。
+`storage_value_too_large`, `storage_full`, `document_too_large`,
+`document_request_pending`, `invalid_mime_types`, `invalid_mime_type`,
+`invalid_document_name`, `invalid_haptic_effect`, `invalid_subject`,
+`text_too_large`。
 
 プロトコル自体のエラーは別名を持つ: `message_too_large`, `rate_limited`,
 `invalid_json`, `protocol_version_unsupported`, `missing_type`,
@@ -171,6 +174,24 @@ W2IN 仕様としては「1 メッセージ = 1 JSON オブジェクト」であ
 - 応答は `storage.value` / `storage.ack`。失敗時は `storage.ack`
   (`ok:false`) と `error` の両方が届き得る。
 
+### 4.4.6 ホスト API
+
+| type | フィールド | 必要権限 |
+| --- | --- | --- |
+| `document.open` | `requestId`, `mimeTypes?` | `storage.document` |
+| `document.save` | `requestId`, `text`, `suggestedName?`, `mimeType?` | `storage.document` |
+| `haptic.pulse` | `effect` (`tick`/`tap`/`long-press`/`confirm`/`reject`) | `feedback.haptic` |
+| `clipboard.write` | `text` | `clipboard.write` |
+| `share.text` | `text`, `subject?` | `system.share` |
+
+- `document.open/save` の ack は「ホストの選択 UI を開始した」ことだけを意味する。
+  実際の結果は非同期の `document.result` で返る。
+- `requestId` は同時に 1 件だけ保留できる。
+- 文書は UTF-8 テキスト、最大 256 KiB。ユーザーが選んだ内容だけを渡す。
+- `haptic.pulse` は前面セッションのみ。非対応端末は `NOT_SUPPORTED`。
+- `clipboard.write` は書き込みのみ。読み取り API は無い。
+- `share.text` はホストが内容を確認できる UI を出してから共有する。
+
 ## 4.5 runtime → client イベント
 
 | type | 主なフィールド | タイミング |
@@ -183,6 +204,7 @@ W2IN 仕様としては「1 メッセージ = 1 JSON オブジェクト」であ
 | `input.released` | `reason`, `count`, `sent` | 一括解放時 |
 | `storage.value` | `requestId`, `key`, `value` (null 可) | `storage.get` 応答 |
 | `storage.ack` | `requestId`, `ok`, `key` | `storage.set` 応答 |
+| `document.result` | `requestId`, `action`, `ok`, `cancelled`, `name?`, `mimeType?`, `text?`, `size?`, `error?` | 文書操作の完了 |
 | `pong` | `t` | `ping` 応答 |
 | `error` | `code`, `message`, `requestId?`, `permission?`, `detail?` | 拒否・失敗 |
 

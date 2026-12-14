@@ -80,6 +80,10 @@ export interface SessionLimits {
   maxDelta: number;
   maxWheel: number;
   maxStorageValue: number;
+  maxDocumentBytes: number;
+  maxClipboardBytes: number;
+  maxShareBytes: number;
+  maxHapticMs: number;
 }
 
 export interface SessionReady {
@@ -116,6 +120,33 @@ export interface InputReleasedEvent {
   reason: string;
   count: number;
   sent: number;
+}
+
+export type HapticEffect = "tick" | "tap" | "long-press" | "confirm" | "reject";
+
+export interface DocumentOpenOptions {
+  mimeTypes?: string[];
+  timeoutMs?: number;
+}
+
+export interface DocumentSaveOptions {
+  suggestedName?: string;
+  mimeType?: string;
+  timeoutMs?: number;
+}
+
+export interface DocumentResultEvent {
+  v: 1;
+  type: "document.result";
+  requestId: number | string;
+  action: "open" | "save";
+  ok: boolean;
+  cancelled: boolean;
+  name?: string;
+  mimeType?: string;
+  text?: string;
+  size?: number;
+  error?: string;
 }
 
 export interface PermissionsChangedEvent {
@@ -162,6 +193,7 @@ export interface W2inEvents {
   capabilities: string[];
   released: InputReleasedEvent;
   storage: StorageValueEvent | StorageAckEvent;
+  document: DocumentResultEvent;
   error: W2inErrorEvent;
   pong: PongEvent;
 }
@@ -222,6 +254,23 @@ export interface W2inApi {
   storage: {
     get(key: string): Promise<string | null>;
     set(key: string, value: string): Promise<true>;
+  };
+
+  document: {
+    open(options?: DocumentOpenOptions): Promise<DocumentResultEvent>;
+    save(text: string, options?: DocumentSaveOptions): Promise<DocumentResultEvent>;
+  };
+
+  haptic: {
+    play(effect: HapticEffect): Ack;
+  };
+
+  clipboard: {
+    write(text: string): Ack;
+  };
+
+  share: {
+    text(text: string, subject?: string): Ack;
   };
 
   whenReady(): Promise<SessionReady>;
