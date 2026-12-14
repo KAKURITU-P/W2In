@@ -77,6 +77,7 @@ sample.w2in
 | `name` | ◯ | 1..64 文字、制御文字なし |
 | `version` | ◯ | `X.Y.Z`（`+build` / `-pre` 可） |
 | `entry` | ◯ | パッケージ内の安全な相対パスで `.html`。`META-INF/` と `.w2in/` は不可 |
+| `icon` | 任意 | パッケージ内の PNG/JPEG。最大 512 KiB、最大 1024×1024。`META-INF/`・`.w2in/`・`__w2in/` は不可 |
 | `description` | 任意 | 最大 280 文字。無い場合はランタイムが代替文を表示 |
 | `publisher` | 任意 | `{id, name}`。自己申告 |
 | `developer` | 任意 | `{name, contact, url}`。自己申告 |

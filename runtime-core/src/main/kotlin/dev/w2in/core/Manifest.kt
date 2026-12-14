@@ -37,6 +37,7 @@ data class W2inManifest(
     val name: String,
     val version: String,
     val entry: String,
+    val icon: String?,
     val description: String,
     val publisher: PublisherIdentity?,
     val developer: DeveloperInfo?,
@@ -113,6 +114,19 @@ object ManifestParser {
             entry.startsWith("__w2in/")
         ) {
             throw PackageFormatException("entry must be an HTML file inside the package")
+        }
+        val icon = json.optString("icon", "").takeIf { it.isNotBlank() }
+        if (icon != null) {
+            val ext = icon.substringAfterLast('.', "").lowercase()
+            if (!isSafeRelativePath(icon) ||
+                icon == "manifest.json" ||
+                icon.startsWith("META-INF/") ||
+                icon.startsWith(".w2in/") ||
+                icon.startsWith("__w2in/") ||
+                ext !in setOf("png", "jpg", "jpeg")
+            ) {
+                throw PackageFormatException("invalid icon path")
+            }
         }
         val description = json.optString("description", "").takeIf { it.isNotBlank() } ?: ""
         if (description.length > 280) throw PackageFormatException("description is too long")
@@ -199,6 +213,7 @@ object ManifestParser {
             name = name,
             version = version,
             entry = entry,
+            icon = icon,
             description = description,
             publisher = publisher,
             developer = developer,

@@ -53,7 +53,7 @@ Missing or incomplete:
 
 ## 19.3 Package icon
 
-**Proposed; not implemented.**
+**Runtime-core validation implemented; Box display and device verification pending.**
 
 ```json
 "icon": "assets/icon.png"
