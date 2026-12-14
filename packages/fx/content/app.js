@@ -207,7 +207,7 @@
     if (typeof config.scrollSpeed === 'number') {
       scrollFactor = 1.5 * Math.max(0.5, Math.min(3, config.scrollSpeed));
     }
-    document.body.classList.toggle('light', config.theme === 'light');
+    // WingRDPad-FX 1.0.1 has no night resources; keep its light Canvas palette.
     if (config.uiLanguage) {
       var next = String(config.uiLanguage).toLowerCase().indexOf('ja') === 0 ? 'ja' : 'en';
       if (next !== lang) {

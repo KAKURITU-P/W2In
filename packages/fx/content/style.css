@@ -14,20 +14,21 @@
   --touch-bg: #10151b;
 }
 
+/* WingRDPad-FX 1.0.1 is a light-only Canvas palette. */
 body.light {
-  --bg: #eef3f8;
+  --bg: #edf2f7;
   --panel: #ffffff;
-  --panel-2: #e7edf3;
+  --panel-2: #e2e8f0;
   --fg: #1a2027;
-  --muted: #5b6773;
-  --line: #c6d0da;
-  --accent: #0969da;
-  --ok: #1a7f37;
-  --warn: #9a6700;
-  --danger: #cf222e;
-  --key: #f6f8fa;
-  --key-pressed: #0969da;
-  --touch-bg: #f6f8fa;
+  --muted: #5a6b7a;
+  --line: #8a97a5;
+  --accent: #03a1fc;
+  --ok: #22a565;
+  --warn: #c77c2e;
+  --danger: #d23b3b;
+  --key: #ffffff;
+  --key-pressed: #c9d6e3;
+  --touch-bg: #e2e8f0;
 }
 
 * { box-sizing: border-box; }

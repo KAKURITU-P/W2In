@@ -101,3 +101,14 @@ Expected certificate SHA-256 is the fingerprint in §13.1.
 - Native-parity-focused VN/FX package updates.
 - Consent dialogs no longer stack when another package is imported.
 - Product UI retained; no new specification surface.
+
+## 13.10 Sixth pre-release
+
+- Tag: `v0.1.0-beta.6`
+- APK: `W2IN-Box.apk`
+- `versionCode`: 8
+- `versionName`: `0.1.0-beta.6`
+- VN palette/layout strings aligned with WingRDPad-VN 1.0.0.
+- FX light Canvas palette and nearest-free live snap aligned with
+  WingRDPad-FX 1.0.1.
+- Side-by-side main-screen screenshots and dominant-colour comparisons added.

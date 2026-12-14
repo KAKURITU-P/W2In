@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.1.0-beta.6
+
+- VN: upstream palette applied to buttons; status/preset/content proportions;
+  settings header/hint/reset/license; upstream labels; backlog wheel model.
+- FX: light-only Canvas palette from WingRDPad-FX 1.0.1; nearest-free live
+  drag preview; remaining pointer continues after two-finger scroll.
+- Added upstream vs W2IN main-screen screenshot comparisons and dominant
+  colour measurements (`captures/compare-vn-main-after.png`,
+  `captures/compare-fx-main-after.png`).
+- No new runtime API or specification surface.
+
 ## 0.1.0-beta.5
 
 - Native-parity focused VN/FX package updates.

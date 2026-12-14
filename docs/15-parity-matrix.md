@@ -94,7 +94,24 @@ status only.
 | Toast / AlertDialog | Android widgets | HTML dialogs | A | Native alternatives unavailable |
 | Creator reuse | n/a | `fx-model.js` DOM-free | C | Model remains reusable |
 
-## 15.5 Known gaps that are not hidden
+## 15.5 Visual comparison evidence
+
+Device: Sony G8341, 1080x1920, 430 dpi, Android 14. Upstream APKs:
+WingRDPad-VN 1.0.0 and WingRDPad-FX 1.0.1. W2IN uses W2IN Box 0.1.0-beta.5/6.
+
+| Comparison | Upstream capture | W2IN capture | Side-by-side | Result |
+| --- | --- | --- | --- | --- |
+| VN main | `captures/upstream-vn-main.png` | `captures/w2in-vn-main-after.png` | `captures/compare-vn-main-after.png` | Dominant upstream `#2E3440` now matches W2IN; layout is close but not identical |
+| FX main | `captures/upstream-fx-main.png` | `captures/w2in-fx-main-after.png` | `captures/compare-fx-main-after.png` | Upstream light palette `#FFFFFF`, `#E2E8F0`, `#EDF2F7` now matches W2IN |
+
+Dominant-colour comparison is a coarse check, not proof of pixel parity.
+W2IN Box chrome (header/menu) occupies the top of the W2IN captures; the
+upstream APK has no equivalent management bar.
+
+Not yet compared visually: VN settings and dialogs, FX edit mode, FX palette,
+key-assignment dialogs, and multi-finger state transitions.
+
+## 15.6 Known gaps that are not hidden
 
 - VN/FX native file pickers and clipboard are replaced by generic W2IN host
   APIs. The APIs exist; their on-device round trips are not fully verified.

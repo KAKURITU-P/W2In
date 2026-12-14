@@ -70,7 +70,7 @@ button, select, input, textarea {
 button {
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--panel-2);
+  background: var(--key);
   touch-action: manipulation;
 }
 button:active { transform: translateY(1px); }
@@ -172,7 +172,7 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   gap: 3px;
   margin: 3px;
   border-radius: 2px;
-  background: var(--panel-2);
+  background: var(--key);
 }
 .vn-esc { flex: 0.5; margin: 5px 3px 2px 5px; color: var(--muted); font-size: 18px; }
 [data-action="auto"] { flex: 0.5; margin: 2px 3px; color: var(--accent-auto); font-size: 26px; }
@@ -220,6 +220,7 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   display: flex;
   flex: 0 0 54px;
   border-top: 1px solid var(--line);
+  background: var(--key);
 }
 .pad-half {
   display: flex;
