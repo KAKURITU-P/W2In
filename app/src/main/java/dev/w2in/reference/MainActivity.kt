@@ -8,11 +8,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.OpenableColumns
 import android.util.Log
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -52,7 +55,7 @@ class MainActivity : Activity() {
 
     private lateinit var statusView: TextView
     private lateinit var securityView: TextView
-    private lateinit var connectButton: Button
+    private lateinit var menuButton: Button
     private lateinit var webView: WebView
     private lateinit var logView: TextView
     private lateinit var logScroll: ScrollView
@@ -73,16 +76,47 @@ class MainActivity : Activity() {
     private var pendingImport: Uri? = null
     private var pendingDocument: PendingDocument? = null
 
+    @Volatile
+    private var sessionGeneration: Int = 0
+
+    @Volatile
+    private var binding: RuntimeBinding? = null
+
+    @Volatile
+    private var lastUserInteractionUptime: Long = 0L
+
+    private var webViewUsable = true
+    private var developerMode = false
+    private var uiLanguage = "en"
+
+    /**
+     * Binds one WebView runtime to one session generation. A bridge call from an
+     * old page is dropped even if the old JavaScript interface is still reachable.
+     */
+    private inner class RuntimeBinding(val generation: Int) {
+        @Volatile var closed: Boolean = false
+        @Volatile var hostDialogOpen: Boolean = false
+        @Volatile var session: W2inSession? = null
+        @Volatile var runtime: WebRuntime? = null
+    }
+
     private data class PendingDocument(
         val requestId: Any,
         val action: String,
         val mimeType: String,
         val text: String?,
+        val generation: Int,
+        val session: W2inSession,
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        uiLanguage = prefs.getString(
+            "ui_language",
+            if (Locale.getDefault().language == "ja") "ja" else "en",
+        ) ?: "en"
+        developerMode = prefs.getBoolean("developer_mode", false)
         buildUi()
 
         store = PackageStore(this)
@@ -127,6 +161,25 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            lastUserInteractionUptime = SystemClock.uptimeMillis()
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            lastUserInteractionUptime = SystemClock.uptimeMillis()
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun hasRecentUserInteraction(maxAgeMs: Long = 2000L): Boolean {
+        val age = SystemClock.uptimeMillis() - lastUserInteractionUptime
+        return age in 0..maxAgeMs
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
@@ -158,14 +211,30 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFFF4F7FA.toInt())
         }
 
-        statusView = TextView(this).apply {
-            textSize = 12f
-            setTextColor(0xFF1A2027.toInt())
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(0xFFD8E2EC.toInt())
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            text = "W2IN Box ${BuildConfig.VERSION_NAME}"
+            setPadding(dp(12), dp(6), dp(6), dp(6))
         }
-        root.addView(statusView, LinearLayout.LayoutParams(MATCH, WRAP))
+        statusView = TextView(this).apply {
+            textSize = 13f
+            setTextColor(0xFF1A2027.toInt())
+        }
+        menuButton = Button(this).apply {
+            text = "☰"
+            textSize = 16f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setOnClickListener { showManagementMenu() }
+        }
+        header.addView(statusView, LinearLayout.LayoutParams(0, WRAP, 1f))
+        header.addView(menuButton, LinearLayout.LayoutParams(WRAP, WRAP))
+        root.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
 
         securityView = TextView(this).apply {
             textSize = 11f
@@ -180,21 +249,6 @@ class MainActivity : Activity() {
         }
         root.addView(securityView, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        root.addView(buttonRow(
-            listOf(
-                "Connect" to { toggleConnection() },
-                "Reload" to { reloadCurrent() },
-                "Import .w2in" to { pickPackage() },
-            ),
-        ))
-        root.addView(buttonRow(
-            listOf(
-                "Packages" to { showPackages() },
-                "Permissions" to { showPermissions() },
-                "Info" to { showInfo() },
-            ),
-        ))
-
         webContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -207,6 +261,7 @@ class MainActivity : Activity() {
 
         logScroll = ScrollView(this).apply {
             setBackgroundColor(0xFFFFFFFF.toInt())
+            visibility = if (developerMode) View.VISIBLE else View.GONE
         }
         logView = TextView(this).apply {
             textSize = 9f
@@ -215,39 +270,91 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(4), dp(8), dp(4))
         }
         logScroll.addView(logView, ViewGroup.LayoutParams(MATCH, WRAP))
-        root.addView(logScroll, LinearLayout.LayoutParams(MATCH, dp(150)))
+        root.addView(logScroll, LinearLayout.LayoutParams(MATCH, dp(180)))
 
         setContentView(root)
     }
 
-    private fun buttonRow(buttons: List<Pair<String, () -> Unit>>): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(0xFFF4F7FA.toInt())
+    private fun t(key: String): String {
+        val ja = mapOf(
+            "menu_title" to "W2IN Box",
+            "menu_inputs" to "Input 一覧・切替",
+            "menu_import" to ".w2in を取り込む",
+            "menu_permissions" to "権限",
+            "menu_info" to "詳細情報",
+            "menu_developer_on" to "開発者モードを無効にする",
+            "menu_developer_off" to "開発者モードを有効にする",
+            "menu_language" to if (uiLanguage == "ja") "Language: English" else "言語: 日本語",
+            "menu_reload" to "再読込",
+            "menu_connect" to "接続",
+            "menu_disconnect" to "切断",
+            "close" to "閉じる",
+            "no_input" to "Input 未選択",
+            "disconnected" to "未接続",
+            "connecting" to "接続中",
+            "connected" to "接続済み",
+            "active" to "操作可能",
+            "inactive" to "停止中",
+        )
+        val en = mapOf(
+            "menu_title" to "W2IN Box",
+            "menu_inputs" to "Inputs and switching",
+            "menu_import" to "Import .w2in",
+            "menu_permissions" to "Permissions",
+            "menu_info" to "Details",
+            "menu_developer_on" to "Disable developer mode",
+            "menu_developer_off" to "Enable developer mode",
+            "menu_language" to if (uiLanguage == "ja") "Language: English" else "言語: 日本語",
+            "menu_reload" to "Reload",
+            "menu_connect" to "Connect",
+            "menu_disconnect" to "Disconnect",
+            "close" to "Close",
+            "no_input" to "No Input selected",
+            "disconnected" to "Disconnected",
+            "connecting" to "Connecting",
+            "connected" to "Connected",
+            "active" to "Active",
+            "inactive" to "Inactive",
+        )
+        return (if (uiLanguage == "ja") ja else en)[key] ?: key
+    }
+
+    private fun showManagementMenu() {
+        val labels = ArrayList<String>()
+        val actions = ArrayList<() -> Unit>()
+        labels += t("menu_inputs"); actions += { showPackages() }
+        labels += t("menu_import"); actions += { pickPackage() }
+        labels += t("menu_permissions"); actions += { showPermissions() }
+        labels += t("menu_info"); actions += { showInfo() }
+        labels += t(if (developerMode) "menu_developer_on" else "menu_developer_off")
+        actions += { setDeveloperMode(!developerMode) }
+        labels += t("menu_language"); actions += { toggleLanguage() }
+        labels += t("menu_reload"); actions += { reloadCurrent() }
+        val transportState = session?.transportState() ?: TransportState.DISCONNECTED
+        if (transportState == TransportState.CONNECTED || transportState == TransportState.CONNECTING) {
+            labels += t("menu_disconnect"); actions += { toggleConnection() }
+        } else {
+            labels += t("menu_connect"); actions += { toggleConnection() }
         }
-        for ((label, action) in buttons) {
-            val button = Button(this).apply {
-                text = label
-                textSize = 11f
-                isAllCaps = false
-                minHeight = 0
-                minimumHeight = 0
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-                setOnClickListener { action() }
-                if (label == "Connect") connectButton = this
-            }
-            row.addView(button, LinearLayout.LayoutParams(WRAP, WRAP).apply {
-                marginStart = dp(4)
-                marginEnd = dp(4)
-                topMargin = dp(2)
-                bottomMargin = dp(2)
-            })
-        }
-        val scroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row, ViewGroup.LayoutParams(WRAP, WRAP))
-        }
-        return scroll
+        AlertDialog.Builder(this)
+            .setTitle(t("menu_title"))
+            .setItems(labels.toTypedArray()) { _, index -> actions[index]() }
+            .setNegativeButton(t("close"), null)
+            .show()
+    }
+
+    private fun setDeveloperMode(value: Boolean) {
+        developerMode = value
+        prefs.edit().putBoolean("developer_mode", value).apply()
+        logScroll.visibility = if (value) View.VISIBLE else View.GONE
+        appendLog("info", "developer mode ${if (value) "enabled" else "disabled"}")
+        updateStatus()
+    }
+
+    private fun toggleLanguage() {
+        uiLanguage = if (uiLanguage == "ja") "en" else "ja"
+        prefs.edit().putString("ui_language", uiLanguage).apply()
+        updateStatus()
     }
 
     // ---------- package lifecycle ----------
@@ -264,13 +371,51 @@ class MainActivity : Activity() {
     private fun openPackage(next: PackageStore.Installed) {
         store.select(next)
         installed = next
-        val requests = next.manifest.permissionRequests
-        val decided = prefs.getBoolean(consentKey(next), false)
-        if (requests.isNotEmpty() && !decided) {
-            showConsentDialog(next)
+        maybeOfferStorageMigration(next) {
+            val requests = next.manifest.permissionRequests
+            val decided = prefs.getBoolean(consentKey(next), false)
+            if (requests.isNotEmpty() && !decided) {
+                showConsentDialog(next)
+            } else {
+                loadWithPermissions(next, grantedPermissions(next))
+            }
+        }
+    }
+
+    /**
+     * Pre-fingerprint Beta builds stored package data by id only. Copying it into
+     * the signer-bound namespace is an explicit user decision; the old data is kept.
+     */
+    private fun maybeOfferStorageMigration(pkg: PackageStore.Installed, proceed: () -> Unit) {
+        val signer = keyFingerprint(pkg)
+        val decisionKey = "migration:${pkg.identity.id}:${signer ?: "unsigned"}"
+        if (prefs.getBoolean(decisionKey, false) ||
+            !PrefsPackageStorage.hasLegacyData(this, pkg.identity.id) ||
+            PrefsPackageStorage.targetHasData(this, pkg.identity.id, signer)
+        ) {
+            proceed()
             return
         }
-        loadWithPermissions(next, grantedPermissions(next))
+        val target = if (signer == null) "unsigned packages" else "signer ${signer.take(16)}"
+        AlertDialog.Builder(this)
+            .setTitle("Migrate old Input data?")
+            .setMessage(
+                "Data from an older W2IN version was found for ${pkg.identity.id}. " +
+                    "Copy it into the storage bound to $target? " +
+                    "The old data is kept, and other keys or unsigned packages cannot read the copy.",
+            )
+            .setCancelable(false)
+            .setPositiveButton("Migrate") { _, _ ->
+                val count = PrefsPackageStorage.migrateLegacy(this, pkg.identity.id, signer)
+                prefs.edit().putBoolean(decisionKey, true).apply()
+                appendLog("info", "migrated $count legacy storage entries for ${pkg.identity.id}")
+                proceed()
+            }
+            .setNegativeButton("Skip") { _, _ ->
+                prefs.edit().putBoolean(decisionKey, true).apply()
+                proceed()
+            }
+            .show()
     }
 
     private fun grantedPermissions(installed: PackageStore.Installed): Set<W2inPermission> =
@@ -283,6 +428,12 @@ class MainActivity : Activity() {
         pkg: PackageStore.Installed,
         granted: Set<W2inPermission>,
     ) {
+        // Close the old generation before stopping it. Any late bridge call,
+        // transport callback, or pending JS event belonging to the old page is
+        // then rejected even though the WebView object is reused.
+        binding?.closed = true
+        binding = null
+        pendingDocument = null
         session?.stop("reload")
         session = null
         webRuntime?.stopPage()
@@ -290,8 +441,15 @@ class MainActivity : Activity() {
         securityCounts.clear()
         renderSecurityBanner()
 
+        val nextBinding = RuntimeBinding(++sessionGeneration)
+        binding = nextBinding
+
         val tcp = LegacyTcpTransport()
-        val packageStorage = PrefsPackageStorage(this, pkg.identity.id)
+        val packageStorage = PrefsPackageStorage(
+            this,
+            pkg.identity.id,
+            keyFingerprint(pkg),
+        )
         transport = tcp
         storage = packageStorage
 
@@ -301,25 +459,39 @@ class MainActivity : Activity() {
             approvedPermissions = granted,
             transport = tcp,
             storage = packageStorage,
-            hostServices = AndroidHostServices(),
-            listener = sessionListener,
+            hostServices = AndroidHostServices(nextBinding),
+            listener = sessionListenerFor(nextBinding),
             initialViewport = currentViewport(),
         )
+        nextBinding.session = nextSession
         session = nextSession
         nextSession.start()
 
+        ensureWebView()
         val runtime = WebRuntime(
             activity = this,
             webView = webView,
             bridgeHandler = { message ->
-                session?.handleWebMessage(message) ?: bridgeUnavailable()
+                val current = nextBinding
+                when {
+                    current.closed || current.generation != sessionGeneration ->
+                        bridgeUnavailable("STALE_SESSION")
+                    current.hostDialogOpen ->
+                        bridgeUnavailable("NOT_ACTIVE")
+                    else ->
+                        current.session?.handleWebMessage(message) ?: bridgeUnavailable("NOT_ACTIVE")
+                }
             },
-            onLog = { level, message -> appendLog(level, message) },
-            onRendererGone = { session?.releaseAll("webview renderer gone") },
+            onLog = { level, message ->
+                if (!nextBinding.closed) appendLog(level, message)
+            },
+            onRendererGone = { handleRendererGone(nextBinding) },
         )
+        nextBinding.runtime = runtime
         runtime.configure()
         webRuntime = runtime
         runtime.load(pkg) {
+            if (nextBinding.closed) return@load
             appendLog("info", "page ready: ${pkg.manifest.entry}")
             updateStatus()
             TestHooks.onPageReady(this)
@@ -329,6 +501,40 @@ class MainActivity : Activity() {
             "loaded ${pkg.identity.id} ${pkg.identity.version} " +
                 "granted=${granted.map { it.wire }} signature=${pkg.signature.verified}",
         )
+        updateStatus()
+    }
+
+    private fun ensureWebView() {
+        if (webViewUsable) return
+        webContainer.removeAllViews()
+        webView = WebView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, MATCH)
+        }
+        webContainer.addView(webView)
+        webViewUsable = true
+    }
+
+    private fun handleRendererGone(deadBinding: RuntimeBinding) {
+        if (deadBinding !== binding) return
+        deadBinding.closed = true
+        binding = null
+        deadBinding.session?.releaseAll("webview renderer gone")
+        deadBinding.session?.stop("webview renderer gone")
+        session = null
+        webRuntime = null
+        webViewUsable = false
+        val deadView = webView
+        try {
+            webContainer.removeView(deadView)
+        } catch (_: Exception) {
+        }
+        window.decorView.post {
+            try {
+                deadView.destroy()
+            } catch (_: Exception) {
+            }
+        }
+        appendLog("error", "WebView renderer crashed; press Reload to recreate it")
         updateStatus()
     }
 
@@ -374,12 +580,35 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun documentStillAuthorized(pending: PendingDocument): Boolean {
+        val current = binding ?: return false
+        return !current.closed &&
+            current.generation == sessionGeneration &&
+            pending.generation == current.generation &&
+            pending.session === current.session &&
+            pending.session === session &&
+            !pending.session.isClosed() &&
+            pending.session.hasEffectivePermission(W2inPermission.STORAGE_DOCUMENT)
+    }
+
     private fun handleDocumentResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val pending = pendingDocument ?: return
         pendingDocument = null
+
+        if (!documentStillAuthorized(pending)) {
+            appendLog("warn", "discarded stale document result for ${pending.requestId}")
+            pending.session.deliverDocumentResult(
+                pending.requestId,
+                pending.action,
+                ok = false,
+                error = "STALE_REQUEST",
+            )
+            return
+        }
+
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) {
-            session?.deliverDocumentResult(
+            pending.session.deliverDocumentResult(
                 pending.requestId,
                 pending.action,
                 ok = false,
@@ -392,7 +621,16 @@ class MainActivity : Activity() {
                 val bytes = contentResolver.openInputStream(uri)?.use {
                     readLimited(it, W2in.MAX_DOCUMENT_BYTES)
                 } ?: throw IOException("cannot open the selected document")
-                session?.deliverDocumentResult(
+                if (!documentStillAuthorized(pending)) {
+                    pending.session.deliverDocumentResult(
+                        pending.requestId,
+                        "open",
+                        ok = false,
+                        error = "STALE_REQUEST",
+                    )
+                    return
+                }
+                pending.session.deliverDocumentResult(
                     pending.requestId,
                     "open",
                     ok = true,
@@ -406,7 +644,16 @@ class MainActivity : Activity() {
                 val bytes = text.toByteArray(Charsets.UTF_8)
                 contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                     ?: throw IOException("cannot write the selected document")
-                session?.deliverDocumentResult(
+                if (!documentStillAuthorized(pending)) {
+                    pending.session.deliverDocumentResult(
+                        pending.requestId,
+                        "save",
+                        ok = false,
+                        error = "STALE_REQUEST",
+                    )
+                    return
+                }
+                pending.session.deliverDocumentResult(
                     pending.requestId,
                     "save",
                     ok = true,
@@ -417,7 +664,7 @@ class MainActivity : Activity() {
             }
         } catch (e: Exception) {
             appendLog("error", "document operation failed: ${e.message}")
-            session?.deliverDocumentResult(
+            pending.session.deliverDocumentResult(
                 pending.requestId,
                 pending.action,
                 ok = false,
@@ -676,6 +923,7 @@ class MainActivity : Activity() {
     }
 
     internal fun keyFingerprint(pkg: PackageStore.Installed): String? {
+        pkg.identity.signerKeySha256?.let { return it }
         val encoded = pkg.signature.publicKeyBase64 ?: return null
         return try {
             dev.w2in.core.sha256Hex(Base64.getDecoder().decode(encoded))
@@ -767,40 +1015,69 @@ class MainActivity : Activity() {
 
     // ---------- status and log ----------
 
-    private val sessionListener = object : W2inSession.Listener {
-        override fun toWeb(message: org.json.JSONObject) {
-            webRuntime?.sendToWeb(message.toString())
-        }
+    private fun sessionListenerFor(binding: RuntimeBinding): W2inSession.Listener =
+        object : W2inSession.Listener {
+            override fun toWeb(message: org.json.JSONObject) {
+                if (binding.closed) return
+                binding.runtime?.sendToWeb(message.toString())
+            }
 
-        override fun onTransportState(state: TransportState, detail: String?) {
-            runOnUiThread {
-                appendLog("state", "transport=$state detail=${detail ?: "-"}")
-                updateStatus()
+            override fun onTransportState(state: TransportState, detail: String?) {
+                if (binding.closed) return
+                runOnUiThread {
+                    if (binding.closed) return@runOnUiThread
+                    appendLog("state", "transport=$state detail=${detail ?: "-"}")
+                    updateStatus()
+                }
+            }
+
+            override fun onLog(level: String, message: String) {
+                if (binding.closed) return
+                runOnUiThread { if (!binding.closed) appendLog(level, message) }
+            }
+
+            override fun onSecurityNotice(notice: SecurityNotice) {
+                if (binding.closed) return
+                runOnUiThread {
+                    if (binding.closed) return@runOnUiThread
+                    // Aggregate by category and permission; never open a grant dialog here.
+                    val key = "${notice.kind}:${notice.permission ?: "-"}"
+                    securityCounts[key] = (securityCounts[key] ?: 0) + 1
+                    appendLog(
+                        "security",
+                        "${notice.kind} ${notice.permission ?: ""} x${securityCounts[key]}: ${notice.message}",
+                    )
+                    renderSecurityBanner()
+                }
             }
         }
 
-        override fun onLog(level: String, message: String) {
-            runOnUiThread { appendLog(level, message) }
-        }
+    private inner class AndroidHostServices(
+        private val binding: RuntimeBinding,
+    ) : HostServices {
 
-        override fun onSecurityNotice(notice: SecurityNotice) {
-            runOnUiThread {
-                // Aggregate by category and permission; never open a grant dialog here.
-                val key = "${notice.kind}:${notice.permission ?: "-"}"
-                securityCounts[key] = (securityCounts[key] ?: 0) + 1
-                appendLog(
-                    "security",
-                    "${notice.kind} ${notice.permission ?: ""} x${securityCounts[key]}: ${notice.message}",
-                )
-                renderSecurityBanner()
-            }
-        }
-    }
+        private var lastHapticAt = 0L
+        private var hapticWindowStart = 0L
+        private var hapticCount = 0
+        private var lastClipboardAt = 0L
+        private var lastDocumentAt = 0L
+        private var lastShareAt = 0L
+        private var shareDialogOpen = false
 
-    private inner class AndroidHostServices : HostServices {
+        private fun hostAuthorized(): Boolean =
+            !binding.closed &&
+                binding.generation == sessionGeneration &&
+                binding.session?.isActive() == true
+
+        private fun userAuthorized(): Boolean =
+            hostAuthorized() && hasRecentUserInteraction()
 
         override fun openDocument(requestId: Any, mimeTypes: List<String>): Boolean {
+            if (!userAuthorized()) return false
+            val now = SystemClock.uptimeMillis()
+            if (now - lastDocumentAt < 750) return false
             if (pendingDocument != null) return false
+            lastDocumentAt = now
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = if (mimeTypes.size == 1) mimeTypes[0] else "*/*"
@@ -808,12 +1085,15 @@ class MainActivity : Activity() {
                     putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
                 }
             }
+            val owner = binding.session ?: return false
             return try {
                 pendingDocument = PendingDocument(
                     requestId,
                     "open",
                     mimeTypes.firstOrNull() ?: "application/octet-stream",
                     null,
+                    binding.generation,
+                    owner,
                 )
                 @Suppress("DEPRECATION")
                 startActivityForResult(intent, REQ_DOCUMENT_OPEN)
@@ -830,14 +1110,26 @@ class MainActivity : Activity() {
             mimeType: String,
             text: String,
         ): Boolean {
+            if (!userAuthorized()) return false
+            val now = SystemClock.uptimeMillis()
+            if (now - lastDocumentAt < 750) return false
             if (pendingDocument != null) return false
+            lastDocumentAt = now
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = mimeType
                 putExtra(Intent.EXTRA_TITLE, suggestedName)
             }
+            val owner = binding.session ?: return false
             return try {
-                pendingDocument = PendingDocument(requestId, "save", mimeType, text)
+                pendingDocument = PendingDocument(
+                    requestId,
+                    "save",
+                    mimeType,
+                    text,
+                    binding.generation,
+                    owner,
+                )
                 @Suppress("DEPRECATION")
                 startActivityForResult(intent, REQ_DOCUMENT_SAVE)
                 true
@@ -848,7 +1140,16 @@ class MainActivity : Activity() {
         }
 
         override fun haptic(effect: HapticEffect): Boolean {
-            if (session?.isActive() != true) return false
+            if (!userAuthorized()) return false
+            val now = SystemClock.uptimeMillis()
+            if (now - lastHapticAt < 45) return true // coalesce rapid feedback
+            if (now - hapticWindowStart > 1000) {
+                hapticWindowStart = now
+                hapticCount = 0
+            }
+            if (hapticCount >= 6) return true // best-effort cap
+            hapticCount++
+            lastHapticAt = now
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 getSystemService(VibratorManager::class.java)?.defaultVibrator
             } else {
@@ -872,14 +1173,24 @@ class MainActivity : Activity() {
         }
 
         override fun writeClipboard(text: String): Boolean {
-            if (session?.isActive() != true) return false
+            if (!userAuthorized()) return false
+            val now = SystemClock.uptimeMillis()
+            if (now - lastClipboardAt < 250) return true // coalesce repeated writes
+            lastClipboardAt = now
             val clipboard = getSystemService(ClipboardManager::class.java) ?: return false
             clipboard.setPrimaryClip(ClipData.newPlainText("W2IN", text))
             return true
         }
 
         override fun shareText(text: String, subject: String?): Boolean {
-            if (session?.isActive() != true) return false
+            if (!userAuthorized()) return false
+            val now = SystemClock.uptimeMillis()
+            if (shareDialogOpen || now - lastShareAt < 1000) return false
+            shareDialogOpen = true
+            lastShareAt = now
+            // Remote input is blocked while the trusted confirmation is open.
+            binding.hostDialogOpen = true
+            binding.session?.releaseAll("host share confirmation")
             val preview = if (text.length > 500) text.take(500) + "…" else text
             AlertDialog.Builder(this@MainActivity)
                 .setTitle("Share from W2IN")
@@ -897,6 +1208,10 @@ class MainActivity : Activity() {
                     }
                 }
                 .setNegativeButton("Cancel", null)
+                .setOnDismissListener {
+                    shareDialogOpen = false
+                    binding.hostDialogOpen = false
+                }
                 .show()
             return true
         }
@@ -927,22 +1242,13 @@ class MainActivity : Activity() {
         if (!::statusView.isInitialized) return
         val pkg = installed
         val state = session?.transportState() ?: TransportState.DISCONNECTED
-        val web = if (session?.isWebReady() == true) "ready" else "waiting"
-        val active = if (session?.isActive() == true) "active" else "inactive"
-        val grantedCount = session?.grantedPermissions()?.size ?: pkg?.let { grantedPermissions(it).size } ?: 0
-        statusView.text = buildString {
-            append(pkg?.let { "${it.identity.name} ${it.identity.version}" } ?: "no package")
-            append("  |  TCP $state")
-            append("  |  web $web")
-            append("  |  $active")
-            append("  |  granted $grantedCount")
+        val stateLabel = when (state) {
+            TransportState.CONNECTED -> t("connected")
+            TransportState.CONNECTING -> t("connecting")
+            TransportState.DISCONNECTED -> t("disconnected")
         }
-        if (::connectButton.isInitialized) {
-            connectButton.text = when (state) {
-                TransportState.CONNECTED, TransportState.CONNECTING -> "Disconnect"
-                TransportState.DISCONNECTED -> "Connect"
-            }
-        }
+        val active = if (session?.isActive() == true) " · " + t("active") else ""
+        statusView.text = (pkg?.identity?.name ?: t("no_input")) + " · " + stateLabel + active
     }
 
     internal fun appendLog(level: String, message: String) {
@@ -999,12 +1305,13 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun bridgeUnavailable(): org.json.JSONObject = org.json.JSONObject()
-        .put("ok", false)
-        .put(
-            "error",
-            org.json.JSONObject().put("code", "NOT_ACTIVE").put("message", "no session"),
-        )
+    private fun bridgeUnavailable(code: String = "NOT_ACTIVE"): org.json.JSONObject =
+        org.json.JSONObject()
+            .put("ok", false)
+            .put(
+                "error",
+                org.json.JSONObject().put("code", code).put("message", "no active session"),
+            )
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 

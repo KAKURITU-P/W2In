@@ -1,6 +1,7 @@
 package dev.w2in.reference
 
 import android.content.Intent
+import dev.w2in.core.WebOriginPolicy
 
 /**
  * Debug-only intent hooks. This source set is not part of a release APK.
@@ -11,6 +12,9 @@ import android.content.Intent
 internal object TestHooks {
 
     fun onCreate(activity: MainActivity, intent: Intent?) {
+        if (intent?.getBooleanExtra("storage_test", false) == true) {
+            runStorageTest(activity)
+        }
         if (intent?.getBooleanExtra("grant_all", false) != true) return
         val pkg = activity.store.active()
             ?: activity.store.findById("dev.w2in.sample")
@@ -25,6 +29,28 @@ internal object TestHooks {
             "warn",
             "test mode: granted all requested permissions to ${pkg.identity.id}",
         )
+    }
+
+    private fun runStorageTest(activity: MainActivity) {
+        val id = "dev.w2in.storage-test"
+        val keyA = "a".repeat(64)
+        val keyB = "b".repeat(64)
+        val storageA = PrefsPackageStorage(activity, id, keyA)
+        val storageB = PrefsPackageStorage(activity, id, keyB)
+        storageA.remove("probe")
+        storageB.remove("probe")
+        storageA.put("probe", "from-a")
+        val isolated = storageB.get("probe") == null
+        val originA = WebOriginPolicy.packageHost(id, keyA)
+        val originB = WebOriginPolicy.packageHost(id, keyB)
+        val originIsolated = originA != originB
+        activity.appendLog(
+            if (isolated && originIsolated) "info" else "error",
+            "storage/origin isolation test: ${if (isolated && originIsolated) "PASSED" else "FAILED"} " +
+                "(native=${isolated}, origin=${originIsolated})",
+        )
+        storageA.remove("probe")
+        storageB.remove("probe")
     }
 
     fun onPageReady(activity: MainActivity) {

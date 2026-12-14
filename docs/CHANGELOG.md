@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 0.1.0-beta.3
+
+- Security: bridge, events, and host services are bound to a session
+  generation. Late messages from an old page are rejected.
+- Security: package storage and WebView origins include the signer public-key
+  fingerprint. Unsigned packages use a separate namespace. Legacy id-only
+  storage is migrated only after explicit approval.
+- Security: host APIs require a native user interaction; haptic and clipboard
+  are rate-limited; share confirmation blocks remote input; document requests
+  are bound to their originating session and permission state.
+- Security: CSP blocks workers and child contexts; the restriction shim hides
+  WebRTC, workers, clipboard, location, and media APIs; WebView reuse clears
+  history/form data; renderer crash recovery recreates the WebView.
+- Product UI: compact status and menu, WebView-first layout, developer mode
+  off by default, diagnostics moved behind it, ja/en runtime labels.
+- VN parity: defaults aligned with WingRDPad-VN 1.0.0; backlog flick uses the
+  upstream 34 px wheel-step model.
+- FX parity: component/backup/selected/shared JSON aligned with
+  WingRDPad-FX 1.0.1; parts, palette, editor, presets, inertia, and host APIs.
+- Added `docs/14-security-review.md`, `docs/15-parity-matrix.md`, and
+  `docs/16-source-provenance.md`.
+
 ## 0.1.0-beta.2
 
 - `storage.document`: user-selected document open/save through host SAF.

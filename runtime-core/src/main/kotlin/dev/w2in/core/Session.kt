@@ -196,6 +196,14 @@ class W2inSession(
 
     fun revokedPermissions(): Set<W2inPermission> = revoked
 
+    fun isClosed(): Boolean = stopped
+
+    /** Declaration, approval, runtime support, and non-revocation, without the foreground check. */
+    fun hasEffectivePermission(permission: W2inPermission): Boolean =
+        permission in granted &&
+            permission !in revoked &&
+            Capabilities.supports(permission)
+
     /**
      * 実行中の許可を更新する（剥奪・再許可）。剥奪時は保持入力を解放する。
      * セッションの再作成は不要。

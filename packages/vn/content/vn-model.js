@@ -134,22 +134,14 @@
     function text(value) { return { entries: [{ text: value }] }; }
     function system(sc, ext) { return { entries: [{ sc: sc, ext: !!ext, mouse: 'none' }] }; }
     function mouse(value) { return { entries: [{ sc: 0, ext: false, mouse: value }] }; }
+    // WingRDPad-VN 1.0.0 KeyEntry.defaultFor(): E / wheel up / A / F5 / F7.
     return {
       'Default': {
-        save: text('S'), load: text('L'), auto: text('A'), backlog: text('R'),
-        forward: system(0x1C, false)
-      },
-      'サノバウィッチ': {
-        save: text('S'), load: text('L'), auto: text('A'), backlog: text('R'),
-        forward: system(0x1C, false)
-      },
-      '天神乱漫': {
-        save: text('S'), load: text('L'), auto: text('A'), backlog: text('R'),
-        forward: mouse('left')
-      },
-      'ティンクル☆くるせいだーす': {
-        save: system(0x3B, false), load: system(0x41, false), auto: { entries: [] },
-        backlog: mouse('wheel_up'), forward: mouse('left')
+        save: system(0x3F, false),
+        load: system(0x41, false),
+        auto: text('A'),
+        backlog: mouse('wheel_up'),
+        forward: text('E')
       }
     };
   }

@@ -33,6 +33,9 @@ data class LoadedPackage(
             packageSha256 = packageSha256,
             signatureVerified = signature.verified,
             signerKeyId = signature.keyId,
+            signerKeySha256 = signature.publicKeyBase64
+                ?.let { Ed25519.decodeBase64(it) }
+                ?.let { sha256Hex(it) },
         )
 }
 

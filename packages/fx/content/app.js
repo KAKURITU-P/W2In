@@ -81,8 +81,10 @@
   var selectedIndex = -1;
   var connection = 'disconnected';
   var naturalScroll = false;
+  var scrollInertia = false;
   var cursorSensitivity = 1.0;
   var scrollFactor = 1.5;
+  var flingToken = 0;
   var modState = Object.create(null);
   var logLines = [];
   var nameCallback = null;
@@ -198,6 +200,7 @@
   function applyConfig(config) {
     if (!config) return;
     naturalScroll = !!config.naturalScroll;
+    scrollInertia = !!config.scrollInertia;
     if (typeof config.cursorSpeed === 'number') {
       cursorSensitivity = Math.max(0.5, Math.min(3, config.cursorSpeed));
     }
@@ -428,6 +431,19 @@
       W2IN.pointer.button('left', false);
     }
 
+    function startFling(initial) {
+      var velocity = initial;
+      var token = ++flingToken;
+      function step() {
+        if (token !== flingToken) return;
+        velocity *= 0.92;
+        if (Math.abs(velocity) < 1) return;
+        W2IN.pointer.scroll(0, Math.round(velocity));
+        requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
     function rect() { return node.getBoundingClientRect(); }
 
     function local(event) {
@@ -440,6 +456,7 @@
     node.addEventListener('pointerdown', function (event) {
       event.preventDefault();
       event.stopPropagation();
+      flingToken++;
       try { node.setPointerCapture(event.pointerId); } catch (_) {}
       var p = local(event);
       pointers[event.pointerId] = { x: p.x, y: p.y };
@@ -521,6 +538,7 @@
         gesture.totalDist += Math.hypot(dx, dy);
         if (sx || sy) {
           gesture.sent = true;
+          gesture.lastSy = sy;
           W2IN.pointer.scroll(sx, sy);
         }
         return;
@@ -562,6 +580,8 @@
         if (wasTap && !cancelled) {
           W2IN.pointer.click('right');
           haptic('tap');
+        } else if (scrollInertia && gesture.sent && gesture.lastSy) {
+          startFling(gesture.lastSy);
         }
         gesture = null;
         return;

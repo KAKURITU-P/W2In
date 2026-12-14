@@ -68,3 +68,14 @@ Expected certificate SHA-256 is the fingerprint in §13.1.
 - `versionName`: `0.1.0-beta.2`
 - Same application id and signing certificate as `v0.1.0-beta`, so it can
   update the earlier public install.
+
+## 13.7 Third pre-release
+
+- Tag: `v0.1.0-beta.3`
+- APK: `W2IN-Box.apk`
+- `versionCode`: 5
+- `versionName`: `0.1.0-beta.3`
+- Security hardening: generation-bound bridge, signer-bound storage/origin,
+  native user-interaction gating for host APIs, async document binding,
+  WebView worker/WebRTC restrictions, renderer recovery.
+- Product UI: compact status + menu, developer mode hidden by default.

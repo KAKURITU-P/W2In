@@ -283,6 +283,29 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 - 後方互換性: 旧 manifest の権限配列、旧 VN/FX system ラベル、
   `layouts` 形式の FX backup を受け入れるテストがある。
 
+### 11.5.11 セキュリティレビュー対応と製品 UI（0.1.0-beta.3）
+
+- bridge / event / host service を `RuntimeBinding` の世代へ束縛。
+  詳細は `docs/14-security-review.md`。
+- G8341 の debug フックで、同一パッケージ ID・異なる署名鍵の
+  native storage と WebView origin が分離することを確認
+  （`captures/g8341-storage-origin-isolation.log`）。
+- `clipboard.write` / `storage.document` / `system.share` /
+  `feedback.haptic` は Activity が記録したネイティブのユーザー操作を要求。
+  JVM テストで未認可時にホスト API が呼ばれないことを確認。
+- 文書要求は生成元セッション・世代・権限へ束縛し、結果の前後で再認可。
+- CSP に `worker-src`, `child-src`, `manifest-src`, `prefetch-src` を追加。
+  WebRTC / Worker / clipboard / geolocation / media は shim でも隠す。
+- WebView 再利用時に history / form data を消去。renderer crash 時は
+  入力を解放し、Reload で WebView を再生成。
+- Release APK 0.1.0-beta.3 を G8341 に新規インストール。
+  既定 UI は「パッケージ名 · 接続状態 · 操作可能」と `☰` のみ。
+  開発者モードは既定で無効で、有効化するとログが表示される。
+- 実機で `TAP left` を含む入力到達は Beta.2 の Release で確認済み。
+  Beta.3 は UI 起動とパッケージ承認まで確認。
+- VN/FX の本家ソースは `docs/16-source-provenance.md` に記録。
+  互換性分類は `docs/15-parity-matrix.md`。
+
 ## 11.6 ソケット / プロセス確認
 
 - Display の `127.0.0.1:3390` が LISTEN。
@@ -335,6 +358,9 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 | VN 参照パッケージ | 合格（機能移植 + 自己テスト + Release で入力到達） | §11.5.2, §11.5.8 |
 | FX 参照パッケージ | 合格（機能移植 + 自己テスト + Release で入力到達） | §11.5.3, §11.5.9 |
 | 新規ホスト API | 実装・JVM 合格、実機操作は一部未検証 | §11.5.10 |
+| セッション切替の bridge 束縛 | 実装済み、実機競合テストは未実施 | §11.5.11, `docs/14-security-review.md` |
+| 署名鍵単位の保存・origin 分離 | 合格（G8341 debug フック） | §11.5.11 |
+| 製品向け既定 UI / 開発者モード | 合格（Release APK 起動確認） | §11.5.11 |
 | Release APK の署名・取込・承認・実行・切替 | 合格 | §11.5.7 |
 | Release APK に debug フックが無いこと | 合格 | §11.5.7 |
 | RDP セッションへの最終注入 | **未検証** | §11.7 |

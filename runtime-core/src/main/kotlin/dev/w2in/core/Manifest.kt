@@ -65,6 +65,8 @@ data class PackageIdentity(
     val packageSha256: String = "",
     val signatureVerified: Boolean,
     val signerKeyId: String?,
+    /** SHA-256 of the signer public key, or null when unsigned. */
+    val signerKeySha256: String? = null,
 )
 
 fun sha256Hex(bytes: ByteArray): String =

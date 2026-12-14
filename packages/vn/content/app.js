@@ -398,10 +398,7 @@
   function sendKeySequence(action) {
     var source = mapping[action];
     if (!source) return;
-    var entries = source.entries.filter(Boolean).filter(function (entry) {
-      // PageUp/PageDown are the backlog flick keys, not part of a backlog tap.
-      return !(action === 'backlog' && entry.ext && (entry.sc === 0x49 || entry.sc === 0x51));
-    });
+    var entries = source.entries.filter(Boolean);
     if (!entries.length) return;
 
     var modifiers = entries.filter(function (entry) {
@@ -463,7 +460,6 @@
     });
     button.addEventListener('pointerup', cancel);
     button.addEventListener('pointercancel', cancel);
-    button.addEventListener('pointerleave', cancel);
   }
 
   setupHold(el.save, 'save');
@@ -487,28 +483,37 @@
 
   // Backlog: tap sends its mapping, a vertical flick sends PageUp/PageDown.
   (function setupBacklog() {
+    // Matches BacklogButton.kt 1.0.0: 34 dp wheel step, 18 dp tap slop.
+    var WHEEL_STEP = 34;
+    var TAP_SLOP = 18;
     var startY = 0;
-    var startX = 0;
-    var flicked = false;
+    var accumulated = 0;
+    var totalMoved = 0;
+    var scrolled = false;
     el.backlog.addEventListener('pointerdown', function (event) {
       event.preventDefault();
       try { el.backlog.setPointerCapture(event.pointerId); } catch (_) {}
       startY = event.clientY;
-      startX = event.clientX;
-      flicked = false;
+      accumulated = 0;
+      totalMoved = 0;
+      scrolled = false;
     });
     el.backlog.addEventListener('pointermove', function (event) {
       if (event.buttons === 0) return;
-      var dy = event.clientY - startY;
-      var dx = event.clientX - startX;
-      if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx)) return;
-      W2IN.key.tap(dy < 0 ? 'PAGEUP' : 'PAGEDOWN');
-      haptic('tick', true);
+      var delta = event.clientY - startY;
       startY = event.clientY;
-      flicked = true;
+      accumulated += delta;
+      totalMoved += Math.abs(delta);
+      while (Math.abs(accumulated) >= WHEEL_STEP) {
+        var up = accumulated < 0;
+        W2IN.pointer.scroll(0, up ? 120 : -120);
+        accumulated += up ? WHEEL_STEP : -WHEEL_STEP;
+        scrolled = true;
+      }
+      if (scrolled) haptic('tick', true);
     });
     el.backlog.addEventListener('pointerup', function () {
-      if (!flicked) sendKeySequence('backlog');
+      if (!scrolled && totalMoved < TAP_SLOP) sendKeySequence('backlog');
       haptic('tap');
     });
   })();

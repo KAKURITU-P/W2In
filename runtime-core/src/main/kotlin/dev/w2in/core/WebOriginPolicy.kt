@@ -19,14 +19,33 @@ object WebOriginPolicy {
         "source.txt",
     )
 
-    /** A stable, package-specific DNS label. The package id is not used verbatim. */
-    fun packageHost(packageId: String): String =
+    /**
+     * Origin subject: package id plus signer public-key fingerprint.
+     * An unsigned package uses the literal "unsigned" and therefore does not
+     * share origin storage with a signed package of the same id.
+     */
+    fun storageSubject(packageId: String, signerFingerprint: String?): String =
+        packageId + "\n" + (signerFingerprint?.lowercase() ?: "unsigned")
+
+    /** A stable DNS label for one package identity. The id is not used verbatim. */
+    fun packageHost(packageId: String, signerFingerprint: String?): String =
+        "p-" + sha256Hex(
+            storageSubject(packageId, signerFingerprint).toByteArray(StandardCharsets.UTF_8),
+        ).take(16) + "." + BASE_HOST
+
+    fun origin(packageId: String, signerFingerprint: String?): String =
+        "https://" + packageHost(packageId, signerFingerprint)
+
+    fun isAllowedRequest(
+        packageId: String,
+        signerFingerprint: String?,
+        scheme: String?,
+        host: String?,
+    ): Boolean = scheme == "https" && host == packageHost(packageId, signerFingerprint)
+
+    /** Origin used by pre-fingerprint Beta builds, kept only for migration decisions. */
+    fun legacyPackageHost(packageId: String): String =
         "p-" + sha256Hex(packageId.toByteArray(StandardCharsets.UTF_8)).take(16) + "." + BASE_HOST
-
-    fun origin(packageId: String): String = "https://" + packageHost(packageId)
-
-    fun isAllowedRequest(packageId: String, scheme: String?, host: String?): Boolean =
-        scheme == "https" && host == packageHost(packageId)
 
     /** Runtime metadata, signature metadata, and the SDK namespace are never package content. */
     fun isReservedPath(relative: String): Boolean {

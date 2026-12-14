@@ -43,6 +43,7 @@ class WebRuntime(
 ) {
     private var packageDirectory: File? = null
     private var packageId: String = ""
+    private var packageSigner: String? = null
     private var entryPath: String = ""
     private var packageHost: String = WebOriginPolicy.BASE_HOST
     private var packageOrigin: String = "https://${WebOriginPolicy.BASE_HOST}"
@@ -156,12 +157,13 @@ class WebRuntime(
     fun load(installed: PackageStore.Installed, onPageReady: () -> Unit) {
         packageDirectory = installed.directory
         packageId = installed.identity.id
+        packageSigner = installed.identity.signerKeySha256
         entryPath = installed.manifest.entry
         pageReadyCallback = onPageReady
-        // A distinct origin per package isolates localStorage, IndexedDB, and any
-        // other origin-scoped WebView state between packages.
-        packageHost = WebOriginPolicy.packageHost(packageId)
-        packageOrigin = WebOriginPolicy.origin(packageId)
+        // A distinct origin per (package id, signer key) isolates localStorage,
+        // IndexedDB, and any other origin-scoped WebView state between packages.
+        packageHost = WebOriginPolicy.packageHost(packageId, packageSigner)
+        packageOrigin = WebOriginPolicy.origin(packageId, packageSigner)
         val url = "$packageOrigin/$entryPath"
         onLog("info", "loading $url")
         webView.loadUrl(url)
@@ -194,6 +196,8 @@ class WebRuntime(
             webView.removeJavascriptInterface("W2INNative")
             webView.stopLoading()
             webView.loadUrl("about:blank")
+            webView.clearHistory()
+            webView.clearFormData()
         } catch (_: Exception) {
         }
     }
@@ -215,6 +219,16 @@ class WebRuntime(
     private inner class Bridge {
         @JavascriptInterface
         fun post(message: String): String {
+            if (destroyed) {
+                return JSONObject()
+                    .put("ok", false)
+                    .put(
+                        "error",
+                        JSONObject().put("code", "STALE_SESSION")
+                            .put("message", "this page is no longer active"),
+                    )
+                    .toString()
+            }
             return try {
                 bridgeHandler(message).toString()
             } catch (e: Exception) {
@@ -232,6 +246,7 @@ class WebRuntime(
 
         @JavascriptInterface
         fun log(message: String) {
+            if (destroyed) return
             val safe = message.take(500)
             onLog("web", safe)
         }
@@ -243,7 +258,13 @@ class WebRuntime(
             request: WebResourceRequest,
         ): WebResourceResponse? {
             val url = request.url ?: return blocked("bad request")
-            if (!WebOriginPolicy.isAllowedRequest(packageId, url.scheme, url.host)) {
+            if (!WebOriginPolicy.isAllowedRequest(
+                    packageId,
+                    packageSigner,
+                    url.scheme,
+                    url.host,
+                )
+            ) {
                 onLog("warn", "blocked request: ${url.scheme}://${url.host}")
                 return blocked("external network is disabled")
             }
@@ -337,6 +358,10 @@ class WebRuntime(
                 "media-src 'none'; " +
                 "object-src 'none'; " +
                 "frame-src 'none'; " +
+                "worker-src 'none'; " +
+                "child-src 'none'; " +
+                "manifest-src 'none'; " +
+                "prefetch-src 'none'; " +
                 "base-uri 'none'; " +
                 "form-action 'none'"
         }
@@ -424,6 +449,12 @@ class WebRuntime(
               hide(Navigator.prototype, 'mediaDevices');
               hide(Navigator.prototype, 'getUserMedia');
               hide(Navigator.prototype, 'webkitGetUserMedia');
+              hide(Navigator.prototype, 'serviceWorker');
+              hide(window, 'RTCPeerConnection');
+              hide(window, 'webkitRTCPeerConnection');
+              hide(window, 'RTCDataChannel');
+              hide(window, 'Worker');
+              hide(window, 'SharedWorker');
               try {
                 var original = Document.prototype.execCommand;
                 Object.defineProperty(Document.prototype, 'execCommand', {

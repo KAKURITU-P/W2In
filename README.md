@@ -163,3 +163,6 @@ third-party permissions.
 - `docs/11-verification.md` — what was actually tested and observed
 - `docs/12-vn-fx-ports.md` — reference package ports and Creator reuse
 - `docs/13-release-signing.md` — release key handling and update rules
+- `docs/14-security-review.md` — review findings, fixes, residual risk
+- `docs/15-parity-matrix.md` — VN/FX feature matrix against upstream
+- `docs/16-source-provenance.md` — upstream tags, commits, archive hashes

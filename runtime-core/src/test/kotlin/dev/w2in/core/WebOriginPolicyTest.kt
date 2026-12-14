@@ -7,24 +7,44 @@ import org.junit.Test
 
 class WebOriginPolicyTest {
 
+    private val keyA = "a".repeat(64)
+    private val keyB = "b".repeat(64)
+
     @Test
-    fun packageOriginsAreDistinctAndStable() {
-        val vn = WebOriginPolicy.packageHost("dev.w2in.vn")
-        val fx = WebOriginPolicy.packageHost("dev.w2in.fx")
-        assertNotEquals(vn, fx)
-        assertTrue(vn.endsWith(".w2in.local"))
-        assertTrue(fx.endsWith(".w2in.local"))
-        assertTrue(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", "https", vn))
+    fun packageOriginsIncludeSignerIdentity() {
+        val vnA = WebOriginPolicy.packageHost("dev.w2in.vn", keyA)
+        val vnB = WebOriginPolicy.packageHost("dev.w2in.vn", keyB)
+        val vnUnsigned = WebOriginPolicy.packageHost("dev.w2in.vn", null)
+        val fxA = WebOriginPolicy.packageHost("dev.w2in.fx", keyA)
+        assertNotEquals(vnA, vnB)
+        assertNotEquals(vnA, vnUnsigned)
+        assertNotEquals(vnA, fxA)
+        assertTrue(vnA.endsWith(".w2in.local"))
+        assertTrue(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", keyA, "https", vnA))
+    }
+
+    @Test
+    fun sameSignerKeepsOriginAcrossUpdates() {
+        assertTrue(
+            WebOriginPolicy.packageHost("dev.w2in.vn", keyA) ==
+                WebOriginPolicy.packageHost("dev.w2in.vn", keyA),
+        )
+        assertNotEquals(
+            WebOriginPolicy.legacyPackageHost("dev.w2in.vn"),
+            WebOriginPolicy.packageHost("dev.w2in.vn", keyA),
+        )
     }
 
     @Test
     fun rejectsExternalAndNonHttpsOrigins() {
-        val host = WebOriginPolicy.packageHost("dev.w2in.vn")
-        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", "http", host))
-        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", "https", "example.com"))
-        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", "file", null))
-        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", "https", null))
-        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.fx", "https", host))
+        val host = WebOriginPolicy.packageHost("dev.w2in.vn", keyA)
+        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", keyA, "http", host))
+        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", keyA, "https", "example.com"))
+        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", keyA, "file", null))
+        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", keyA, "https", null))
+        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.fx", keyA, "https", host))
+        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", keyB, "https", host))
+        assertFalse(WebOriginPolicy.isAllowedRequest("dev.w2in.vn", null, "https", host))
     }
 
     @Test

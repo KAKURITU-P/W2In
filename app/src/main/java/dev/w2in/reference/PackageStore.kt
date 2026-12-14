@@ -153,6 +153,9 @@ class PackageStore(private val context: Context) {
                 packageSha256 = packageSha256,
                 signatureVerified = signature.verified,
                 signerKeyId = signature.keyId,
+                signerKeySha256 = signature.publicKeyBase64
+                    ?.let { java.util.Base64.getDecoder().decode(it) }
+                    ?.let { dev.w2in.core.sha256Hex(it) },
             )
             val source = try {
                 metadata(directory, "source.txt").readText().takeIf { it.isNotBlank() }
