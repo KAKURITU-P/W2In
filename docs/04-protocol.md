@@ -136,10 +136,9 @@ W2IN 仕様としては「1 メッセージ = 1 JSON オブジェクト」であ
 | `wheel` | `dx`, `dy` | 各 ±1200 | `input.scroll` |
 
 - `pointer.move` の単位は「W2IN ポインタ単位」（デバイス非依存）。
-  Runtime Core は値を解釈せずホストへ渡す。トランスポートは自身の変換倍率を
-  文書化する。v1 legacy adapter は 2 倍し、WingRDP Display も
-  `SENSITIVITY=2` で 2 倍する。この二重変換は既知の v1 互換事項であり、
-  Input 側が特定 transport の倍率へ依存してよい理由にはならない
+  Runtime Core は範囲検証だけを行い、値を変更せずホストへ渡す。
+  Transport もカーソル感度を適用しない。WingRDP Display が自身の
+  `SENSITIVITY=2` を適用する。Input は特定 transport の倍率を意識しない
   （`docs/17-input-developer-guide.md` 17.7.1）。
 - `button` down/up は冪等。保持中に `pointer.click` は
   `INVALID_ARGUMENT` (`button_already_held`)。
@@ -294,7 +293,7 @@ W2IN の意味論（冪等性・台帳・範囲・権限）は Runtime 側で既
 | --- | --- |
 | `Key(sc, down, ext)` | `{"t":"key","sc":sc,"down":down,"c":0,"s":0,"a":0,"w":0,"e":ext?1:0}` |
 | `Text(cp)` | `{"t":"unicode","cp":cp}` |
-| `PointerMove(dx,dy)` | `{"t":"mouse","dx":dx*2,"dy":dy*2}` |
+| `PointerMove(dx,dy)` | `{"t":"mouse","dx":dx,"dy":dy}` |
 | `PointerButtonEvent` | `{"t":"btn","btn":"left","down":true}` |
 | `PointerClick` | `{"t":"tap","btn":"left"}` |
 | `Wheel(dx,dy)` | `{"t":"scroll","dx":dx,"dy":dy}` |

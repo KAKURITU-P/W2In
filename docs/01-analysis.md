@@ -48,8 +48,9 @@ RDP セッションが無いときは、受信イベントを
   `c/s/a/w` は Ctrl/Shift/Alt/Win の同時押しフラグ。
 - Display は key down 時に修飾フラグを先に押し、key up 時にキーを
   離してから修飾キーを離す。
-- `mouse` の `dx/dy` はクライアント側で 2 倍して送る（Display が
-  さらに感度を掛ける）。
+- `mouse` の `dx/dy` はクライアントが相対移動量をそのまま送る。
+  Display 側が `SENSITIVITY=2` を掛ける。W2IN の Runtime/legacy adapter は
+  追加の倍率を適用しない。
 - `tap`/`btn` のボタンは `left`/`right` のみ。
 - `scroll` は `dx/dy`（水平/垂直）。
 - `display_touch` は Display 側のタッチ入力を有効化するトグル。

@@ -177,3 +177,4 @@ third-party permissions.
 - `docs/15-parity-matrix.md` — VN/FX feature matrix against upstream
 - `docs/16-source-provenance.md` — upstream tags, commits, archive hashes
 - `docs/17-input-developer-guide.md` — public guide for third-party Input developers
+- `docs/18-pointer-scaling-response.md` — pointer unit clarification for W2In-Pads

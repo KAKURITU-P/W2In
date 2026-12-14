@@ -212,6 +212,7 @@
 
     pointer: {
       move: function (dx, dy) {
+        // W2IN pointer units: no transport or host sensitivity here.
         return post({ type: 'pointer.move', dx: Math.round(dx), dy: Math.round(dy) });
       },
       button: function (button, down) {

@@ -216,30 +216,36 @@ the Input is paused underneath it.
 
 ### 17.7.1 Pointer movement units
 
-`pointer.move` carries integer W2IN pointer units, positive right/down. The
-Runtime Core does not know about host sensitivity.
+`pointer.move` carries integer W2IN pointer units, positive right/down. One
+unit is one unit of the relative mouse delta that an Input would hand to the
+host, **before host cursor sensitivity**.
+
+Responsibilities:
+
+| Layer | Responsibility |
+| --- | --- |
+| Input package | Produce a relative delta from its own gesture logic. It may apply its own touchpad sensitivity, as the native pads do. |
+| SDK | `pointer.move(dx, dy)` rounds to integers and posts them unchanged. |
+| Runtime Core | Reject values outside ±2048; do not scale or reinterpret valid values. |
+| Transport | Encode the value in the host protocol. Do not apply cursor sensitivity. |
+| WingRDP Display | Apply the host's own `SENSITIVITY=2` (and any host cursor handling). |
 
 Current v1 legacy chain:
 
 ```text
 Input pointer.move
-  -> legacy TCP adapter: x2
+  -> Runtime Core: validate only
+  -> LegacyTcpTransport: dx/dy unchanged
   -> WingRDP Display: SENSITIVITY x2
   -> RDP mouse delta
 ```
 
-Native WingRDP Input sends the Display delta and gets one x2 in Display.
-Existing VN/FX W2IN ports send half so that the doubled adapter output matches
-the native input. That compensation is a **legacy transport workaround**, not
-a rule that other transports must copy.
+`LegacyTcpTransport` does **not** double the delta. A previous version of this
+guide said it did; that was a documentation error. W2In-Pads corrected its
+compensation factor to 1.0 in 0.2.1.
 
-Recommendation:
-
-- Do not put host sensitivity into reusable Input logic.
-- For exact native feel on legacy TCP today, use half deltas and document it.
-- A future protocol revision should define the unit once and make the
-  transport perform exactly one adaptation. Until then, treat the chain above
-  as the compatibility definition and test against the actual transport.
+Do not add a transport-specific half-scaling rule to new Inputs. If a host has
+a different sensitivity, that is the host's responsibility.
 
 ### 17.7.2 Extended keys
 

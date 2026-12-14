@@ -72,7 +72,7 @@ class LegacyTcpTransportTest {
 
         val connected = CountDownLatch(1)
         val configured = CountDownLatch(1)
-        var config: DisplayConfig? = null
+        var receivedConfig: DisplayConfig? = null
         val states = ArrayList<TransportState>()
 
         val transport = LegacyTcpTransport(
@@ -87,8 +87,8 @@ class LegacyTcpTransportTest {
                 if (state == TransportState.CONNECTED) connected.countDown()
             }
 
-            override fun onConfig(next: DisplayConfig) {
-                config = next
+            override fun onConfig(config: DisplayConfig) {
+                receivedConfig = config
                 configured.countDown()
             }
         })
@@ -102,13 +102,13 @@ class LegacyTcpTransportTest {
             assertTrue(hello.getBoolean("displayTouch"))
 
             assertTrue("config was not received", configured.await(3, TimeUnit.SECONDS))
-            assertEquals("ja", config!!.uiLanguage)
-            assertEquals("jis", config!!.keyboardLayout)
-            assertEquals("dark", config!!.theme)
-            assertEquals(1.5, config!!.cursorSpeed, 0.0)
-            assertEquals(2.0, config!!.scrollSpeed, 0.0)
-            assertTrue(config!!.naturalScroll)
-            assertFalse(config!!.scrollInertia)
+            assertEquals("ja", receivedConfig!!.uiLanguage)
+            assertEquals("jis", receivedConfig!!.keyboardLayout)
+            assertEquals("dark", receivedConfig!!.theme)
+            assertEquals(1.5, receivedConfig!!.cursorSpeed, 0.0)
+            assertEquals(2.0, receivedConfig!!.scrollSpeed, 0.0)
+            assertTrue(receivedConfig!!.naturalScroll)
+            assertFalse(receivedConfig!!.scrollInertia)
 
             assertTrue(transport.send(InputEvent.Key(30, true, false)))
             assertTrue(transport.send(InputEvent.Key(30, false, false)))
@@ -160,6 +160,75 @@ class LegacyTcpTransportTest {
             synchronized(states) {
                 assertTrue(states.contains(TransportState.CONNECTING))
                 assertTrue(states.contains(TransportState.CONNECTED))
+            }
+        } finally {
+            transport.stop()
+            server.close()
+            serverThread.interrupt()
+        }
+    }
+
+    @Test
+    fun pointerMoveDeltasArePassedThroughWithoutScaling() {
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val received = LinkedBlockingQueue<String>()
+        val serverThread = Thread {
+            try {
+                server.accept().use { socket ->
+                    socket.soTimeout = 4000
+                    val reader = BufferedReader(
+                        InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8),
+                    )
+                    while (true) {
+                        val line = try {
+                            reader.readLine()
+                        } catch (_: SocketTimeoutException) {
+                            break
+                        } ?: break
+                        received.offer(line)
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }.apply { isDaemon = true; start() }
+
+        val connected = CountDownLatch(1)
+        val transport = LegacyTcpTransport(
+            port = server.localPort,
+            appName = "w2in-pointer-test",
+            reconnect = false,
+            connectTimeoutMs = 2000,
+        )
+        transport.start(object : InputTransport.Listener {
+            override fun onState(state: TransportState, detail: String?) {
+                if (state == TransportState.CONNECTED) connected.countDown()
+            }
+            override fun onConfig(config: DisplayConfig) = Unit
+
+        })
+
+        try {
+            assertTrue("transport did not connect", connected.await(3, TimeUnit.SECONDS))
+            val deltas = listOf(
+                0 to 0,
+                1 to -1,
+                -1 to 1,
+                2048 to -2048,
+                -2048 to 2048,
+                1234 to -567,
+            )
+            deltas.forEach { (dx, dy) ->
+                assertTrue(transport.send(InputEvent.PointerMove(dx, dy)))
+            }
+            assertTrue("queued frames were not flushed", transport.flush(3000))
+
+            val hello = JSONObject(received.poll(3, TimeUnit.SECONDS) ?: error("no hello"))
+            assertEquals("hello", hello.getString("t"))
+            deltas.forEach { (dx, dy) ->
+                val frame = JSONObject(received.poll(3, TimeUnit.SECONDS) ?: error("missing mouse frame"))
+                assertEquals("mouse", frame.getString("t"))
+                assertEquals(dx, frame.getInt("dx"))
+                assertEquals(dy, frame.getInt("dy"))
             }
         } finally {
             transport.stop()

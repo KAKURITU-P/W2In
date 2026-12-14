@@ -237,6 +237,10 @@ export interface W2inApi {
   text(value: string): Ack;
 
   pointer: {
+    /**
+     * Relative movement in W2IN pointer units, before host cursor sensitivity.
+     * The SDK does not apply a device or transport scale factor.
+     */
     move(dx: number, dy: number): Ack;
     button(button: PointerButton, down: boolean): Ack;
     click(button: PointerButton): Ack;
