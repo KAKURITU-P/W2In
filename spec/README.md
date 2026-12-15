@@ -51,6 +51,7 @@ These explain, verify or record. They do not create requirements by themselves.
 | `docs/24-wosp-improvement-proposal.md` | WOSP improvement proposal |
 | `docs/25-release-traceability.md` | Release/tag/APK traceability |
 | `docs/26-phase3-verification.md` | Verification results for this revision |
+| `docs/27-v1.0-readiness.md` | Assessment of a direct 1.0 RC without 0.2 |
 | `README.md`, `docs/CHANGELOG.md` | Project and change history |
 
 ## 3. Implementation-specific notes (not W2IN requirements)

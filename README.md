@@ -191,6 +191,7 @@ third-party permissions.
 - `docs/24-wosp-improvement-proposal.md` — WOSP improvement proposal (Draft remains)
 - `docs/25-release-traceability.md` — tag / source / APK / SHA-256 / signature record
 - `docs/26-phase3-verification.md` — verification results for the errata branch
+- `docs/27-v1.0-readiness.md` — assessment of a direct 1.0 RC without 0.2
 - `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
 - `spec/README.md` — normative index and document classes
 - `spec/CONVENTIONS.md` — MUST/SHOULD/MAY and normative/informative conventions
