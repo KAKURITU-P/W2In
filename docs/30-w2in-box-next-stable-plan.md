@@ -149,12 +149,35 @@ WP-A and WP-C can run in parallel with WP-B preparation. WP-D needs a built APK.
 
 | Item | Required for Stable | Current |
 | --- | --- | --- |
-| Path hardening GAP | Yes | Open |
-| Outbound bounds in APK | Yes | Source fixed, APK not |
-| Web environment probe | Yes | Not run |
+| Path hardening GAP | Yes | Fixed in source on `box/1.0.0-rc1-prep`; device not run |
+| Outbound bounds in APK | Yes | Source fixed; APK not rebuilt |
+| Web environment probe | Yes | Probe prepared; not run |
 | Update device flows | Yes or declared | Unverified |
 | Icon screenshots | Yes or declared | Unverified |
 | WebView storage deletion | Yes or declared | Unverified |
 | RDP final injection | Host-dependent | Unverified |
 | Reproducible build record | Yes | Partial |
 | Accessibility / performance | Declared | Unverified |
+
+## 30.6 Product version proposal
+
+The W2IN Box product version is independent of the W2IN specification.
+
+| Item | Proposal |
+| --- | --- |
+| Next product candidate | **W2IN Box v1.0.0-rc.1** |
+| `versionCode` | 12 (beta.9 is 11) |
+| Base | W2IN 1.0 RC2 source + the WP-A/WP-C fixes |
+| Stable target | W2IN Box v1.0.0 |
+| Spec it references | W2IN 1.0 (final), package format 0.1, protocol 1 |
+
+This is a proposal. `app/build.gradle.kts` is not changed until the
+representative approves the product version. The product tag and Release are
+separate from `spec-v1.0-rc1` / `spec-v1.0-rc2`.
+
+## 30.7 Environment limitation
+
+This development environment has no Android SDK configured, so `:app` cannot
+be built or tested here. The shared `runtime-core` changes are tested on the
+JVM. APK build, install and device verification must run in an environment with
+the Android SDK and a device.

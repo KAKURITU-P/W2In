@@ -1,0 +1,51 @@
+{
+  "specVersion": "0.1",
+  "id": "dev.w2in.device-check",
+  "name": "W2IN Device Check",
+  "version": "1.0.0",
+  "entry": "content/index.html",
+  "icon": "content/icon.png",
+  "description": "Manual device checks for W2IN message limits, storage, documents and host APIs. Not an official Input.",
+  "publisher": {
+    "id": "dev.w2in",
+    "name": "W2IN Reference"
+  },
+  "developer": {
+    "name": "W2IN Reference",
+    "url": "https://github.com/KAKURITU-P/W2In"
+  },
+  "permissions": {
+    "required": [
+      {
+        "id": "storage.private",
+        "reason": "Storage limit and requestId round-trip checks."
+      }
+    ],
+    "optional": [
+      {
+        "id": "storage.document",
+        "reason": "Document open and save limit checks."
+      },
+      {
+        "id": "display.info",
+        "reason": "Show host display configuration."
+      },
+      {
+        "id": "feedback.haptic",
+        "reason": "Haptic availability check."
+      },
+      {
+        "id": "clipboard.write",
+        "reason": "Clipboard write check."
+      },
+      {
+        "id": "system.share",
+        "reason": "Share UI check."
+      }
+    ]
+  },
+  "protocol": {
+    "min": 1,
+    "max": 1
+  }
+}

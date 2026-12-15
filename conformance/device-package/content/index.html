@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W2IN Device Check</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>W2IN Device Check</h1>
+  <p class="note">Manual verification only. Not an official Input. Results are not a security certification.</p>
+</header>
+
+<main>
+  <section>
+    <h2>Session</h2>
+    <pre id="session">waiting for session.ready...</pre>
+  </section>
+
+  <section>
+    <h2>Storage</h2>
+    <button data-action="storage-small">Small round-trip</button>
+    <button data-action="storage-ascii-ok">ASCII 16000 bytes</button>
+    <button data-action="storage-ascii-over">ASCII 20000 bytes</button>
+    <button data-action="storage-jp-ok">Japanese 5000 chars</button>
+    <button data-action="storage-jp-over">Japanese 6000 chars</button>
+    <button data-action="request-id-256">requestId 256</button>
+    <button data-action="request-id-257">requestId 257</button>
+  </section>
+
+  <section>
+    <h2>Document</h2>
+    <button data-action="document-open">Open a document</button>
+    <button data-action="document-save-ok">Save 16000 bytes</button>
+    <button data-action="document-save-over">Save 20000 bytes</button>
+  </section>
+
+  <section>
+    <h2>Host APIs</h2>
+    <button data-action="host-apis">Haptic / clipboard / share</button>
+    <button data-action="clear">Clear log</button>
+  </section>
+
+  <section>
+    <h2>Results</h2>
+    <div id="results"></div>
+  </section>
+
+  <section>
+    <h2>Log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script src="/__w2in/sdk.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
