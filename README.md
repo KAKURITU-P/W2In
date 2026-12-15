@@ -193,6 +193,7 @@ third-party permissions.
 - `docs/26-phase3-verification.md` — verification results for the errata branch
 - `docs/27-v1.0-readiness.md` — assessment of a direct 1.0 RC without 0.2
 - `docs/28-1.0-compatibility-evaluation.md` — RC1 compatibility evaluation
+- `docs/29-wosp-legal-review-checklist.md` — WOSP legal items still unconfirmed
 - `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
 - `spec/README.md` — normative index and document classes
 - `spec/CONVENTIONS.md` — MUST/SHOULD/MAY and normative/informative conventions
@@ -200,4 +201,5 @@ third-party permissions.
 - `spec/05-conformance.md` — profiles, claims and the no-certification rule
 - `spec/06-compatibility.md` — 1.x guarantees, deprecation and version axes
 - `spec/07-web-environment.md` — minimum web execution environment contract
+- `spec/08-reference-implementation-status.md` — met / partial / gap / unverified record (informative)
 - `conformance/` — manifest and protocol conformance vectors

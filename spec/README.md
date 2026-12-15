@@ -58,6 +58,7 @@ These explain, verify or record. They do not create requirements by themselves.
 | `docs/26-phase3-verification.md` | Verification results for the errata revision |
 | `docs/27-v1.0-readiness.md` | 1.0 readiness assessment |
 | `docs/28-1.0-compatibility-evaluation.md` | 1.0 RC1 compatibility evaluation |
+| `docs/29-wosp-legal-review-checklist.md` | WOSP legal items that remain unconfirmed |
 | `README.md`, `docs/CHANGELOG.md` | Project and change history |
 
 ## 3. Implementation-specific notes (not W2IN requirements)
@@ -94,6 +95,8 @@ Use the labels from [`CONVENTIONS.md`](CONVENTIONS.md):
 - Compatibility, deprecation and independent version axes:
   [`06-compatibility.md`](06-compatibility.md).
 - Minimum web execution environment: [`07-web-environment.md`](07-web-environment.md).
+- Reference implementation status (informative):
+  [`08-reference-implementation-status.md`](08-reference-implementation-status.md).
 
 At W2IN 1.0:
 

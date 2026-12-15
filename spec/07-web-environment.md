@@ -14,7 +14,7 @@ An HTML execution environment for `.w2in` packages MUST provide:
 
 - HTML parsing and DOM.
 - CSS, including Flexbox and Grid.
-- ECMAScript 2015 (ES6).
+- ECMAScript 2017 (ES2015 plus `async`/`await`).
 - `Promise`, `JSON`, `Map`, `Set`, `Symbol`, `Array.from`, template literals.
 - `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`.
 - Pointer Events (`pointerdown`, `pointermove`, `pointerup`,
@@ -26,7 +26,7 @@ An HTML execution environment for `.w2in` packages MUST provide:
 
 Recommended (not required for 1.0):
 
-- ECMAScript 2017 (`async`/`await`).
+- ECMAScript 2020 and later features; a package must feature-detect them.
 - `requestAnimationFrame`; a runtime without it provides a timer fallback.
 - Canvas 2D.
 - Touch Events.

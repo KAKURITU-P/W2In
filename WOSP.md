@@ -186,3 +186,5 @@ separate from the copyright license.
 | Forks and competing specifications | Policy stated | Legal details unconfirmed |
 
 These items are not settled by this Draft. They require separate review.
+See `docs/29-wosp-legal-review-checklist.md` for the question list and what
+must not be claimed until confirmed.
