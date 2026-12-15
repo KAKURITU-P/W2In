@@ -33,7 +33,8 @@
     },
     "version": {
       "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][A-Za-z0-9.-]+)?$"
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$",
+      "description": "SemVer MAJOR.MINOR.PATCH with optional pre-release and build metadata. The runtime additionally limits core numbers to Int.MAX_VALUE."
     },
     "entry": {
       "type": "string",
@@ -44,8 +45,8 @@
     "icon": {
       "type": "string",
       "maxLength": 180,
-      "pattern": "^(?!manifest\\.json$)(?!META-INF/)(?!\\.w2in/)(?!__w2in/)(?!.*(?:^|/)\\.\\.?(?:/|$))[^\\u0000]+\\.(png|jpg|jpeg)$",
-      "description": "Optional package-relative PNG/JPEG icon path."
+      "pattern": "^(?!manifest\\.json$)(?!META-INF/)(?!\\.w2in/)(?!__w2in/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\:\\u0000])[^/]+(?:/[^/]+)*\\.(png|jpg|jpeg)$",
+      "description": "Optional package-relative PNG/JPEG icon path. The runtime also checks existence, 512 KiB size, image header and 1024x1024 dimensions."
     },
     "description": {
       "type": "string",
@@ -91,6 +92,7 @@
         },
         {
           "type": "object",
+          "$comment": "The runtime limits required+optional to 16 entries in total and rejects a permission listed in both arrays. These cross-field limits are not expressible in JSON Schema.",
           "properties": {
             "required": {
               "type": "array",

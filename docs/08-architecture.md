@@ -3,6 +3,9 @@
 Status: Beta。`W2IN Box` の実装構成と、SWingRDP などへの
 再利用境界を示す。
 
+Class: **Informative / implementation note** (W2IN Box reference
+architecture). See `spec/CONVENTIONS.md`.
+
 W2IN 本体は Input 非依存の平台である。公式 VN/FX は
 [W2In-Pads](https://github.com/KAKURITU-P/W2In-Pads) が開発・配布し、
 Runtime から見れば第三者 Input と同じ通常の `.w2in` として動く。
@@ -46,8 +49,9 @@ JVM 上で単体テストでき、SWingRDP のような別ホストにもその�
 
 ## 8.2 実行時の流れ
 
-1. **起動**: `PackageStore` が同梱サンプルを検証・展開（版と package
-   fingerprint が同じなら再利用）。
+1. **起動**: `PackageStore` が導入済みパッケージの現行版を読み込む。
+   何も無ければ管理画面を開き、`.w2in` の取り込みを案内する
+   （同梱サンプルは v0.1.0-beta.9 で廃止）。
 2. **選択**: ユーザーがパッケージを選び、開発者の主張・ランタイム検証情報・
    要求権限を確認する。
 3. **セッション生成**: `W2inSession(identity, declaredPermissions,
@@ -82,11 +86,15 @@ JVM 上で単体テストでき、SWingRDP のような別ホストにもその�
 
 `WebRuntime` の要点:
 
-- オリジンは `https://p-<sha256(packageId)[0..16]>.w2in.local`。
-  パッケージごとに別 origin なので `localStorage` などの origin 単位の
-  状態が共有されない。
-- `shouldInterceptRequest` でパッケージの `content/` のみをマップし、
-  canonical path 検証を行う。`WebViewAssetLoader` は使っていない。
+- オリジンは `https://p-<sha256(storageSubject)[0..16]>.w2in.local`。
+  `storageSubject` はパッケージ ID と trust identity（署名鍵指紋、未署名は
+  install ID）の合成であり、パッケージごとに別 origin になる。
+  `localStorage` などの origin 単位の状態は共有されない。
+- `shouldInterceptRequest` はパッケージルートを配信する。`entry` と資産は
+  任意の安全な相対パスに置ける。`.w2in/`、`META-INF/`、`__w2in/` とルートの
+  予約ファイルは配信しない。URL デコード後に canonical path を検証する。
+  `/__w2in/sdk.js` は予約パスとして SDK を返す。`WebViewAssetLoader` は
+  使っていない。
 - `settings.cacheMode = LOAD_NO_CACHE`、DOM storage は有効、
   データベースは無効。Cookie は拒否。
 - ナビゲーションは同一パッケージ origin のみ許可。

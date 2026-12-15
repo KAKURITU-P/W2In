@@ -1,6 +1,22 @@
 # CHANGELOG
 
-## 0.1.0-beta.9 (unreleased)
+## Specification errata (unreleased, documentation only)
+
+No package-format, protocol or runtime behaviour change. Published as a new
+specification revision, not as a W2IN Box release.
+
+- Corrected stale implementation-status statements for package icons, package
+  updates/rollback and the bundled sample.
+- Corrected the SDK delivery URL comment to the relative `/__w2in/sdk.js`.
+- Removed the empty `integrity` placeholder from development manifests; the
+  build tool still computes and writes integrity for distribution packages.
+- Aligned schema descriptions with the runtime's UTF-8 byte limits. No package
+  or message that the current runtime accepts is newly rejected.
+- Documented the effective message-size limits and the difference between the
+  client-to-runtime and runtime-to-client directions.
+- Recorded the v0.1.0-beta.9 tag/APK relationship (`docs/25-release-traceability.md`).
+
+## 0.1.0-beta.9 (2026-12-14; APK revised 2026-12-15)
 
 - Product APK no longer bundles a sample `.w2in`.
 - Removed the bundled-sample auto-install/update path and the
@@ -10,6 +26,10 @@
 - Box releases attach only `W2IN-Box.apk` and `SHA256SUMS.txt`; VN/FX and
   sample packages are not release assets.
 - Official VN/FX distribution: W2In-Pads.
+- Release note: the tag `v0.1.0-beta.9` remains at `2b0fed6`. The published APK
+  was rebuilt from `e985a50` to add the launcher icon and was replaced on
+  2026-12-15. The tag, APK source commit and APK hash are recorded separately in
+  `docs/25-release-traceability.md`.
 
 ## 0.1.0-beta.8
 

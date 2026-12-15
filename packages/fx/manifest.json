@@ -66,9 +66,5 @@
   "protocol": {
     "min": 1,
     "max": 1
-  },
-  "integrity": {
-    "algorithm": "sha256",
-    "files": {}
   }
 }

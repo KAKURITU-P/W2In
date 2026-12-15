@@ -1,8 +1,9 @@
 /**
  * W2IN Web SDK 0.1 (Beta) — TypeScript definitions.
  *
- * The runtime serves this SDK as `https://w2in.local/__w2in/sdk.js`; packages
- * should not bundle their own copy. Only the documented API below is stable.
+ * The runtime serves this SDK at the relative path `/__w2in/sdk.js` on the
+ * package origin; packages should not bundle their own copy. Only the
+ * documented API below is stable.
  */
 
 export as namespace W2IN;
@@ -183,12 +184,24 @@ export interface PongEvent {
   t: number;
 }
 
+/**
+ * SDK-level event names. They are not wire message types:
+ * ready/session <- session.ready, config <- display.config,
+ * transport <- transport.state, viewport <- viewport.changed,
+ * permissions <- permissions.changed, released <- input.released,
+ * storage <- storage.value/ack, document <- document.result,
+ * error <- error, pong <- pong, capabilities <- session.ready.capabilities.
+ */
 export interface W2inEvents {
   ready: SessionReady;
   session: SessionReady;
   config: DisplayConfig & { v: 1; type: "display.config" };
   transport: TransportStateEvent;
   viewport: Viewport & { v: 1; type: "viewport.changed" };
+  /**
+   * Replayed for late subscribers with `revoked: []`; the current SDK does
+   * not retain the revoked set across replays.
+   */
   permissions: PermissionsChangedEvent;
   capabilities: string[];
   released: InputReleasedEvent;
@@ -209,6 +222,10 @@ export interface W2inApi {
   readonly viewport: Viewport | null;
   readonly permissions: string[];
   readonly capabilities: string[];
+  /**
+   * Keys tracked by the SDK. Despite the name, the current SDK tracks every
+   * held key, not only modifiers.
+   */
   readonly heldModifiers: number[];
 
   isExtended(code: ScanCode): boolean;
@@ -262,7 +279,13 @@ export interface W2inApi {
   };
 
   document: {
+    /**
+     * The current SDK rejects the promise on cancellation or failure; the
+     * rejection is an Error, not a DocumentResultEvent. A future SDK version
+     * may resolve with the result instead.
+     */
     open(options?: DocumentOpenOptions): Promise<DocumentResultEvent>;
+    /** See open(): the current SDK rejects on cancellation or failure. */
     save(text: string, options?: DocumentSaveOptions): Promise<DocumentResultEvent>;
   };
 

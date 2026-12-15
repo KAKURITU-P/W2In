@@ -2,6 +2,8 @@
 
 Status: Beta。機械可読スキーマは `schemas/manifest.schema.json`。
 
+Class: **Normative** for the `.w2in` package format. See `spec/CONVENTIONS.md`.
+
 ## 5.1 全体
 
 `.w2in` は ZIP である。拡張子以外に独自ヘッダは無い。
@@ -158,6 +160,8 @@ Ed25519 署名（64 バイト、生バイナリ）。
 `tools` の `build` は次を行う。
 
 1. `packages/<name>/manifest.json` を読み、`content/` を再帰走査。
+   ソース manifest の `integrity` は省略してよい（この手順で必ず上書きされる）。
+   空の `integrity.files` を残したまま ZIP 化すると検証に失敗する。
 2. 全 content ファイルの SHA-256 を計算し `integrity` を**上書き**する。
 3. キー指定時は manifest バイト列に Ed25519 署名し `META-INF/` を追加。
 4. キーを辞書順に並べた安定 JSON で manifest を出力。

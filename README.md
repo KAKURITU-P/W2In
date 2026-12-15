@@ -51,7 +51,8 @@ running LineageOS 14 / Android 14 (API 34) was used as a second device.
 
 | Path | Purpose |
 | --- | --- |
-| `docs/` | Analysis, specification, protocol, package format, security, roadmap |
+| `docs/` | Analysis, specification, protocol, package format, security, roadmap, verification records |
+| `spec/` | Normative index and conventions for the specification; `spec/` migration is in progress |
 | `schemas/` | JSON Schema for manifest, protocol messages, preset export |
 | `sdk/` | Official JS SDK + TypeScript definitions |
 | `packages/sample/` | Reference package exercising every input primitive |
@@ -111,12 +112,16 @@ public keys are committed.
 
 1. Launch **WingRDP Display**. Its TCP input listener starts automatically on
    `127.0.0.1:3390`.
-2. Install and open `W2IN Box`. The bundled `dev.w2in.sample` package is
-   installed from assets.
-3. Review the runtime approval screen, grant permissions, then use the pad.
+2. Install and open `W2IN Box`. With no Input installed, the management screen
+   opens with the import route.
+3. Import a `.w2in` package (official VN/FX are distributed by W2In-Pads, or
+   build `dist/vn.w2in` / `dist/fx.w2in` from this repository).
+4. Review the runtime approval screen, grant permissions, then use the pad.
    Keyboard, pointer, scroll, text, display information and explicit
    disconnect are sent to Display.
-4. Import `dist/vn.w2in` or `dist/fx.w2in` with **Import .w2in**.
+
+The Box APK does not bundle a sample `.w2in` (removed in v0.1.0-beta.9).
+Existing installed Inputs and saved data are not affected by that removal.
 
 Debug-only intent extras (absent from release builds):
 
@@ -180,3 +185,13 @@ third-party permissions.
 - `docs/18-pointer-scaling-response.md` — pointer unit clarification for W2In-Pads
 - `docs/19-specification-maturation.md` — Phase 1/2/3 design and status ledger
 - `docs/20-change-notice-pads-swingrdp.md` — notice to Input and SWingRDP teams
+- `docs/21-package-updates.md` — package versions, in-place updates, rollback
+- `docs/22-message-transfer-design.md` — 0.2 proposal for bulk transfer (not implemented)
+- `docs/23-identity-trust-update-0.2.md` — 0.2 normative candidates
+- `docs/24-wosp-improvement-proposal.md` — WOSP improvement proposal (Draft remains)
+- `docs/25-release-traceability.md` — tag / source / APK / SHA-256 / signature record
+- `docs/26-phase3-verification.md` — verification results for the errata branch
+- `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
+- `spec/README.md` — normative index and document classes
+- `spec/CONVENTIONS.md` — MUST/SHOULD/MAY and normative/informative conventions
+- `spec/MIGRATION.md` — plan for moving normative documents into `spec/`

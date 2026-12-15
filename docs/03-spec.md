@@ -4,6 +4,8 @@ Status: **Provisional**。0.1 は実装から得た知見で改訂する前提�
 規範要件は「MUST / SHOULD / MAY」で示す。数値・識別子は
 `runtime-core/.../Protocol.kt` と一致させること。
 
+Class: **Normative** (specification overview). See `spec/CONVENTIONS.md`.
+
 ## 3.1 用語
 
 | 用語 | 定義 |
@@ -138,6 +140,8 @@ SDK の API は権限が無くても存在する。呼び出しごとにラン�
 - バックグラウンドでの触覚・クリップボード操作は禁止する。
 - クリップボードの読み取り権限は追加しない。
 - 共有は任意の Intent 生成ではなく、テキストと件名だけに限定する。
+- 表のサイズ上限はペイロードの上限であり、16 KiB のメッセージ上限と
+  同時に達成できるとは限らない（`docs/04-protocol.md` §4.9）。
 
 ## 3.6 パッケージの最小構成
 

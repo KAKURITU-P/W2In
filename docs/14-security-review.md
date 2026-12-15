@@ -4,6 +4,8 @@ Status: findings reviewed against the source. Fixes are in this tree unless a
 row says otherwise. This document separates demonstrated issues from
 theoretical ones. No finding was exploited against a user device.
 
+Class: **Verification record / security review**. See `spec/CONVENTIONS.md`.
+
 ## 14.1 Session switching and the JavaScript bridge
 
 ### Question
@@ -70,8 +72,10 @@ different key, or an unsigned package, could see the same namespace.
   separate id.
 - Legacy ID-only data is copied only after an explicit user dialog. The old
   data is kept, so a wrong decision is reversible.
-- Deleting an Input offers “keep settings” or “remove settings”. WebView
-  origin storage is not selectively deleted by the runtime.
+- Deleting an Input offers “keep settings” or “remove settings”. When settings
+  are removed, the runtime requests deletion of the package's WebView origin
+  storage (`WebStorage.deleteOrigin`). Actual deletion by the WebView is not
+  verified; the log records that deletion was requested.
 
 ### Residual risk
 

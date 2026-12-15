@@ -2,6 +2,9 @@
 
 Status: Beta。ここは「誰が何を保証するか」を混同しないための文書である。
 
+Class: **Normative** for identity, approval and permissions.
+See `spec/CONVENTIONS.md`.
+
 ## 6.1 異なる概念
 
 | # | 概念 | 主体 | 何を保証する | 何を保証しない |

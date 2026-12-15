@@ -59,8 +59,10 @@ allowed. The entry must be an `.html` file inside the package.
 - `permissions` may be an array (legacy; all required) or an object with
   `required` / `optional`.
 - Reasons are strongly recommended but not mandatory.
-- `integrity` is optional. The build tool fills it in. A signed package must
-  have integrity.
+- `integrity` is optional in the source manifest and should normally be
+  omitted there. The build tool computes every content hash and writes it.
+  Never ZIP a development manifest directly: an empty `integrity.files`
+  object is rejected. A signed package must have integrity.
 - `publisher` and `developer` are self-asserted claims.
 - `version` must be SemVer (`MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`, no leading
   zeros). The Box uses it for update ordering; increment it for every package

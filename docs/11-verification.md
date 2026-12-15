@@ -1,4 +1,9 @@
-# 11. 検証レポート（0.1 Beta.2）
+# 11. 検証レポート（0.1 Beta.2 時点）
+
+> **履歴文書**: これは Beta.2 時点の記録である。現在の製品状態は
+> `docs/21-package-updates.md`、各 Release 本文、および W2IN の最新文書を
+> 参照すること。以下の再現手順のうち、同梱サンプルの assets コピーは
+> v0.1.0-beta.9 で廃止された。
 
 Status: 実機検証あり（legacy transport / Display 受信まで）。
 **RDP セッションへの最終注入は未検証**。
@@ -369,7 +374,9 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 
 1. `.\gradlew.bat :runtime-core:test :transport-legacy:test`
 2. `.\gradlew.bat :tools:run --args="build packages/sample dist/sample.w2in --key tools/keys/dev.w2in.sample.private --key-id dev.w2in.sample"`
-3. `dist/sample.w2in` を `app/src/main/assets/sample.w2in` にコピー
+3. （Beta.2 当時）`dist/sample.w2in` を `app/src/main/assets/sample.w2in` にコピー。
+   v0.1.0-beta.9 以降は同梱しないため、この手順は不要。APK 起動後に
+   `.w2in` を取り込む。
 4. `.\gradlew.bat :app:assembleDebug`
 5. `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 6. Display を起動 → W2IN を起動

@@ -4,6 +4,9 @@ Status: Phase 1 work in progress; Phase 2/3 are design proposals.
 This document separates **implemented**, **designed**, **proposed**, **deferred**,
 and **unverified**. It does not claim that a proposal is shipped.
 
+Class: **Informative** (maturation ledger; proposals are not normative).
+See `spec/CONVENTIONS.md`.
+
 ## 19.1 Current-state audit
 
 Implemented in this repository:
@@ -22,7 +25,6 @@ Implemented in this repository:
 
 Missing or incomplete:
 
-- package icon support.
 - multilingual/catalog metadata.
 - standardized lifecycle events.
 - namespaced extension negotiation.
@@ -53,7 +55,7 @@ Missing or incomplete:
 
 ## 19.3 Package icon
 
-**Runtime-core validation implemented; Box display and device verification pending.**
+**Runtime-core validation and Box display implemented (beta.8); device verification pending.**
 
 ```json
 "icon": "assets/icon.png"
@@ -145,6 +147,13 @@ required extension rejects only that Input feature, not unrelated core use.
 
 No central runtime registry is required.
 
+The same namespace discipline is needed for `capabilities`. In v1,
+`session.ready.capabilities` mixes permission names (`input.keyboard`),
+protocol features (`text.unicode`) and transport names
+(`transport.legacy-tcp-v1`). A 0.2 proposal should either define a registry or
+declare capabilities opaque and require exact-string feature detection. See the
+2026-12-15 audit (W2IN-AUD-016).
+
 ## 19.10 Future input APIs
 
 Candidates, not implemented:
@@ -171,7 +180,7 @@ files, target identity, and clipboard data are not included.
 
 ## 19.12 Update, rollback and signing keys
 
-**Proposed long-term model:**
+**Proposed long-term model (not all implemented):**
 
 - Same signer + package id keeps the storage namespace.
 - A different signer is a different trust identity and requires re-approval.
@@ -186,9 +195,9 @@ files, target identity, and clipboard data are not included.
 
 Current state (see `docs/21-package-updates.md`): same-identity in-place
 updates, per-identity current references, trust-change classification,
-explicit rollback and retained-version management are implemented in W2IN Box.
-Key-rotation documents signed by the old key are still a proposal; the current
-model requires explicit re-approval on a key change.
+explicit rollback and retained-version management are implemented in W2IN Box
+(beta.9). Key-rotation documents signed by the old key are still a proposal;
+the current model requires explicit re-approval on a key change.
 
 ## 19.13 User data independence
 
@@ -225,9 +234,9 @@ Android System WebView is an implementation, not the specification.
 
 ## 19.15 Message size consistency
 
-Investigation of the current code:
+Investigation of the current code (`e985a50`):
 
-- client-to-runtime message limit: **16 KiB**.
+- client-to-runtime message limit: **16 KiB** (UTF-8 JSON, every message).
 - `storage.set` value limit: **64 KiB**.
 - document open text limit: **256 KiB**.
 - runtime-to-web events have no equivalent 16 KiB check.
@@ -236,20 +245,14 @@ Therefore a client cannot currently send a full 64 KiB storage value or a
 256 KiB document body through the ordinary JSON bridge, while the runtime can
 send a 256 KiB document result to the page. The limits are inconsistent.
 
-**Proposal:** define a session-bound chunked transfer for large data:
+**0.1 errata:** the effective limits and the direction difference are now
+documented in `docs/04-protocol.md` §4.9. Payload limits are not lowered and no
+outbound hard cap is added in this revision.
 
-```text
-data.begin  (transferId, kind, totalBytes, sha256?)
-data.chunk  (transferId, index, text)
-data.end    (transferId)
-data.cancel (transferId, reason)
-```
-
-Rules: 8 KiB chunks, maximum total per kind, ordered, one or few transfers,
-timeout, cancellation, permission re-check, session-generation binding,
-partial-data discard on switch/revoke/stop, and no increase of the general
-16 KiB control-message limit. This is a design proposal, not implemented.
-Until it is implemented, documentation must state the effective limits.
+**0.2 design proposal:** `docs/22-message-transfer-design.md` compares a
+protocol v1 capability extension with a protocol v2 chunked transfer. The
+`data.begin` / `data.chunk` / `data.end` / `data.cancel` sketch remains a
+proposal and is not implemented.
 
 ## 19.16 Conformance suite
 
@@ -269,6 +272,9 @@ Each vector has input, expected output/error, state transition, side effects,
 and required/optional capability. Passing it is not a safety certification.
 
 ## 19.17 Normative specification vs reference implementation
+
+Document classes and requirement keywords are defined in
+`spec/CONVENTIONS.md`; the normative index is `spec/README.md`.
 
 Priority for resolving contradictions:
 

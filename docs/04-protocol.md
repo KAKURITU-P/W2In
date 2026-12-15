@@ -3,6 +3,8 @@
 Status: Beta。`schemas/protocol.schema.json` が機械可読版。
 数値は `runtime-core/src/main/kotlin/dev/w2in/core/Protocol.kt` が正。
 
+Class: **Normative** for session protocol v1. See `spec/CONVENTIONS.md`.
+
 ## 4.1 トランスポート非依存
 
 WebView とランタイムの間は、実装では `W2INNative.post(String) -> String`
@@ -11,9 +13,13 @@ W2IN 仕様としては「1 メッセージ = 1 JSON オブジェクト」であ
 下位が JS bridge か postMessage かは問わない。
 
 - エンコーディング: UTF-8。
-- 1 メッセージの上限: **16 KiB**（JSON バイト列）。
+- 1 メッセージの上限: **16 KiB**（JSON バイト列）。Web → Runtime の全
+  メッセージに適用される。
 - レート: **400 msg/s**、バースト **200**。超過は `rate_limited`。
 - 未知のフィールドは無視してよい (MAY)。未知の `type` は拒否 (MUST)。
+- フィールドごとの上限（`storage.set` の 64 KiB、document の 256 KiB など）は
+  **ペイロード上限**であり、16 KiB のメッセージ上限と同時に達成できるとは
+  限らない。実効上限は両者の最小値である。§4.9 を参照。
 
 ## 4.2 エンベロープ
 
@@ -303,3 +309,26 @@ W2IN の意味論（冪等性・台帳・範囲・権限）は Runtime 側で既
 
 legacy の正確な形は `docs/INPUT_PROTOCOL.md`（WingRDP 側）と
 `transport-legacy/.../LegacyTcpTransport.kt` を正とする。
+
+## 4.9 サイズ上限の意味
+
+| 層 | 上限 | 適用 |
+| --- | --- | --- |
+| メッセージ全体 | 16 KiB（UTF-8 JSON） | Web → Runtime の全メッセージ |
+| storage value | 64 KiB（UTF-8） | 1 キーの値。合計 256 KiB |
+| document text | 256 KiB（UTF-8） | open 結果・save 要求 |
+| clipboard text | 8 KiB（UTF-8） | `clipboard.write` |
+| share text | 16 KiB（UTF-8） | `share.text` |
+| text | 64 コードポイント | `text` |
+
+- 16 KiB は「JSON 全体」の上限であり、フィールドだけの上限ではない。
+- フィールド上限が 16 KiB より大きくても、16 KiB を超えるメッセージは
+  `message_too_large` で拒否される。メッセージが 16 KiB 以内なら、
+  フィールド上限の超過は `INVALID_ARGUMENT` の `detail` で返る。
+- Runtime → Web のイベント（`storage.value`, `document.result` など）は
+  対応するペイロード上限まで大きくなり得る。v1 の参照実装は 16 KiB の
+  同種検査を outbound に行っていない。方向ごとの上限は将来の版で定義する。
+- JSON のエスケープにより、文字数とバイト数は一致しない。上限は常に
+  エンコード後のバイト数で考える。
+- 16 KiB は制御メッセージの上限であり、大容量データの転送方式は
+  未定義である。0.2 向けの設計案は `docs/22-message-transfer-design.md`。

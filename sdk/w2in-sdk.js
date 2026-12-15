@@ -1,7 +1,7 @@
 /*
  * W2IN Web SDK 0.1 (Beta)
  *
- * Runtime が https://w2in.local/__w2in/sdk.js として配信する。パッケージに同梱しない。
+ * Runtime が実行環境の origin 上で /__w2in/sdk.js として配信する。パッケージに同梱しない。
  * このファイルはネイティブ bridge (`W2INNative.post`) だけを呼び、DOM 以外の権限を持たない。
  */
 (function (global) {

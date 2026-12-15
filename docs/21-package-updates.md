@@ -4,6 +4,9 @@ Status: implemented in Runtime Core and W2IN Box. Automated tests cover the
 JVM decision logic and the PackageStore update/delete/recovery paths. Device
 verification is listed in 21.9.
 
+Class: **Implementation record** (Runtime Core / W2IN Box). See
+`spec/CONVENTIONS.md`.
+
 ## 21.1 Identity
 
 - **Package ID**: logical package identity (`manifest.id`).

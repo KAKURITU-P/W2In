@@ -135,3 +135,41 @@ old one. Because that erases app data, get explicit user approval first.
   developer details.
 - Small-screen management checked at 1080x1240.
 - VN/FX main-screen comparison repeated with the Input-first layout.
+
+## 13.12 Eighth pre-release
+
+- Tag: `v0.1.0-beta.8` (`9b921d2`)
+- APK: `W2IN-Box.apk`
+- `versionCode`: 10
+- `versionName`: `0.1.0-beta.8`
+- Import trust/consent UI, optional package icons, icon validation and icon
+  display in the Box.
+
+## 13.13 Ninth pre-release
+
+- Tag: `v0.1.0-beta.9` (`2b0fed6`)
+- APK: `W2IN-Box.apk`
+- `versionCode`: 11
+- `versionName`: `0.1.0-beta.9`
+- Package update management, trust-change handling, rollback and retained
+  versions, and explicit saved-data migration.
+- No bundled sample `.w2in` and no bundled-sample install path.
+- The published APK was rebuilt from `e985a50` (launcher icon) and replaced on
+  2026-12-15. The tag was not moved. See `docs/25-release-traceability.md`.
+
+## 13.14 Release traceability
+
+Every public release records at least:
+
+- the release tag and its commit,
+- the source commit used to build the APK,
+- APK `versionCode` / `versionName`,
+- APK SHA-256 (from `SHA256SUMS.txt`),
+- signing certificate SHA-256,
+- release URL and publication date.
+
+Policy: a published APK is not replaced in place. If its content must change,
+publish a new version. The beta.9 replacement is a documented exception made
+before this policy; it is recorded in `docs/25-release-traceability.md` and is
+not repeated. Any future exception requires explicit representative approval
+and a recorded reason, old hash and new hash.

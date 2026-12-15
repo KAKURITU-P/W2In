@@ -4,6 +4,9 @@ Status: **Draft for 0.1 Beta**. This document is policy for the W2IN
 specification, not a license for the reference implementation. The
 implementation is licensed under Apache-2.0 (see `LICENSE`).
 
+Improvement proposals are tracked in `docs/24-wosp-improvement-proposal.md`.
+They are not adopted until explicitly approved; this document remains a Draft.
+
 ## 1. Purpose
 
 WOSP states, in plain terms, what anyone may do with the W2IN
