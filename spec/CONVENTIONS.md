@@ -136,3 +136,33 @@ a specification revision does not require every product to release.
 
 Record the classification in `docs/CHANGELOG.md` or the specification revision
 history.
+
+## 11. Normative priority and conflicts
+
+When artifacts disagree, use this order:
+
+1. Normative specification text under `spec/`.
+2. JSON Schema and protocol definitions.
+3. Conformance vectors.
+4. SDK and type definitions.
+5. Reference implementation.
+6. Implementation notes and informative documents.
+
+Rules:
+
+- Informative documents never create a requirement.
+- An implementation never overrides the specification.
+- If the Schema is stricter for a reason not stated in the text, either fix the
+  Schema or document the non-expressible condition. Do not silently change the
+  normative text.
+- If two normative statements conflict, the more specific statement (narrower
+  subject) prevails for that subject; the general statement applies elsewhere.
+  Record and fix the conflict in the same revision.
+- A newer specification revision prevails over an older revision of the same
+  artifact. The older revision remains as history.
+- A package that claims `specVersion 0.1` is governed by the 0.1 normative set.
+  A 1.0 requirement is not applied retroactively.
+- If ambiguity remains, choose the interpretation that does not widen package
+  access (least authority), but do not invent a requirement.
+- Record the decision and the evidence in `docs/CHANGELOG.md` or the revision
+  history.

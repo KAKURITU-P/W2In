@@ -112,5 +112,6 @@ are not part of the specification.
 ## 8. Conformance
 
 This contract is part of the runtime profile in `spec/05-conformance.md`.
+A manual probe and checklist are in `conformance/web-environment/`.
 Testing it does not certify security. A runtime may add features as long as a
 package that uses only the minimum still works.

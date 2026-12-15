@@ -28,6 +28,15 @@ object W2in {
     const val MAX_HAPTIC_MS = 60
     const val MESSAGE_RATE_PER_SECOND = 400
     const val MESSAGE_BURST = 200
+
+    /** Bounds for values echoed back to the page so a control event stays small. */
+    const val MAX_REQUEST_ID_CHARS = 256
+    const val MAX_ECHOED_CLIENT_CAPABILITIES = 64
+    const val MAX_ECHOED_CLIENT_CAPABILITY_CHARS = 128
+    const val MAX_ECHOED_CLIENT_CAPABILITY_TOTAL_CHARS = 1024
+    const val MAX_EVENT_DETAIL_CHARS = 200
+    const val MAX_DISPLAY_CONFIG_CHARS = 256
+    const val MAX_DOCUMENT_METADATA_CHARS = 256
 }
 
 /** Abstract haptic effects. A host maps them to its own vibration API. */

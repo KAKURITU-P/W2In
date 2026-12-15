@@ -3,6 +3,7 @@ package dev.w2in.core
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -20,12 +21,22 @@ class ConformanceVectorsTest {
     private class FakeTransport : InputTransport {
         override val kind: String = "fake"
         override var state: TransportState = TransportState.CONNECTED
-        override fun start(listener: InputTransport.Listener) = Unit
+        private var listener: InputTransport.Listener? = null
+        override fun start(listener: InputTransport.Listener) {
+            this.listener = listener
+        }
         override fun stop() {
             state = TransportState.DISCONNECTED
         }
         override fun send(event: InputEvent): Boolean = state == TransportState.CONNECTED
         override fun flush(timeoutMs: Long): Boolean = true
+        fun emitState(state: TransportState, detail: String?) {
+            this.state = state
+            listener?.onState(state, detail)
+        }
+        fun emitConfig(config: DisplayConfig) {
+            listener?.onConfig(config)
+        }
     }
 
     private class FakeStorage : PackageStorage {
@@ -58,6 +69,16 @@ class ConformanceVectorsTest {
         override fun toWeb(message: JSONObject) = Unit
         override fun onTransportState(state: TransportState, detail: String?) = Unit
         override fun onLog(level: String, message: String) = Unit
+    }
+
+    private class RecordingListener : W2inSession.Listener {
+        val messages = ArrayList<JSONObject>()
+        override fun toWeb(message: JSONObject) {
+            messages += message
+        }
+        override fun onTransportState(state: TransportState, detail: String?) = Unit
+        override fun onLog(level: String, message: String) = Unit
+        fun last(type: String): JSONObject = messages.last { it.getString("type") == type }
     }
 
     private val identity = PackageIdentity(
@@ -148,5 +169,62 @@ class ConformanceVectorsTest {
             ran++
         }
         assertTrue("no client conformance vectors were run", ran > 0)
+    }
+
+    @Test
+    fun outboundControlMessagesStayWithin16KiB() {
+        val transport = FakeTransport()
+        val listener = RecordingListener()
+        val declared = W2inPermission.all.map { PermissionRequest(it, true, "r".repeat(280)) }
+        val session = W2inSession(
+            identity = identity,
+            declaredPermissions = declared,
+            approvedPermissions = W2inPermission.all.toSet(),
+            transport = transport,
+            storage = FakeStorage(),
+            hostServices = FakeHostServices(),
+            listener = listener,
+            initialViewport = viewport,
+        )
+
+        val capabilities = (0 until 150).joinToString(",") { "\"cap-$it-${"x".repeat(60)}\"" }
+        val hello = """{"v":1,"type":"client.hello","protocolVersion":1,"capabilities":[$capabilities]}"""
+        assertTrue(
+            "the hello itself must fit the inbound limit",
+            hello.toByteArray(Charsets.UTF_8).size < 16 * 1024,
+        )
+        assertTrue(session.handleWebMessage(hello).getBoolean("ok"))
+
+        transport.emitConfig(
+            DisplayConfig(
+                uiLanguage = "u".repeat(10_000),
+                keyboardLayout = "k".repeat(10_000),
+                theme = "t".repeat(10_000),
+            ),
+        )
+        transport.emitState(TransportState.CONNECTED, "d".repeat(10_000))
+
+        val longRequestId = "r".repeat(300)
+        val rejected = session.handleWebMessage(
+            """{"v":1,"type":"storage.get","requestId":"$longRequestId","key":"k"}""",
+        )
+        assertFalse(rejected.getBoolean("ok"))
+        assertEquals("INVALID_ARGUMENT", rejected.getJSONObject("error").getString("code"))
+        assertEquals("invalid_request_id", rejected.getJSONObject("error").getString("detail"))
+
+        val controlTypes = setOf(
+            "session.ready", "display.config", "transport.state",
+            "permissions.changed", "error", "pong", "input.released", "storage.ack",
+        )
+        for (message in listener.messages) {
+            if (message.getString("type") !in controlTypes) continue
+            val bytes = message.toString().toByteArray(Charsets.UTF_8).size
+            assertTrue("${message.getString("type")} is $bytes bytes", bytes <= 16 * 1024)
+        }
+        val ready = listener.last("session.ready")
+        assertTrue(
+            ready.getJSONObject("client").getJSONArray("requestedCapabilities").length() <=
+                W2in.MAX_ECHOED_CLIENT_CAPABILITIES,
+        )
     }
 }

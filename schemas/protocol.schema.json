@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://w2in.dev/schemas/0.1/protocol.schema.json",
+  "$id": "urn:w2in:schema:0.1:protocol",
+  "$comment": "Stable identifier, not a fetch URL. The previous https://w2in.dev/... value was an opaque label; w2in.dev was not confirmed to be project-controlled.",
   "title": "W2IN session protocol v1 messages",
   "description": "One JSON object per message. The root oneOf accepts client messages and runtime events; direction is implied by type. W2IN 0.1 Beta. The 16 KiB UTF-8 message limit and the per-field byte limits are enforced by the runtime; JSON Schema maxLength counts code points, not bytes.",
   "oneOf": [

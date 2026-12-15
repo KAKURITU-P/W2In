@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://w2in.dev/schemas/0.1/manifest.schema.json",
+  "$id": "urn:w2in:schema:0.1:manifest",
+  "$comment": "Stable identifier, not a fetch URL. The previous https://w2in.dev/... value was an opaque label; w2in.dev was not confirmed to be project-controlled.",
   "title": "W2IN package manifest",
   "description": "manifest.json at the root of a .w2in ZIP. W2IN 0.1 Beta. Only specVersion, id, name, version, entry and protocol are structurally required; integrity and permissions are optional. Unknown properties are currently ignored by the reference runtime.",
   "type": "object",

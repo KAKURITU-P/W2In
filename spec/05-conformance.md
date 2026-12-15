@@ -29,6 +29,32 @@ A package may claim:
 
 > "W2IN 1.0 package, protocol 1, keyboard and storage only."
 
+### 2.1 What a subset claim may and may not exclude
+
+A claim MAY exclude:
+
+- an optional capability,
+- a host service the runtime does not implement,
+- a platform feature that is not part of the minimum profile.
+
+A claim MUST NOT exclude a mandatory requirement of the profile it claims. If
+a MUST is unmet, the claim is **"partial, not fully conformant"** and MUST list
+the unmet requirement. It is not a full conformance claim.
+
+### 2.2 Specification adoption is not implementation certification
+
+Adopting W2IN 1.0 as a specification does not certify any runtime. A runtime
+conformance claim is separate from the specification's adoption:
+
+- the specification may be adopted while a reference implementation has known
+  gaps,
+- an implementation may pass a test suite while the specification is still a
+  draft,
+- neither event implies the other.
+
+There is no W2IN certification body. A statement that "W2IN 1.0 is adopted"
+does not mean "W2IN Box is fully conformant".
+
 ## 3. Claim requirements
 
 A claim MUST state:

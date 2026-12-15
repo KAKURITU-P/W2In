@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://w2in.dev/schemas/0.1/preset-export.schema.json",
+  "$id": "urn:w2in:schema:0.1:preset-export",
+  "$comment": "Stable identifier, not a fetch URL. The previous https://w2in.dev/... value was an opaque label; w2in.dev was not confirmed to be project-controlled.",
   "title": "W2IN canonical preset export",
   "description": "Optional interchange format for pad presets. Runtimes do not interpret it; packages may use any format. VN/FX exports are converted by the reference packages in a later phase.",
   "type": "object",

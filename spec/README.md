@@ -121,10 +121,9 @@ At W2IN 1.0:
 
 ## 7. Open items
 
-- The schema `$id` values use `https://w2in.dev/...`. On 2026-12-15 that host
-  could not be fetched from the audit environment. `$id` is an identifier and
-  does not have to be resolvable, but a project-controlled stable URI or URN is
-  preferable before 1.0.
+- Schema `$id` values are now URNs (`urn:w2in:schema:0.1:*`). They are stable
+  identifiers, not fetch URLs. The previous `https://w2in.dev/...` values were
+  opaque labels; `w2in.dev` was not confirmed to be project-controlled.
 - `entry` and `icon` path rules in the schema are narrower than the runtime's
   `isSafeRelativePath` for some characters. The runtime remains authoritative;
   the difference is recorded in the 2026-12-15 audit.

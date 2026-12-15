@@ -479,3 +479,43 @@ v1 では、次の非対称性があり得る。
 - Runtime は、上記以外の既定値を独自に作ってはならない (MUST NOT)。
 - 将来の protocol 版で必須化する場合は、互換性影響を評価し、移行期間を設ける。
 - Schema は必須、Runtime が寛容である状態は、意図的な v1 の差として記録する。
+
+## 4.13 同期 ack と非同期イベントの契約
+
+- Web → Runtime の各メッセージは、Runtime が受理した場合も拒否した場合も、
+  同期 ack を 1 つ返す (MUST)。ack は `{"ok":true}` または
+  `{"ok":false,"error":{...}}` である。
+- ack は「Runtime が受理または拒否した」ことだけを意味する。ホストへの到達、
+  RDP への反映、非同期処理の完了を意味しない。
+- 非同期イベントは別メッセージである。`requestId` を持つ要求には、最終結果
+  （`storage.value`, `storage.ack`, `document.result`）または `error` が
+  非同期で届き得る。
+
+| 要求 | 同期 ack | 非同期イベント |
+| --- | --- | --- |
+| `client.hello` | `ok:true` | `session.ready` |
+| `ping` | `ok:true` | `pong` |
+| `storage.get` | `ok:true` | `storage.value` |
+| `storage.set` | `ok:true` | `storage.ack` |
+| `document.open` / `save` | `ok:true`（ホスト UI 開始） | `document.result` |
+| `input.releaseAll` | `ok:true` | `input.released` |
+| 入力・権限エラー | `ok:false` | `error`（ack と同内容のことがある） |
+
+- ack と非同期イベントの順序は保証しない。スレッド境界により、イベントが
+  ack より先にページへ届くことがある。パッケージは `requestId` で対応付け、
+  順序に依存してはならない (MUST)。
+- `ok:false` の ack に対して、追加の非同期イベントを仮定してはならない
+  (MUST NOT)。ただし `storage.ack` (`ok:false`) と `error` の両方が届く
+  場合はある。
+- 同じ `requestId` に対する最終結果は 1 回だけ届く (MUST)。パッケージは
+  未知の `requestId` の結果を無視する (MUST)。
+- `session.ready` は `client.hello` への非同期イベントであり、hello の ack は
+  `ok:true` である。SDK は `session.ready` で ready を立てる (SHOULD)。
+- `session.disconnect` の後、そのセッション世代の非同期イベントを送っては
+  ならない (MUST)。停止後の結果は破棄する。
+- 非同期イベントの配送は、セッション世代とページの active 状態を確認する
+  (MUST)。旧世代のイベントを新しいページへ配送してはならない (MUST NOT)。
+
+実装メモ（W2IN Box）: bridge 呼び出しは同期処理し、`toWeb` は UI スレッドへ
+キューする。したがって ack の返却とイベント配送の順序は保証されない。
+パッケージ側はイベント駆動で待つこと。

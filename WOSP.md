@@ -188,3 +188,24 @@ separate from the copyright license.
 These items are not settled by this Draft. They require separate review.
 See `docs/29-wosp-legal-review-checklist.md` for the question list and what
 must not be claimed until confirmed.
+
+## 12. Adoption conditions (Draft)
+
+WOSP may be adopted only when all of the following are recorded:
+
+1. The scope in §2 lists the specification artifacts.
+2. The unsigned-package wording in §5 is approved.
+3. The compatibility-claim and no-certification text in §6 is approved.
+4. The contribution process in §7 is approved; no CLA is introduced.
+5. Change classes, review period, decision authority and versioning in §8
+   are approved.
+6. The patent statement is limited to Apache-2.0 §3, or an alternative has a
+   completed legal review and the authority to grant it is recorded.
+7. Trademark/name statements have a recorded legal-review status.
+8. WOSP has a version identifier.
+9. A public review period has completed.
+10. The representative approves the policy.
+
+Not required for adoption: a separate patent policy, a CLA, a certification
+program, or an official runtime. Unconfirmed legal items remain unconfirmed;
+they are not approved by deleting the word "Draft".

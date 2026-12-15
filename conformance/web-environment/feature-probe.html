@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W2IN minimum web environment probe</title>
+<style>
+  body { font-family: sans-serif; margin: 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid #888; padding: .3rem .5rem; text-align: left; }
+  .pass { color: #0a6b2e; }
+  .fail { color: #a11212; }
+  .optional { color: #6b5a00; }
+</style>
+</head>
+<body>
+<h1>W2IN minimum web environment probe</h1>
+<p>日本語テキスト: W2IN 実行環境</p>
+<table>
+  <thead><tr><th>Item</th><th>Kind</th><th>Result</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p>See <code>README.md</code> in this directory. A pass is not a security test.</p>
+<script>
+(function () {
+  'use strict';
+  var rows = [];
+  function add(name, kind, value) {
+    rows.push({ name: name, kind: kind, pass: !!value });
+  }
+  function canParse(source) {
+    try { new Function(source); return true; } catch (_) { return false; }
+  }
+
+  add('DOM', 'required', typeof document.createElement === 'function' && !!document.querySelector);
+  add('CSS Flexbox', 'required', !!(window.CSS && CSS.supports && CSS.supports('display', 'flex')));
+  add('CSS Grid', 'required', !!(window.CSS && CSS.supports && CSS.supports('display', 'grid')));
+  add('ES2017 async/await', 'required', canParse('return (async function(){ await 0; })'));
+  add('Promise', 'required', typeof Promise === 'function');
+  add('JSON', 'required', typeof JSON === 'object');
+  add('Map / Set / Symbol / Array.from', 'required',
+      typeof Map === 'function' && typeof Set === 'function' &&
+      typeof Symbol === 'function' && typeof Array.from === 'function');
+  add('Timers', 'required',
+      typeof setTimeout === 'function' && typeof clearTimeout === 'function' &&
+      typeof setInterval === 'function' && typeof clearInterval === 'function');
+  add('Pointer Events', 'required', typeof window.PointerEvent === 'function');
+  add('Keyboard Events', 'required', typeof window.KeyboardEvent === 'function');
+  add('Composition Events (IME)', 'required', typeof window.CompositionEvent === 'function');
+  add('HTML dialog', 'required', typeof window.HTMLDialogElement === 'function');
+  add('UTF-8 text', 'required', document.querySelector('p').textContent.indexOf('日本語') >= 0);
+  add('W2IN message channel', 'required', !!(window.W2INNative && typeof window.W2INNative.post === 'function'));
+  add('ES2020 optional chaining', 'optional', canParse('var a={}; return a?.b;'));
+  add('requestAnimationFrame', 'optional', typeof window.requestAnimationFrame === 'function');
+  add('Canvas 2D', 'optional', !!document.createElement('canvas').getContext);
+  add('Touch Events', 'optional', typeof window.TouchEvent === 'function');
+  add('requestIdleCallback', 'optional', typeof window.requestIdleCallback === 'function');
+
+  var tbody = document.getElementById('rows');
+  rows.forEach(function (row) {
+    var tr = document.createElement('tr');
+    var name = document.createElement('td');
+    name.textContent = row.name;
+    var kind = document.createElement('td');
+    kind.textContent = row.kind;
+    var result = document.createElement('td');
+    result.textContent = row.pass ? 'PASS' : 'FAIL';
+    result.className = row.pass ? 'pass' : (row.kind === 'optional' ? 'optional' : 'fail');
+    tr.appendChild(name); tr.appendChild(kind); tr.appendChild(result);
+    tbody.appendChild(tr);
+  });
+
+  var required = rows.filter(function (r) { return r.kind === 'required'; });
+  window.__results = {
+    environment: navigator.userAgent,
+    requiredTotal: required.length,
+    requiredPassed: required.filter(function (r) { return r.pass; }).length,
+    optionalPassed: rows.filter(function (r) { return r.kind === 'optional' && r.pass; }).length,
+    rows: rows
+  };
+})();
+</script>
+</body>
+</html>

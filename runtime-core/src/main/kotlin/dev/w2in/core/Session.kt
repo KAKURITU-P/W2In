@@ -137,7 +137,10 @@ class W2inSession(
                 JSONObject()
                     .put("state", state.name.lowercase())
                     .put("kind", transport.kind)
-                    .put("detail", detail ?: JSONObject.NULL),
+                    .put(
+                        "detail",
+                        detail?.take(W2in.MAX_EVENT_DETAIL_CHARS) ?: JSONObject.NULL,
+                    ),
             )
         }
 
@@ -255,10 +258,10 @@ class W2inSession(
                 .put("ok", ok)
                 .put("cancelled", cancelled)
                 .put("size", size)
-            if (name != null) body.put("name", name)
-            if (mimeType != null) body.put("mimeType", mimeType)
+            if (name != null) body.put("name", name.take(W2in.MAX_DOCUMENT_METADATA_CHARS))
+            if (mimeType != null) body.put("mimeType", mimeType.take(W2in.MAX_DOCUMENT_METADATA_CHARS))
             if (text != null) body.put("text", text)
-            if (error != null) body.put("error", error)
+            if (error != null) body.put("error", error.take(W2in.MAX_DOCUMENT_METADATA_CHARS))
             emit("document.result", body)
         }
     }
@@ -459,7 +462,7 @@ class W2inSession(
                 "client",
                 JSONObject().put(
                     "requestedCapabilities",
-                    hello.optJSONArray("capabilities") ?: JSONArray(),
+                    boundedCapabilities(hello.optJSONArray("capabilities")),
                 ),
             )
         if (displayConfig != null && W2inPermission.DISPLAY_INFO in granted) {
@@ -794,7 +797,13 @@ class W2inSession(
             throw invalid("missing_request_id", "requestId is required")
         }
         return when (value) {
-            is Int, is Long, is String -> value
+            is Int, is Long -> value
+            is String -> {
+                if (value.length > W2in.MAX_REQUEST_ID_CHARS) {
+                    throw invalid("invalid_request_id", "requestId is too long")
+                }
+                value
+            }
             is Number -> value.toLong()
             else -> throw invalid("invalid_request_id", "requestId must be a number or string")
         }
@@ -912,14 +921,41 @@ class W2inSession(
         listener.toWeb(message)
     }
 
-    private fun configToJson(config: DisplayConfig): JSONObject = JSONObject()
-        .put("uiLanguage", config.uiLanguage)
-        .put("keyboardLayout", config.keyboardLayout)
-        .put("theme", config.theme)
-        .put("cursorSpeed", config.cursorSpeed)
-        .put("scrollSpeed", config.scrollSpeed)
-        .put("naturalScroll", config.naturalScroll)
-        .put("scrollInertia", config.scrollInertia)
+    private fun configToJson(config: DisplayConfig): JSONObject {
+        fun bounded(value: String): String = value.take(W2in.MAX_DISPLAY_CONFIG_CHARS)
+        return JSONObject()
+            .put("uiLanguage", bounded(config.uiLanguage))
+            .put("keyboardLayout", bounded(config.keyboardLayout))
+            .put("theme", bounded(config.theme))
+            .put("cursorSpeed", config.cursorSpeed)
+            .put("scrollSpeed", config.scrollSpeed)
+            .put("naturalScroll", config.naturalScroll)
+            .put("scrollInertia", config.scrollInertia)
+    }
+
+    /**
+     * The client capability list is informational and may be arbitrarily large
+     * inside one 16 KiB hello. The echo is bounded so session.ready stays a
+     * small control message.
+     */
+    private fun boundedCapabilities(source: JSONArray?): JSONArray {
+        val result = JSONArray()
+        if (source == null) return result
+        var total = 0
+        val count = minOf(source.length(), W2in.MAX_ECHOED_CLIENT_CAPABILITIES)
+        for (index in 0 until count) {
+            val value = source.optString(index, "")
+            if (value.isEmpty()) continue
+            val remaining = W2in.MAX_ECHOED_CLIENT_CAPABILITY_TOTAL_CHARS - total
+            if (remaining <= 0) break
+            val bounded = value.take(
+                minOf(W2in.MAX_ECHOED_CLIENT_CAPABILITY_CHARS, remaining),
+            )
+            result.put(bounded)
+            total += bounded.length
+        }
+        return result
+    }
 
     private fun viewportToJson(viewport: Viewport): JSONObject = JSONObject()
         .put("widthCss", viewport.widthCss)
