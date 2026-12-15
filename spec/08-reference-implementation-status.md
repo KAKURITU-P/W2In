@@ -56,7 +56,7 @@ Rules:
 | Final RDP injection | REPORTED | Representative report, 2026-12-15 | Input types, device and host were not recorded; no independent test in this repository |
 | Accessibility audit | UNVERIFIED | `docs/10` §10.2 | Not done |
 | Performance measurement | UNVERIFIED | `docs/10` §10.2 | Not done |
-| Third-party Input execution | PARTIAL | `tools inspect` of 6 packages | No execution test |
+| Third-party Input execution | REPORTED (developer) | Godan developer reports device operation; 6 packages were inspected | No systematic conformance verification; details of the run were not recorded in this repository |
 | Release traceability | PARTIAL | `docs/25` | Reproducible build not yet demonstrated |
 
 ## 3. Claim status
@@ -65,10 +65,13 @@ At RC1/RC2 preparation:
 
 - **W2IN Box is not fully conformant.** It has PARTIAL and UNVERIFIED
   areas (path hardening integration, device update flows, WebView storage
-  deletion, web environment probe, accessibility, performance, third-party
-  execution, reproducible build). Final RDP input injection was reported
+  deletion, web environment probe, accessibility, performance, reproducible
+  build). Final RDP input injection was reported
   working by the representative on 2026-12-15; the input types, device and host
   were not recorded.
+- A third-party Input (Godan) has a developer report of device operation. This
+  is an execution instance, not a systematic conformance verification. See
+  `docs/33-third-party-execution-reports.md`.
 - The beta.9 APK also predates the RC2 outbound control-message fix.
 - A claim such as "W2IN Box implements W2IN 1.0 runtime, protocol 1, with known
   limitations" is acceptable only if the limitations are listed.
@@ -91,7 +94,7 @@ conformance does not adopt the specification.
 | Minimum web environment | Run `conformance/web-environment/` on the target engine | W2IN Box / runtimes |
 | Final RDP injection | Recorded as representative-confirmed; add input types, device and host when available | W2IN Box / host |
 | Accessibility / performance | Audit later; do not claim | W2IN Box |
-| Third-party Input execution | Test representative packages | Community |
+| Third-party Input execution | Record the Godan report as an execution instance; run systematic tests separately | Community |
 | Reproducible build | Document and test | W2IN Box release |
 
 ## 5. Known specification/implementation differences

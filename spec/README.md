@@ -61,6 +61,8 @@ These explain, verify or record. They do not create requirements by themselves.
 | `docs/29-wosp-legal-review-checklist.md` | WOSP legal items that remain unconfirmed |
 | `docs/30-w2in-box-next-stable-plan.md` | W2IN Box next stable candidate work plan (product, not spec) |
 | `docs/31-device-verification-checklist.md` | Representative-facing device checklist (not a result) |
+| `docs/32-back-navigation-research-backlog.md` | Back/flick navigation research backlog |
+| `docs/33-third-party-execution-reports.md` | Third-party execution instances, not conformance results |
 | `README.md`, `docs/CHANGELOG.md` | Project and change history |
 
 ## 3. Implementation-specific notes (not W2IN requirements)

@@ -198,6 +198,7 @@ third-party permissions.
 - `docs/30-w2in-box-next-stable-plan.md` — W2IN Box next stable candidate work plan
 - `docs/31-device-verification-checklist.md` — representative-facing device checklist
 - `docs/32-back-navigation-research-backlog.md` — Back/flick navigation research backlog
+- `docs/33-third-party-execution-reports.md` — third-party execution instances vs conformance verification
 - `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
 - `spec/README.md` — normative index and document classes
 - `spec/CONVENTIONS.md` — MUST/SHOULD/MAY and normative/informative conventions
