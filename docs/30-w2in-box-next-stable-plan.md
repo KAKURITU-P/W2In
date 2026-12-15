@@ -149,7 +149,8 @@ WP-A and WP-C can run in parallel with WP-B preparation. WP-D needs a built APK.
 
 | Item | Required for Stable | Current |
 | --- | --- | --- |
-| Product RC | — | **v1.0.0-rc.1 published as Pre-release** |
+| Product RC | — | **v1.0.0 candidate prepared (versionCode 13); not published** |
+| Representative basic device check | — | v1.0.0-rc.1 reported good; detailed checklist pending |
 | Path hardening GAP | Yes | Fixed in v1.0.0-rc.1 source; device not run |
 | Outbound bounds in APK | Yes | In v1.0.0-rc.1 |
 | Web environment probe | Yes | Probe prepared; not run |

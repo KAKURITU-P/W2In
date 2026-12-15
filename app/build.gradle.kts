@@ -39,8 +39,8 @@ android {
         applicationId = "dev.w2in.reference"
         minSdk = 28
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.0.0-rc.1"
+        versionCode = 13
+        versionName = "1.0.0"
     }
 
     buildFeatures {

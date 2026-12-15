@@ -13,6 +13,10 @@ Rules:
 - Do not average device differences away. Record each device.
 - This checklist does not approve W2IN 1.0, WOSP or a W2IN Box Stable release.
 
+2026-12-15: the representative reported that basic operation of W2IN Box
+v1.0.0-rc.1 was good on a device. That is a general confirmation, not an
+individual check of the items below. Unchecked items remain unverified.
+
 ## 31.1 Environment
 
 | Item | Value |
