@@ -1,6 +1,7 @@
 # WOSP — W2IN Open Specification Policy (Draft)
 
-Status: **Draft.** This is the W2IN 1.0 RC1 candidate text. It is not adopted.
+Status: **Draft.** This is the WOSP text proposed alongside W2IN 1.0. It is not
+adopted; W2IN 1.0 adoption does not adopt WOSP.
 This document is policy for the W2IN specification, not a license for the
 reference implementation. The implementation is licensed under Apache-2.0
 (see `LICENSE`).
