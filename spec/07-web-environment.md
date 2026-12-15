@@ -70,10 +70,16 @@ clipboard write, share) as defined by the permission model.
 
 ## 4. Message channel
 
-- One JSON object per message.
-- UTF-8.
+- One JSON object per message, UTF-8.
 - The limits in `spec/02-protocol.md` §4.9 apply.
-- The bridge may be synchronous (an ack return) or asynchronous (events).
+- The W2IN API boundary provides exactly one synchronous ack per client
+  message (`spec/02-protocol.md` §4.13).
+- Events are delivered asynchronously and separately from the ack.
+- The underlying channel may be a JavaScript bridge, `postMessage` or another
+  mechanism. If it is asynchronous, the runtime or a runtime-provided adapter
+  MUST preserve the ack and `requestId` correlation at the W2IN API boundary.
+- A raw asynchronous channel without an ack adapter is not a v1 W2IN message
+  channel.
 - The package MUST NOT assume a particular underlying transport.
 
 ## 5. Authoring and packaging tools (minimum contract)
