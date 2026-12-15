@@ -24,6 +24,14 @@ Signing certificate SHA-256 for W2IN Box (from `docs/13-release-signing.md`
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | W2IN Box v0.1.0-beta.8 | `v0.1.0-beta.8` | `9b921d2` | `9b921d2` (no revision recorded) | 10 / `0.1.0-beta.8` | `d993d2eabc429ee9444c34e78236aded0634eebbf44140c0c0fd9227e21a29f2` | 2026-12-14 | APK, VN, FX, checksums |
 | W2IN Box v0.1.0-beta.9 | `v0.1.0-beta.9` | `2b0fed6` | `e985a50` (APK revised) | 11 / `0.1.0-beta.9` | `ebbc14465a27b6532d285f6f1dcbe03eadd5311d2ee8700ad9e74e21be7b3a0c` | 2026-12-14; APK revised 2026-12-15 | APK, checksums |
+| W2IN Box v1.0.0-rc.1 | `v1.0.0-rc.1` | `13e7318` | `13e7318` | 12 / `1.0.0-rc.1` | `24cbb7578e7dbb51b37273163f71e5e768baa6221b82275ab1d6f0c8f86e6911` | 2026-12-15 | APK, checksums, device-check.w2in |
+
+The `v1.0.0-rc.1` tag is a **product** tag (W2IN Box). The `spec-v1.0-rc1` and
+`spec-v1.0-rc2` tags are **specification** tags. They are separate namespaces.
+
+The v1.0.0-rc.1 build is not confirmed to be bit-for-bit reproducible. Use the
+published SHA-256 as the artifact identifier. A device-check package is attached
+for manual verification; it is not an official Input.
 
 Notes:
 
