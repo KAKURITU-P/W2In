@@ -1,8 +1,7 @@
 # W2IN Specification Index
 
-Status: **W2IN 1.0 RC1 candidate index. Not adopted.**
-The specification revision is 1.0 RC1; the package format remains `0.1` and
-the session protocol remains `1`.
+Status: **W2IN 1.0. Adopted 2026-12-15.**
+The package format remains `0.1` and the session protocol remains `1`.
 
 W2IN is an independent, implementation-neutral specification. W2IN Box is one
 Android reference implementation; it is not the definition of the specification.
@@ -57,7 +56,7 @@ These explain, verify or record. They do not create requirements by themselves.
 | `docs/25-release-traceability.md` | Release/tag/APK traceability |
 | `docs/26-phase3-verification.md` | Verification results for the errata revision |
 | `docs/27-v1.0-readiness.md` | 1.0 readiness assessment |
-| `docs/28-1.0-compatibility-evaluation.md` | 1.0 RC1 compatibility evaluation |
+| `docs/28-1.0-compatibility-evaluation.md` | 1.0 compatibility evaluation |
 | `docs/29-wosp-legal-review-checklist.md` | WOSP legal items that remain unconfirmed |
 | `docs/30-w2in-box-next-stable-plan.md` | W2IN Box next stable candidate work plan (product, not spec) |
 | `docs/31-device-verification-checklist.md` | Representative-facing device checklist (not a result) |
@@ -101,12 +100,13 @@ Use the labels from [`CONVENTIONS.md`](CONVENTIONS.md):
 - Minimum web execution environment: [`07-web-environment.md`](07-web-environment.md).
 - Reference implementation status (informative):
   [`08-reference-implementation-status.md`](08-reference-implementation-status.md).
+- Adoption record: [`09-adoption.md`](09-adoption.md).
 
 At W2IN 1.0:
 
 | Axis | Value |
 | --- | --- |
-| W2IN specification | 1.0 (RC1 candidate) |
+| W2IN specification | 1.0 |
 | Package format `specVersion` | 0.1 (accepts `0.1.x`) |
 | Session protocol `protocolVersion` | 1 |
 | SDK | independent (0.x until its own 1.0) |
@@ -121,7 +121,7 @@ At W2IN 1.0:
 - [x] Redirect notes added in `docs/03`–`06`.
 - [x] `spec/README.md` paths updated.
 - [ ] Remaining references in historical documents updated (optional; redirects work).
-- [ ] Link check after the move.
+- [x] Link check after the move.
 
 ## 7. Open items
 

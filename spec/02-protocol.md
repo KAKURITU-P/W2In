@@ -1,6 +1,6 @@
 # 04. セッション・プロトコル v1
 
-Status: Beta。`schemas/protocol.schema.json` が機械可読版。
+Status: 1.0（protocol v1）。`schemas/protocol.schema.json` が機械可読版。
 数値は `runtime-core/src/main/kotlin/dev/w2in/core/Protocol.kt` が正。
 
 Class: **Normative** for session protocol v1. See `spec/CONVENTIONS.md`.
@@ -430,7 +430,7 @@ v1 では、次の非対称性があり得る。
 
 ### 4.9.7 双方向制限の既存動作への影響
 
-- 今回の 1.0 RC 候補は、Runtime → Web の大容量イベントに新たな 16 KiB 制限を
+- 今回の W2IN 1.0 は、Runtime → Web の大容量イベントに新たな 16 KiB 制限を
   課さない。既存の 256 KiB document 結果や 64 KiB storage 値は変わらない。
 - 新たに明文化するのは「制御メッセージは双方向で 16 KiB 以下」という境界で
   あり、参照実装はこれを実質満たす。

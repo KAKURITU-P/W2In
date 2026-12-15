@@ -1,6 +1,6 @@
 # W2IN Web Execution Environment (minimum contract)
 
-Status: **1.0 RC1 candidate. Normative minimum; not yet adopted.**
+Status: **1.0 (adopted 2026-12-15). Normative minimum.**
 The detailed feature tiers remain post-1.0. See `spec/CONVENTIONS.md`.
 
 W2IN does not require a particular OS, browser engine or WebView. It requires an

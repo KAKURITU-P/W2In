@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## W2IN 1.0 (2026-12-15)
+
+- W2IN 1.0 specification adopted (`spec/09-adoption.md`).
+- Package format remains `0.1`; session protocol remains `1`.
+- WOSP remains a Draft; its adoption is separate.
+- Normative documents are under `spec/`; `docs/03`–`06` are redirects.
+- No new feature is required by 1.0. Post-1.0 proposals remain proposals.
+
 ## Specification errata (unreleased, documentation only)
 
 No package-format, protocol or runtime behaviour change. Published as a new

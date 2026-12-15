@@ -1,7 +1,7 @@
 # W2IN Compatibility and Versioning
 
-Status: **1.0 RC1 candidate. Normative for the 1.x compatibility promise; not
-yet adopted.** See `spec/CONVENTIONS.md`.
+Status: **1.0 (adopted 2026-12-15). Normative for the 1.x compatibility
+promise.** See `spec/CONVENTIONS.md`.
 
 ## 1. Independent version axes
 

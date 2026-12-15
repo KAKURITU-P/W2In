@@ -1,4 +1,4 @@
-# W2IN (Beta) — WingRDP Input Package format
+# W2IN 1.0 — WingRDP Input Package format
 
 **W2IN** is pronounced **W-Twin**. The name stands for **Web WingRDP Input**,
 **WingRDP 2nd Input**, and the **twin-screen** architecture it targets.
@@ -9,9 +9,10 @@ contains HTML/CSS/JS and a manifest; the runtime exposes a small, permissioned
 input API instead of raw RDP or native APIs. HTML, CSS, and JavaScript are the
 primary development technologies. The official SDK is optional.
 
-This repository is the reference implementation and the working draft of the
-specification. It is **Beta**: the specification is provisional and changes
-based on implementation findings.
+This repository is the reference implementation and the specification home.
+W2IN 1.0 was adopted on 2026-12-15 (`spec/09-adoption.md`). The package format
+remains `0.1` and the session protocol remains `1`. WOSP is still a Draft and is
+tracked separately.
 
 ```
 .w2in (ZIP) ──► Runtime Core ──► InputTransport ──► WingRDP Display

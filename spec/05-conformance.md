@@ -1,6 +1,6 @@
 # W2IN Conformance
 
-Status: **1.0 RC1 candidate. Normative for conformance claims; not yet adopted.**
+Status: **1.0 (adopted 2026-12-15). Normative for conformance claims.**
 See `spec/CONVENTIONS.md` for MUST/SHOULD/MAY.
 
 ## 1. No certification
@@ -129,8 +129,8 @@ python tools\run_conformance.py
 .\gradlew.bat :runtime-core:test --console=plain
 ```
 
-The suite is minimal for 1.0 RC. It SHOULD cover every core MUST that can be
-tested without a device. The 1.0 RC1 suite covers manifest/protocol shape and
+The suite is minimal for 1.0. It SHOULD cover every core MUST that can be
+tested without a device. The 1.0 suite covers manifest/protocol shape and
 representative session behavior; the gaps are listed in §6 and
 `docs/28-1.0-compatibility-evaluation.md`. Passing it is not a safety
 certification.

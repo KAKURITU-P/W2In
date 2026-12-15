@@ -7,6 +7,9 @@ and **unverified**. It does not claim that a proposal is shipped.
 Class: **Informative** (maturation ledger; proposals are not normative).
 See `spec/CONVENTIONS.md`.
 
+2026-12-15: W2IN 1.0 was adopted. This ledger keeps the pre-1.0 history and
+the post-1.0 proposals; the adopted normative text is in `spec/01`–`07`.
+
 ## 19.1 Current-state audit
 
 Implemented in this repository:

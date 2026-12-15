@@ -1,6 +1,6 @@
-# 03. W2IN 0.1 仕様（概要）— Beta
+# W2IN 1.0 仕様（概要）
 
-Status: **Provisional**。0.1 は実装から得た知見で改訂する前提の草案である。
+Status: **1.0（2026-12-15 制定）**。
 規範要件は「MUST / SHOULD / MAY」で示す。数値・識別子は
 `runtime-core/.../Protocol.kt` と一致させること。
 
@@ -189,7 +189,7 @@ Input とは独立にユーザーへ通知できる (SHOULD)。通知は次の�
 
 ## 3.9 信頼と更新
 
-中央認証局を前提としない。Beta の参照実装は次を行う。
+中央認証局を前提としない。参照実装は次を行う。
 
 - パッケージ全体の SHA-256 と signer 鍵指紋を承認に束縛する。
 - 初回承認時に署名鍵指紋を TOFU でピン留めする。
@@ -225,9 +225,9 @@ Input とは独立にユーザーへ通知できる (SHOULD)。通知は次の�
 
 ## 3.11 バージョニング
 
-- `specVersion`: パッケージ形式の版。1.0 候補では `0.1`（`0.1.x` 可）。
+- `specVersion`: パッケージ形式の版。W2IN 1.0 では `0.1`（`0.1.x` 可）。
   W2IN 規格の版ではない。
-- `protocolVersion`: セッション層のワイヤ互換。1.0 候補では `1`。
+- `protocolVersion`: セッション層のワイヤ互換。W2IN 1.0 では `1`。
 - 破壊的変更は protocolVersion を上げ、manifest の `protocol.min/max`
   で交渉する。0.x の間は互換保証をしない。1.0 以降の互換性・廃止は
   `spec/06-compatibility.md` に従う。
@@ -245,7 +245,7 @@ Input とは独立にユーザーへ通知できる (SHOULD)。通知は次の�
 **Common APIs, individual permissions, non-destructive rejection,
 transparent trust decisions, and freedom of implementation.**
 
-## 3.14 適合性プロファイル（1.0 RC 候補）
+## 3.14 適合性プロファイル
 
 適合性は範囲を明示して主張する。詳細は `spec/05-conformance.md`。
 
@@ -258,9 +258,9 @@ transparent trust decisions, and freedom of implementation.**
 認定制度は存在しない。「W2IN certified」と表示してはならない。
 テストの合格は安全性の証明ではない。
 
-## 3.15 バージョンモデル（1.0 RC 候補）
+## 3.15 バージョンモデル
 
-| 軸 | 1.0 RC1 候補 |
+| 軸 | W2IN 1.0 |
 | --- | --- |
 | W2IN 規格 | 1.0 |
 | パッケージ形式 `specVersion` | 0.1（`0.1.x` を受理） |
@@ -271,7 +271,7 @@ transparent trust decisions, and freedom of implementation.**
 W2IN 1.0 は、パッケージ形式 0.1・protocol 1 のままでよい。互換性と廃止の
 規則は `spec/06-compatibility.md`。
 
-## 3.16 最小 Web 実行環境（1.0 RC 候補）
+## 3.16 最小 Web 実行環境
 
 独立 Runtime と Input 制作ツールのために、必須の実行環境契約を
 `spec/07-web-environment.md` に定義する。詳細な機能段階・任意機能の

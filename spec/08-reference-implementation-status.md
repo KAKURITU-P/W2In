@@ -1,10 +1,9 @@
 # Reference Implementation Status (informative)
 
 Status: **Informative. Not a conformance claim.**
-Reference: W2IN Box v0.1.0-beta.9 APK, plus the Runtime Core source on the
-RC2 preparation branch where it differs. This records what the reference
-implementation meets, does not meet, or has not verified. It does not make any
-behavior normative.
+Reference: W2IN Box v1.0.0 APK and Runtime Core at W2IN 1.0. This records what
+the reference implementation meets, does not meet, or has not verified. It does
+not make any behavior normative.
 
 ## 1. Classification
 
@@ -37,7 +36,7 @@ Rules:
 | Permission intersection | MET | `SessionTest` | Device revocation evidence is limited |
 | Held-input ledger and release | MET | `InputLedgerTest`, `SessionTest` | Process kill can still lose the final frame |
 | Inbound 16 KiB message limit | MET | `SessionTest.rejectsOversizedAndMalformedMessages` | None |
-| Outbound control-message 16 KiB | MET in RC2 source; UNVERIFIED in beta.9 APK | `outboundControlMessagesStayWithin16KiB` (RC2) | The beta.9 APK does not contain the RC2 source fix |
+| Outbound control-message 16 KiB | MET | `outboundControlMessagesStayWithin16KiB` | Included in v1.0.0; device check pending |
 | Outbound bulk event payload caps | PARTIAL | Code inspection | No explicit outbound size test |
 | Storage 64 KiB value / 256 KiB total | MET | `SessionTest`, `PrefsPackageStorage` | Read-modify-write over 16 KiB is not possible in one message |
 | Document 256 KiB | MET | `MainActivity` read limit | Save over 16 KiB is not possible in one message |
@@ -51,7 +50,7 @@ Rules:
 | Path hardening (NUL, `:`, case, exceptions) | PARTIAL | `WebOriginPolicyTest.resolvesOnlySafeContentPaths` | Pure policy fixed and tested; WebRuntime integration not built/run here |
 | Android Back / management UI | MET | beta.7 evidence | Box-specific, not a W2IN requirement |
 | SDK auto-injection | MET | `WebRuntime` | Box-specific |
-| Minimum web environment | PARTIAL | Android WebView; `conformance/web-environment/` checklist not run | ES2017 baseline added in RC2 |
+| Minimum web environment | PARTIAL | Android WebView; `conformance/web-environment/` checklist not run | ES2017 baseline in 1.0 |
 | Conformance suite | PARTIAL | `conformance/`, `ConformanceVectorsTest` | Minimal, not exhaustive |
 | Final RDP injection | REPORTED | Representative report, 2026-12-15 | Input types, device and host were not recorded; no independent test in this repository |
 | Accessibility audit | UNVERIFIED | `docs/10` §10.2 | Not done |
@@ -61,7 +60,7 @@ Rules:
 
 ## 3. Claim status
 
-At RC1/RC2 preparation:
+At W2IN 1.0 adoption:
 
 - **W2IN Box is not fully conformant.** It has PARTIAL and UNVERIFIED
   areas (path hardening integration, device update flows, WebView storage
@@ -72,7 +71,7 @@ At RC1/RC2 preparation:
 - A third-party Input (Godan) has a developer report of device operation. This
   is an execution instance, not a systematic conformance verification. See
   `docs/33-third-party-execution-reports.md`.
-- The beta.9 APK also predates the RC2 outbound control-message fix.
+- The v1.0.0 APK includes the outbound control-message bounds.
 - A claim such as "W2IN Box implements W2IN 1.0 runtime, protocol 1, with known
   limitations" is acceptable only if the limitations are listed.
 - A claim of full conformance is not acceptable.
@@ -86,7 +85,7 @@ conformance does not adopt the specification.
 | Item | Proposal | Owner |
 | --- | --- | --- |
 | Path hardening PARTIAL | Build the app and run the device path tests | W2IN Box |
-| Outbound control-message check | Included in RC2 source; verify in the next APK | W2IN Box |
+| Outbound control-message check | Included in v1.0.0; verify on a device | W2IN Box |
 | Outbound bulk size test | Add to the runtime suite | W2IN Box |
 | WebView storage deletion | Verify on a device or declare a limitation | W2IN Box |
 | Update device flows | Run the `docs/21` §21.9 list or declare unverified | W2IN Box |

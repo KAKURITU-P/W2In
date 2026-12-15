@@ -1,6 +1,6 @@
 # 05. パッケージ形式 `.w2in`
 
-Status: Beta。機械可読スキーマは `schemas/manifest.schema.json`。
+Status: 1.0。機械可読スキーマは `schemas/manifest.schema.json`。
 
 Class: **Normative** for the `.w2in` package format. See `spec/CONVENTIONS.md`.
 
