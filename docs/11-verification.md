@@ -3,7 +3,12 @@
 > **履歴文書**: これは Beta.2 時点の記録である。現在の製品状態は
 > `docs/21-package-updates.md`、各 Release 本文、および W2IN の最新文書を
 > 参照すること。以下の再現手順のうち、同梱サンプルの assets コピーは
-> v0.1.0-beta.9 で廃止された。
+> v1.0.0-beta.9 で廃止された。
+
+> **2026-12-15 update**: 代表による実機確認で、W2IN Box から RDP セッションへの
+> 最終入力注入が動作することが報告された。入力種別・端末・RDP ホストは
+> 記録されていない。以下の Beta.2 記録は履歴として保持し、他の未検証事項は
+> 変更しない。
 
 Status: 実機検証あり（legacy transport / Display 受信まで）。
 **RDP セッションへの最終注入は未検証**。
@@ -407,5 +412,5 @@ VN の origin で `localStorage` に値を書き、FX の origin で読んだ。
 | 製品向け既定 UI / 開発者モード | 合格（Release APK 起動確認） | §11.5.11 |
 | Release APK の署名・取込・承認・実行・切替 | 合格 | §11.5.7 |
 | Release APK に debug フックが無いこと | 合格 | §11.5.7 |
-| RDP セッションへの最終注入 | **未検証** | §11.7 |
+| RDP セッションへの最終注入 | **代表実機確認済み（2026-12-15、詳細未記録）** | §11.7 + 更新注記 |
 | インストール可能 APK | 合格 | `app/build/outputs/apk/debug/app-debug.apk`, `app-release.apk` |

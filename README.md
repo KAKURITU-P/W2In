@@ -40,7 +40,7 @@ specification, SDK, samples, and historical VN/FX artifacts.
 | Reference packages | `sample`; VN and FX functional ports |
 | APK `W2IN Box` | Built; `app/build/outputs/apk/release/app-release.apk` |
 | Actual input delivery | Verified in unmodified WingRDP Display log on A142 and G8341; see `docs/11-verification.md` |
-| RDP session injection | **Not** end-to-end tested; Display receipt is the Beta evidence |
+| RDP session injection | Representative device confirmation (2026-12-15): works. Input types and device were not recorded |
 | Devices | A142 (Android 16 / API 36) and Sony G8341 (LineageOS 14 / API 34) |
 
 The A142 test device is **not** an LG WING. It reports model `A142`, device
@@ -152,8 +152,9 @@ third-party permissions.
 - Legacy TCP has **no authentication and no acknowledgements**, binds only to
   IPv4 loopback, and permits one client. It is an interoperability adapter,
   not the W2IN standard transport; see `docs/10-limitations.md`.
-- RDP final injection was not verified end-to-end. The verification evidence
-  stops at WingRDP Display's input handler.
+- RDP final input injection was confirmed working by the representative on a
+  device (2026-12-15). Input types, device and host were not recorded. Earlier
+  evidence stopped at WingRDP Display's input handler.
 
 ## Licensing
 

@@ -13,7 +13,7 @@ Class: **Informative** (roadmap). See `spec/CONVENTIONS.md`.
 - [x] WebView サンドボックス + JS SDK
 - [x] サンプル `.w2in` と APK
 - [x] 実機で入力到達と切断時解放を確認
-- [ ] RDP セッションへの最終注入の E2E 確認
+- [x] RDP セッションへの最終注入の E2E 確認（代表実機確認 2026-12-15。入力種別・端末は未記録）
 - [ ] 0.1 仕様のフィードバック反映（CHANGELOG 整備）
 
 ## 9.2 0.2 — VN/FX 参照パッケージ

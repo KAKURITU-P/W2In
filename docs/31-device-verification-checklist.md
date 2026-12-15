@@ -156,11 +156,15 @@ Evidence: package hashes, logs, screenshots.
 
 ## 31.12 K. RDP input path
 
+> 2026-12-15: the representative reported that final RDP input injection works.
+> Input types, device, host and conditions were not recorded. The reproducible
+> test below remains unchecked.
+
 - [ ] WingRDP Display is connected.
 - [ ] Key down/up reaches Display's input handler.
 - [ ] Pointer move/button/wheel reaches Display.
 - [ ] Held input is released on disconnect/stop.
-- [ ] Final RDP injection is tested on a dedicated host (not the development PC).
+- [ ] Reproducible final RDP injection test on a dedicated host (not the development PC).
 
 Evidence: Display log, W2IN log.
 

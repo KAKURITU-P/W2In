@@ -11,6 +11,7 @@ behavior normative.
 | Label | Meaning | Counts as met? |
 | --- | --- | --- |
 | **MET** | Implemented and tested for the stated scope | Yes |
+| **REPORTED** | Confirmed on a device by the representative; details may be incomplete | Yes, for what was reported |
 | **PARTIAL** | Some paths work, some do not | No, only the working paths |
 | **GAP** | A mandatory requirement is not met | No |
 | **UNVERIFIED** | No device or end-to-end evidence | No |
@@ -52,7 +53,7 @@ Rules:
 | SDK auto-injection | MET | `WebRuntime` | Box-specific |
 | Minimum web environment | PARTIAL | Android WebView; `conformance/web-environment/` checklist not run | ES2017 baseline added in RC2 |
 | Conformance suite | PARTIAL | `conformance/`, `ConformanceVectorsTest` | Minimal, not exhaustive |
-| Final RDP injection | UNVERIFIED | `docs/11` §11.7 | Needs a dedicated host |
+| Final RDP injection | REPORTED | Representative report, 2026-12-15 | Input types, device and host were not recorded; no independent test in this repository |
 | Accessibility audit | UNVERIFIED | `docs/10` §10.2 | Not done |
 | Performance measurement | UNVERIFIED | `docs/10` §10.2 | Not done |
 | Third-party Input execution | PARTIAL | `tools inspect` of 6 packages | No execution test |
@@ -64,8 +65,10 @@ At RC1/RC2 preparation:
 
 - **W2IN Box is not fully conformant.** It has PARTIAL and UNVERIFIED
   areas (path hardening integration, device update flows, WebView storage
-  deletion, web environment probe, RDP injection, accessibility, performance,
-  third-party execution, reproducible build).
+  deletion, web environment probe, accessibility, performance, third-party
+  execution, reproducible build). Final RDP input injection was reported
+  working by the representative on 2026-12-15; the input types, device and host
+  were not recorded.
 - The beta.9 APK also predates the RC2 outbound control-message fix.
 - A claim such as "W2IN Box implements W2IN 1.0 runtime, protocol 1, with known
   limitations" is acceptable only if the limitations are listed.
@@ -86,7 +89,7 @@ conformance does not adopt the specification.
 | Update device flows | Run the `docs/21` §21.9 list or declare unverified | W2IN Box |
 | Icon device screenshots | Capture or declare unverified | W2IN Box |
 | Minimum web environment | Run `conformance/web-environment/` on the target engine | W2IN Box / runtimes |
-| Final RDP injection | Use a dedicated test host | W2IN Box / host |
+| Final RDP injection | Recorded as representative-confirmed; add input types, device and host when available | W2IN Box / host |
 | Accessibility / performance | Audit later; do not claim | W2IN Box |
 | Third-party Input execution | Test representative packages | Community |
 | Reproducible build | Document and test | W2IN Box release |

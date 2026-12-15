@@ -32,7 +32,7 @@ Missing or incomplete:
 - language-independent conformance suite.
 - selective WebView data deletion verification.
 - full update/rollback/key-rotation model.
-- RDP end-to-end injection verification.
+- Reproducible RDP end-to-end injection verification (representative confirmation recorded 2026-12-15; input types, device and host not recorded).
 
 ## 19.2 Import, trust and permission UI
 

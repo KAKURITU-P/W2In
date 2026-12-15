@@ -157,7 +157,7 @@ WP-A and WP-C can run in parallel with WP-B preparation. WP-D needs a built APK.
 | Update device flows | Yes or declared | Unverified |
 | Icon screenshots | Yes or declared | Unverified |
 | WebView storage deletion | Yes or declared | Unverified |
-| RDP final injection | Host-dependent | Unverified |
+| RDP final injection | Host-dependent | Representative confirmed working (2026-12-15); details not recorded |
 | Reproducible build record | Yes | Partial; the RC build is not confirmed reproducible |
 | Accessibility / performance | Declared | Unverified |
 

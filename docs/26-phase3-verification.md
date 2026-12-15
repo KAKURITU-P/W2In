@@ -1,5 +1,9 @@
 # 26. Phase 3 Verification (2026-12-15)
 
+> **2026-12-15 update**: the representative reported that final RDP input
+> injection works. Input types, device and host were not recorded. Other items
+> in this record are unchanged.
+
 Status: verification record for the errata branch `docs/0.1-errata-spec-reorg`.
 No device or RDP test was performed in this phase.
 
@@ -17,7 +21,7 @@ Verified:
 Not verified in this phase:
 
 - W2IN Box on a physical device.
-- Final RDP input injection.
+- Final RDP input injection (2026-12-15 update: representative reported works; details not recorded).
 - WebView storage deletion.
 - Real preset updates across a trust change.
 - Every third-party Input.
