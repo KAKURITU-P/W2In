@@ -204,7 +204,14 @@ class ConformanceVectorsTest {
         )
         transport.emitState(TransportState.CONNECTED, "d".repeat(10_000))
 
-        val longRequestId = "r".repeat(300)
+        val maxRequestId = "m".repeat(W2in.MAX_REQUEST_ID_CHARS)
+        val accepted = session.handleWebMessage(
+            """{"v":1,"type":"storage.set","requestId":"$maxRequestId","key":"k","value":"v"}""",
+        )
+        assertTrue(accepted.getBoolean("ok"))
+        assertEquals(maxRequestId, listener.last("storage.ack").getString("requestId"))
+
+        val longRequestId = "r".repeat(W2in.MAX_REQUEST_ID_CHARS + 1)
         val rejected = session.handleWebMessage(
             """{"v":1,"type":"storage.get","requestId":"$longRequestId","key":"k"}""",
         )
@@ -218,8 +225,13 @@ class ConformanceVectorsTest {
         )
         for (message in listener.messages) {
             if (message.getString("type") !in controlTypes) continue
-            val bytes = message.toString().toByteArray(Charsets.UTF_8).size
+            val json = message.toString()
+            val bytes = json.toByteArray(Charsets.UTF_8).size
             assertTrue("${message.getString("type")} is $bytes bytes", bytes <= 16 * 1024)
+            // The reference runtime embeds the JSON in a JavaScript string.
+            val js = "window.W2IN && window.W2IN._native(${JSONObject.quote(json)})"
+                .toByteArray(Charsets.UTF_8).size
+            assertTrue("${message.getString("type")} JS source is $js bytes", js <= 64 * 1024)
         }
         val ready = listener.last("session.ready")
         assertTrue(

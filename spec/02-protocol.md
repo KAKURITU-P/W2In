@@ -178,6 +178,7 @@ W2IN 仕様としては「1 メッセージ = 1 JSON オブジェクト」であ
 
 - 必要権限: `storage.private`。
 - `requestId` はクライアントが採番し、応答と対応付ける（数値または文字列）。
+  文字列は最大 256 文字。超過は `INVALID_ARGUMENT` (`invalid_request_id`)。
 - `key`: `^[A-Za-z0-9._-]{1,64}$`。
 - `value`: UTF-8 で最大 64 KiB。合計 256 KiB を超えると `storage_full`。
 - 応答は `storage.value` / `storage.ack`。失敗時は `storage.ack`
@@ -269,6 +270,10 @@ W2IN 仕様としては「1 メッセージ = 1 JSON オブジェクト」であ
   承認・剥奪状態を区別して返す。
 - `display` は `display.info` が承認され、ホスト config を受信済みの場合のみ。
 - `signatureVerified` は署名の自己整合性のみ。publisher の信頼性ではない。
+- `client.requestedCapabilities` は `client.hello` で自己申告された値の写しで
+  あり、権限でも交渉結果でもない。Runtime は制御メッセージのサイズを保つため、
+  件数・長さを制限して返すことがある (MAY)。パッケージはこれを権限判断に
+  使ってはならない (MUST NOT)。
 
 ## 4.6 エラーと通知
 

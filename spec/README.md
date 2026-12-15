@@ -59,6 +59,7 @@ These explain, verify or record. They do not create requirements by themselves.
 | `docs/27-v1.0-readiness.md` | 1.0 readiness assessment |
 | `docs/28-1.0-compatibility-evaluation.md` | 1.0 RC1 compatibility evaluation |
 | `docs/29-wosp-legal-review-checklist.md` | WOSP legal items that remain unconfirmed |
+| `docs/30-w2in-box-next-stable-plan.md` | W2IN Box next stable candidate work plan (product, not spec) |
 | `README.md`, `docs/CHANGELOG.md` | Project and change history |
 
 ## 3. Implementation-specific notes (not W2IN requirements)

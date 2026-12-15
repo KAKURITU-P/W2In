@@ -102,6 +102,26 @@ A result table template:
 The suite is development tooling, not a certification. A passing result does
 not prove security or device behavior.
 
+## Mapping to the specification
+
+| Vector | Normative source |
+| --- | --- |
+| `manifest-minimal` | `spec/03-package-format.md` §5.3 |
+| `manifest-empty-integrity` | `spec/03-package-format.md` §5.5 |
+| `manifest-icon-*` | `spec/03-package-format.md` §5.3; `spec/01-overview.md` §3.6 |
+| `manifest-version-*` | `spec/03-package-format.md` §5.3; `spec/06-compatibility.md` §1 |
+| `manifest-entry-reserved` | `spec/03-package-format.md` §5.1, §5.3 |
+| `manifest-permission-*` | `spec/04-identity-permissions.md` §6.2, §6.3 |
+| `key-down-*`, `text-empty` | `spec/02-protocol.md` §4.4.2 |
+| `pointer-move-out-of-range` | `spec/02-protocol.md` §4.4.3 |
+| `storage-set-*` | `spec/02-protocol.md` §4.4.5 |
+| `document-*-valid`, `haptic-invalid-effect` | `spec/02-protocol.md` §4.4.6 |
+| `unknown-type` | `spec/02-protocol.md` §4.1, §4.4 |
+| `permission-undeclared`, `permission-denied` | `spec/04-identity-permissions.md` §6.3, §6.7 |
+| `clipboard-valid`, `share-valid`, `pointer-button-valid`, `display-touch-valid` | `spec/02-protocol.md` §4.4 |
+| `outboundControlMessagesStayWithin16KiB` | `spec/02-protocol.md` §4.9.3, §4.13 |
+| max request ID round-trip / rejection | `spec/02-protocol.md` §4.4.5, §4.9.3 |
+
 ## What this suite does not cover
 
 - Device, WebView or OS behavior.

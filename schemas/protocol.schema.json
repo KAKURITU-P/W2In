@@ -61,7 +61,14 @@
       "enum": ["left", "right"]
     },
     "requestId": {
-      "oneOf": [{ "type": "integer" }, { "type": "string" }]
+      "oneOf": [
+        { "type": "integer" },
+        {
+          "type": "string",
+          "maxLength": 256,
+          "$comment": "The runtime rejects a string request ID longer than 256 characters with invalid_request_id."
+        }
+      ]
     },
     "clientHello": {
       "allOf": [{ "$ref": "#/$defs/base" }],
