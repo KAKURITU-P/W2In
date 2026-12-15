@@ -1,0 +1,72 @@
+:root {
+  color-scheme: dark;
+  --bg: #101418;
+  --panel: #1a2027;
+  --line: #34404c;
+  --text: #e6edf3;
+  --muted: #9aa7b4;
+  --pass: #4ade80;
+  --fail: #f87171;
+  --info: #93c5fd;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+header h1 { margin: 0 0 4px; font-size: 20px; }
+.note { margin: 0 0 12px; color: var(--muted); }
+
+section {
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+h2 { margin: 0 0 8px; font-size: 15px; }
+
+button {
+  margin: 0 6px 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #24303b;
+  color: var(--text);
+  font: inherit;
+}
+
+button:active { background: #31414f; }
+button:disabled { opacity: .45; }
+
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#results .result { padding: 2px 0; font-family: ui-monospace, monospace; font-size: 12px; }
+#results .pass { color: var(--pass); }
+#results .fail { color: var(--fail); }
+
+#log {
+  max-height: 220px;
+  overflow: auto;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+
+#log .line { padding: 1px 0; border-bottom: 1px solid #222b34; }
+#log .info { color: var(--info); }
+#log .error { color: var(--fail); }
+#log .storage { color: #fbbf24; }
+#log .document { color: #c084fc; }

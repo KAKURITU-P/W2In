@@ -195,6 +195,7 @@ third-party permissions.
 - `docs/28-1.0-compatibility-evaluation.md` — RC1 compatibility evaluation
 - `docs/29-wosp-legal-review-checklist.md` — WOSP legal items still unconfirmed
 - `docs/30-w2in-box-next-stable-plan.md` — W2IN Box next stable candidate work plan
+- `docs/31-device-verification-checklist.md` — representative-facing device checklist
 - `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
 - `spec/README.md` — normative index and document classes
 - `spec/CONVENTIONS.md` — MUST/SHOULD/MAY and normative/informative conventions

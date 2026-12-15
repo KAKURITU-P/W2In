@@ -9,6 +9,8 @@ conformance/
   README.md
   manifest/cases.json   manifest Schema + ManifestParser cases
   protocol/cases.json   protocol Schema + W2inSession cases
+  web-environment/      manual probe and checklist
+  device-package/       manual device-check Input (not an official Input)
 ```
 
 ## Case format

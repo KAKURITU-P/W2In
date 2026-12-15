@@ -23,7 +23,6 @@ import dev.w2in.core.WebOriginPolicy
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.net.URLDecoder
 
 /**
  * パッケージ HTML を WebView に閉じ込めて実行する。
@@ -272,38 +271,30 @@ class WebRuntime(
                 return blocked("external network is disabled")
             }
 
-            val decoded = try {
-                URLDecoder.decode(url.encodedPath ?: "/", "UTF-8")
-            } catch (_: Exception) {
-                return blocked("bad path")
-            }
-
-            if (decoded == WebOriginPolicy.SDK_PATH) {
-                return response(
+            val dir = packageDirectory ?: return blocked("no package")
+            val relative = when (val decision = WebOriginPolicy.requestPath(url.encodedPath, entryPath)) {
+                is WebOriginPolicy.RequestPath.Sdk -> return response(
                     "application/javascript",
                     sdkScript.toByteArray(Charsets.UTF_8),
                     csp = false,
                 )
+                is WebOriginPolicy.RequestPath.Rejected -> {
+                    onLog("warn", "blocked path: ${decision.reason}")
+                    return notFound()
+                }
+                is WebOriginPolicy.RequestPath.Content -> decision.relative
             }
 
-            val dir = packageDirectory ?: return blocked("no package")
-            val relative = when {
-                decoded == "/" || decoded.isEmpty() -> entryPath
-                else -> decoded.removePrefix("/")
-            }
-            if (relative.isEmpty() ||
-                relative.contains('\\') ||
-                relative.split('/').any { it.isEmpty() || it == ".." || it == "." }
-            ) {
-                return blocked("unsafe path")
-            }
-            // Runtime metadata and legacy metadata locations are never web-visible.
-            if (WebOriginPolicy.isReservedPath(relative)) {
+            val packageRoot = try {
+                dir.canonicalFile
+            } catch (_: Exception) {
                 return notFound()
             }
-
-            val packageRoot = dir.canonicalFile
-            val file = File(packageRoot, relative).canonicalFile
+            val file = try {
+                File(packageRoot, relative).canonicalFile
+            } catch (_: Exception) {
+                return notFound()
+            }
             if (!file.path.startsWith(packageRoot.path + File.separator) || !file.isFile) {
                 return notFound()
             }

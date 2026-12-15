@@ -1,6 +1,8 @@
 package dev.w2in.core
 
+import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 /**
  * Origin and path policy for package content served to a WebView.
@@ -66,12 +68,63 @@ object WebOriginPolicy {
 
     /** Runtime metadata, signature metadata, and the SDK namespace are never package content. */
     fun isReservedPath(relative: String): Boolean {
-        if (relative.startsWith(".w2in/") ||
-            relative.startsWith("META-INF/") ||
-            relative.startsWith("__w2in/")
+        val normalized = relative.lowercase(Locale.ROOT)
+        if (normalized.startsWith(".w2in/") ||
+            normalized.startsWith("meta-inf/") ||
+            normalized.startsWith("__w2in/")
         ) {
             return true
         }
-        return relative in RESERVED_ROOT_FILES
+        return normalized in RESERVED_ROOT_FILES
+    }
+
+    /** A request path after decoding, before filesystem resolution. */
+    sealed interface RequestPath {
+        /** The runtime-served SDK path. */
+        data object Sdk : RequestPath
+
+        /** A package-relative content path. */
+        data class Content(val relative: String) : RequestPath
+
+        /** The request must not be served. */
+        data class Rejected(val reason: String) : RequestPath
+    }
+
+    /**
+     * Decodes and validates one URL path for package content.
+     *
+     * - Exactly one percent-decoding pass.
+     * - `+` stays a literal plus (URLDecoder is form decoding).
+     * - Rejects control characters, backslash and colon.
+     * - Rejects empty, absolute and dot segments.
+     * - Rejects reserved runtime paths, case-insensitively.
+     *
+     * The caller still has to canonicalize the result and confirm that it is
+     * under the package root.
+     */
+    fun requestPath(encodedPath: String?, entryPath: String): RequestPath {
+        val raw = encodedPath ?: "/"
+        val decoded = try {
+            URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8")
+        } catch (_: Exception) {
+            return RequestPath.Rejected("invalid percent encoding")
+        }
+        if (decoded == SDK_PATH) return RequestPath.Sdk
+        if (decoded.any { it.code < 0x20 || it == '\\' || it == ':' }) {
+            return RequestPath.Rejected("unsafe character")
+        }
+        val relative = when {
+            decoded == "/" || decoded.isEmpty() -> entryPath
+            else -> decoded.removePrefix("/")
+        }
+        if (relative.isEmpty() || relative.startsWith("/")) {
+            return RequestPath.Rejected("empty or absolute path")
+        }
+        val segments = relative.split('/')
+        if (segments.any { it.isEmpty() || it == "." || it == ".." }) {
+            return RequestPath.Rejected("unsafe path segment")
+        }
+        if (isReservedPath(relative)) return RequestPath.Rejected("reserved path")
+        return RequestPath.Content(relative)
     }
 }

@@ -47,7 +47,7 @@ Rules:
 | Network isolation | MET | G8341 probe | Every WebView vendor unverified |
 | WebView origin isolation | MET | G8341 evidence | Hash collision risk is negligible but not detected |
 | WebView storage deletion | UNVERIFIED | `WebStorage.deleteOrigin` called | Actual deletion not verified |
-| Path hardening (NUL, `:`, case, exceptions) | GAP | `WebRuntime` inspection | W2IN-AUD-019; needs tests |
+| Path hardening (NUL, `:`, case, exceptions) | PARTIAL | `WebOriginPolicyTest.resolvesOnlySafeContentPaths` | Pure policy fixed and tested; WebRuntime integration not built/run here |
 | Android Back / management UI | MET | beta.7 evidence | Box-specific, not a W2IN requirement |
 | SDK auto-injection | MET | `WebRuntime` | Box-specific |
 | Minimum web environment | PARTIAL | Android WebView; `conformance/web-environment/` checklist not run | ES2017 baseline added in RC2 |
@@ -62,8 +62,10 @@ Rules:
 
 At RC1/RC2 preparation:
 
-- **W2IN Box is not fully conformant.** It has at least one GAP
-  (path hardening) and several UNVERIFIED areas.
+- **W2IN Box is not fully conformant.** It has PARTIAL and UNVERIFIED
+  areas (path hardening integration, device update flows, WebView storage
+  deletion, web environment probe, RDP injection, accessibility, performance,
+  third-party execution, reproducible build).
 - The beta.9 APK also predates the RC2 outbound control-message fix.
 - A claim such as "W2IN Box implements W2IN 1.0 runtime, protocol 1, with known
   limitations" is acceptable only if the limitations are listed.
@@ -77,7 +79,7 @@ conformance does not adopt the specification.
 
 | Item | Proposal | Owner |
 | --- | --- | --- |
-| Path hardening GAP | Fix in a runtime release with tests | W2IN Box |
+| Path hardening PARTIAL | Build the app and run the device path tests | W2IN Box |
 | Outbound control-message check | Included in RC2 source; verify in the next APK | W2IN Box |
 | Outbound bulk size test | Add to the runtime suite | W2IN Box |
 | WebView storage deletion | Verify on a device or declare a limitation | W2IN Box |

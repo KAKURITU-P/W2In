@@ -1,5 +1,6 @@
 package dev.w2in.core
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -61,12 +62,66 @@ class WebOriginPolicyTest {
     @Test
     fun reservesRuntimeMetadataAndSdkPaths() {
         assertTrue(WebOriginPolicy.isReservedPath(".w2in/manifest.json"))
+        assertTrue(WebOriginPolicy.isReservedPath(".W2IN/manifest.json"))
         assertTrue(WebOriginPolicy.isReservedPath("META-INF/publisher.sig"))
+        assertTrue(WebOriginPolicy.isReservedPath("meta-inf/publisher.sig"))
         assertTrue(WebOriginPolicy.isReservedPath("__w2in/sdk.js"))
         assertTrue(WebOriginPolicy.isReservedPath("manifest.json"))
         assertTrue(WebOriginPolicy.isReservedPath("source.txt"))
         assertFalse(WebOriginPolicy.isReservedPath("content/index.html"))
         assertFalse(WebOriginPolicy.isReservedPath("index.html"))
         assertFalse(WebOriginPolicy.isReservedPath("ui/pad.js"))
+    }
+
+    @Test
+    fun resolvesOnlySafeContentPaths() {
+        val entry = "content/index.html"
+        assertEquals(
+            WebOriginPolicy.RequestPath.Content(entry),
+            WebOriginPolicy.requestPath(null, entry),
+        )
+        assertEquals(
+            WebOriginPolicy.RequestPath.Content(entry),
+            WebOriginPolicy.requestPath("/", entry),
+        )
+        assertEquals(
+            WebOriginPolicy.RequestPath.Content("content/a+b.png"),
+            WebOriginPolicy.requestPath("/content/a+b.png", entry),
+        )
+        assertEquals(
+            WebOriginPolicy.RequestPath.Content("content/a b.png"),
+            WebOriginPolicy.requestPath("/content/a%20b.png", entry),
+        )
+        assertEquals(
+            WebOriginPolicy.RequestPath.Content("content/あ.html"),
+            WebOriginPolicy.requestPath("/content/%E3%81%82.html", entry),
+        )
+        assertEquals(
+            WebOriginPolicy.RequestPath.Sdk,
+            WebOriginPolicy.requestPath("/__w2in/sdk.js", entry),
+        )
+        assertEquals(
+            WebOriginPolicy.RequestPath.Sdk,
+            WebOriginPolicy.requestPath("/%5f%5fw2in/sdk.js", entry),
+        )
+        val rejected = listOf(
+            "/content/%00.html",
+            "/content/a%3ab.png",
+            "/content/..%2fsecret",
+            "/content/%2e%2e/secret",
+            "/content//app.js",
+            "/content/a\\b.js",
+            "/META-INF/manifest.json",
+            "/meta-inf/manifest.json",
+            "/.W2IN/manifest.json",
+            "/manifest.json",
+            "/content/%zz",
+        )
+        for (path in rejected) {
+            assertTrue(
+                "expected rejection: $path",
+                WebOriginPolicy.requestPath(path, entry) is WebOriginPolicy.RequestPath.Rejected,
+            )
+        }
     }
 }
