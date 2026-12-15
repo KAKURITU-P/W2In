@@ -63,16 +63,16 @@ part of the normative set.
 
 ## 5. Steps
 
-- [ ] Freeze this plan.
-- [ ] Move `docs/03-spec.md` → `spec/01-overview.md`; leave a redirect.
-- [ ] Move `docs/04-protocol.md` → `spec/02-protocol.md`; leave a redirect.
-- [ ] Move `docs/05-package-format.md` → `spec/03-package-format.md`; leave a redirect.
-- [ ] Move `docs/06-auth-permissions.md` → `spec/04-identity-permissions.md`;
+- [x] Freeze this plan.
+- [x] Move `docs/03-spec.md` → `spec/01-overview.md`; leave a redirect.
+- [x] Move `docs/04-protocol.md` → `spec/02-protocol.md`; leave a redirect.
+- [x] Move `docs/05-package-format.md` → `spec/03-package-format.md`; leave a redirect.
+- [x] Move `docs/06-auth-permissions.md` → `spec/04-identity-permissions.md`;
       leave a redirect.
-- [ ] Update `spec/README.md` paths.
+- [x] Update `spec/README.md` paths.
 - [ ] Update links in `README.md`, `docs/17`, `docs/19`, `docs/20`, `WOSP.md`.
 - [ ] Run the link check.
-- [ ] Confirm no normative text exists in two places.
+- [x] Confirm no normative text exists in two places.
 - [ ] Publish the migration as a documentation revision (no package or protocol
       version change).
 

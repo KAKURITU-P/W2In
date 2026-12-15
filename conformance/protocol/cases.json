@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "comment": "Protocol conformance cases. `valid` is JSON Schema validity. `expect` is the runtime ack for client-direction messages: {\"ok\": true} or {\"ok\": false, \"code\": \"...\", \"detail\": \"...\"}. `declared` and `granted` default to all permissions.",
+  "cases": [
+    {
+      "id": "key-down-valid",
+      "direction": "client",
+      "valid": true,
+      "message": {"v": 1, "type": "key.down", "code": 42},
+      "expect": {"ok": true}
+    },
+    {
+      "id": "key-down-out-of-range",
+      "direction": "client",
+      "valid": false,
+      "message": {"v": 1, "type": "key.down", "code": 128},
+      "expect": {"ok": false, "code": "INVALID_ARGUMENT", "detail": "invalid_scancode"}
+    },
+    {
+      "id": "pointer-move-out-of-range",
+      "direction": "client",
+      "valid": false,
+      "message": {"v": 1, "type": "pointer.move", "dx": 2049, "dy": 0},
+      "expect": {"ok": false, "code": "INVALID_ARGUMENT", "detail": "invalid_delta"}
+    },
+    {
+      "id": "text-empty",
+      "direction": "client",
+      "valid": false,
+      "message": {"v": 1, "type": "text", "text": ""},
+      "expect": {"ok": false, "code": "INVALID_ARGUMENT", "detail": "empty_text"}
+    },
+    {
+      "id": "storage-set-valid",
+      "direction": "client",
+      "valid": true,
+      "message": {"v": 1, "type": "storage.set", "requestId": 1, "key": "preset.main", "value": "{}"},
+      "expect": {"ok": true}
+    },
+    {
+      "id": "storage-set-invalid-key",
+      "direction": "client",
+      "valid": false,
+      "message": {"v": 1, "type": "storage.set", "requestId": 1, "key": "bad key", "value": "{}"},
+      "expect": {"ok": false, "code": "INVALID_ARGUMENT", "detail": "invalid_storage_key"}
+    },
+    {
+      "id": "document-open-valid",
+      "direction": "client",
+      "valid": true,
+      "message": {"v": 1, "type": "document.open", "requestId": 1, "mimeTypes": ["application/json"]},
+      "expect": {"ok": true}
+    },
+    {
+      "id": "document-save-valid",
+      "direction": "client",
+      "valid": true,
+      "message": {"v": 1, "type": "document.save", "requestId": 2, "text": "{}", "suggestedName": "preset.json", "mimeType": "application/json"},
+      "expect": {"ok": true}
+    },
+    {
+      "id": "haptic-invalid-effect",
+      "direction": "client",
+      "valid": false,
+      "message": {"v": 1, "type": "haptic.pulse", "effect": "boom"},
+      "expect": {"ok": false, "code": "INVALID_ARGUMENT", "detail": "invalid_haptic_effect"}
+    },
+    {
+      "id": "unknown-type",
+      "direction": "client",
+      "valid": false,
+      "message": {"v": 1, "type": "does.not.exist"},
+      "expect": {"ok": false, "code": "unknown_message_type"}
+    },
+    {
+      "id": "permission-undeclared",
+      "direction": "client",
+      "valid": true,
+      "declared": [],
+      "granted": [],
+      "message": {"v": 1, "type": "key.down", "code": 30},
+      "expect": {"ok": false, "code": "PERMISSION_NOT_DECLARED"}
+    },
+    {
+      "id": "permission-denied",
+      "direction": "client",
+      "valid": true,
+      "declared": ["input.keyboard"],
+      "granted": [],
+      "message": {"v": 1, "type": "key.down", "code": 30},
+      "expect": {"ok": false, "code": "PERMISSION_DENIED"}
+    },
+    {
+      "id": "clipboard-valid",
+      "direction": "client",
+      "valid": true,
+      "message": {"v": 1, "type": "clipboard.write", "text": "copied"},
+      "expect": {"ok": true}
+    },
+    {
+      "id": "share-valid",
+      "direction": "client",
+      "valid": true,
+      "message": {"v": 1, "type": "share.text", "text": "shared", "subject": "Title"},
+      "expect": {"ok": true}
+    },
+    {
+      "id": "pointer-button-valid",
+      "direction": "client",
+      "valid": true,
+      "message": {"v": 1, "type": "pointer.button", "button": "left", "down": true},
+      "expect": {"ok": true}
+    },
+    {
+      "id": "display-touch-valid",
+      "direction": "client",
+      "valid": true,
+      "message": {"v": 1, "type": "display.touch", "enabled": true},
+      "expect": {"ok": true}
+    }
+  ]
+}

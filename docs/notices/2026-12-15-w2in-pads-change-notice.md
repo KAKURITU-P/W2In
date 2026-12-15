@@ -9,7 +9,8 @@ Subject: W2IN 0.1 errata and 0.2 design proposals
 No `.w2in` package-format change and no wire-protocol change are included in
 this revision. W2In-Pads v1.0.0 packages remain valid; the current W2IN
 `PackageReader` accepted `VN.w2in` and `FX.w2in` (version 1.0.0, signer
-`dev.w2in.pads`) during this verification.
+`dev.w2in.pads`) during this verification. The W2IN 1.0 RC1 candidate keeps
+package format 0.1 and protocol 1.
 
 ## 2. What changed
 

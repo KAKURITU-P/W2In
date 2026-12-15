@@ -7,7 +7,9 @@ Subject: W2IN 0.1 errata and 0.2 design proposals
 ## 1. Summary
 
 No W2IN wire protocol change and no Runtime behavior change are included in
-this revision. SWingRDP does not need to change code for the errata.
+this revision. SWingRDP does not need to change code for the errata or for the
+W2IN 1.0 RC1 candidate. The candidate is a stabilization release: package
+format 0.1 and protocol 1 remain.
 
 ## 2. What changed
 

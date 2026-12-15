@@ -167,10 +167,10 @@ third-party permissions.
 
 - `docs/01-analysis.md` — source analysis of WingRDP / VN / FX / SWingRDP
 - `docs/02-vn-fx-compatibility.md` — interaction compatibility matrix
-- `docs/03-spec.md` — W2IN 0.1 specification overview
-- `docs/04-protocol.md` — web ↔ runtime message protocol
-- `docs/05-package-format.md` — `.w2in` layout, manifest, integrity, signatures
-- `docs/06-auth-permissions.md` — identity, approval and permission model
+- `spec/01-overview.md` — W2IN 1.0 RC1 candidate specification overview (`docs/03-spec.md` is a redirect)
+- `spec/02-protocol.md` — session protocol v1 (`docs/04-protocol.md` is a redirect)
+- `spec/03-package-format.md` — `.w2in` layout, manifest, integrity, signatures (`docs/05-package-format.md` is a redirect)
+- `spec/04-identity-permissions.md` — identity, trust, storage, approval and permission model (`docs/06-auth-permissions.md` is a redirect)
 - `docs/07-threat-model.md` — assets, threats, mitigations, residual risk
 - `docs/08-architecture.md` — reference architecture and reusable core
 - `docs/09-roadmap.md` — next phases (Creator, trust anchors, transports)
@@ -192,7 +192,12 @@ third-party permissions.
 - `docs/25-release-traceability.md` — tag / source / APK / SHA-256 / signature record
 - `docs/26-phase3-verification.md` — verification results for the errata branch
 - `docs/27-v1.0-readiness.md` — assessment of a direct 1.0 RC without 0.2
+- `docs/28-1.0-compatibility-evaluation.md` — RC1 compatibility evaluation
 - `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
 - `spec/README.md` — normative index and document classes
 - `spec/CONVENTIONS.md` — MUST/SHOULD/MAY and normative/informative conventions
-- `spec/MIGRATION.md` — plan for moving normative documents into `spec/`
+- `spec/MIGRATION.md` — migration record for the normative documents
+- `spec/05-conformance.md` — profiles, claims and the no-certification rule
+- `spec/06-compatibility.md` — 1.x guarantees, deprecation and version axes
+- `spec/07-web-environment.md` — minimum web execution environment contract
+- `conformance/` — manifest and protocol conformance vectors

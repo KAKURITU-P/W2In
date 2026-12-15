@@ -3,6 +3,11 @@
 Status: **Proposal for W2IN 0.2. Not normative. Not implemented as new
 requirements in 0.1.**
 
+Update 2026-12-15: the W2IN 1.0 RC1 candidate incorporates the
+identity/trust/storage/update requirements into
+`spec/04-identity-permissions.md` §6.12–6.16. This document remains the
+background rationale and is not itself normative.
+
 This document separates:
 
 1. **0.1 errata** already applied on the errata branch (documentation only).

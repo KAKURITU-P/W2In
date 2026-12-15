@@ -4,9 +4,14 @@ To: W2IN Wiki maintainers
 From: W2IN specification maintenance
 Subject: Corrections after the 2026-12-15 specification audit
 
-The W2IN specification errata branch `docs/0.1-errata-spec-reorg` is prepared
-but not merged. This notice lists the Wiki pages affected. Do not treat the
-branch as approved until the representative confirms it.
+The W2IN specification errata branch `docs/0.1-errata-spec-reorg` and the RC1
+preparation branch `spec/1.0-rc1-prep` are prepared but not merged. This notice
+lists the Wiki pages affected. Do not treat the branches as approved until the
+representative confirms them.
+
+The normative documents moved from `docs/03`–`06` to `spec/01`–`04`. The old
+`docs/` paths remain redirects, so existing Wiki links still resolve; update
+them to `spec/` when convenient.
 
 ## 1. Correct now (factual errors)
 

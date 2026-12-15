@@ -1,36 +1,46 @@
 # WOSP — W2IN Open Specification Policy (Draft)
 
-Status: **Draft for 0.1 Beta**. This document is policy for the W2IN
-specification, not a license for the reference implementation. The
-implementation is licensed under Apache-2.0 (see `LICENSE`).
+Status: **Draft.** This is the W2IN 1.0 RC1 candidate text. It is not adopted.
+This document is policy for the W2IN specification, not a license for the
+reference implementation. The implementation is licensed under Apache-2.0
+(see `LICENSE`).
 
-Improvement proposals are tracked in `docs/24-wosp-improvement-proposal.md`.
-They are not adopted until explicitly approved; this document remains a Draft.
+Legal note: this is not legal advice. Items marked
+**[LEGAL REVIEW REQUIRED]** are unconfirmed and must not be treated as settled.
 
 ## 1. Purpose
 
-WOSP states, in plain terms, what anyone may do with the W2IN
-specification and schemas. It is intended to guarantee that W2IN remains
-implementable by anyone, on any OS, without permission from, payment to, or
-runtime dependency on the original authors.
+WOSP states, in plain terms, what anyone may do with the W2IN specification
+and schemas. It is intended to keep W2IN implementable by anyone, on any OS,
+without permission from, payment to, or runtime dependency on the original
+authors, subject to the Apache-2.0 terms and to patents held by third parties.
 
-The specification is published under the terms of the Apache License 2.0
-as a written work, and this policy adds **no restrictions beyond
-Apache-2.0**. Where this document and Apache-2.0 differ, Apache-2.0 governs.
+The specification is published under the terms of the Apache License 2.0 as a
+written work, and this policy adds **no restrictions beyond Apache-2.0**.
+Where this document and Apache-2.0 differ, Apache-2.0 governs.
 
 ## 2. Scope
 
-WOSP applies to:
+WOSP applies to the normative specification artifacts:
 
-- the W2IN specification documents under `docs/` (protocol, package format,
-  permission model, conformance requirements),
+- the normative specification text under `spec/` (overview, protocol,
+  package format, identity/permissions, conformance, compatibility, web
+  execution environment),
 - the JSON Schemas under `schemas/`,
-- the public API surface described by `sdk/w2in-sdk.d.ts`,
-- the sample package format definitions.
+- the protocol definitions and the public API surface described by
+  `sdk/w2in-sdk.d.ts`,
+- conformance test vectors published as part of the specification.
 
-WOSP does **not** apply to the reference implementation's source code,
-which is separately licensed under Apache-2.0, nor to third-party
-packages, which are licensed by their own authors.
+WOSP does **not** apply to:
+
+- the reference implementation source code (Apache-2.0),
+- the official SDK implementation (Apache-2.0),
+- sample or reference `.w2in` packages (their own licenses),
+- the Wiki, release notes, diagrams and other explanatory material,
+- third-party packages, runtimes or SDKs (their own licenses).
+
+Apache-2.0 governs all copyright permissions. WOSP states policy; it does not
+replace or modify `LICENSE`.
 
 ## 3. Rights granted to implementers
 
@@ -39,76 +49,140 @@ registration:
 
 1. **Use** the specification to build input pads, runtimes, SDKs, tools,
    validators and documentation.
-2. **Implement** W2IN in whole or in part, including partial/legacy
-   adapters, as long as the implemented subset is described honestly.
-3. **Distribute** implementations, modified specifications, and
-   derivative works, in source or binary form.
-4. **Use commercially**, including paid products, paid support, paid
-   packages, and closed-source implementations.
+2. **Implement** W2IN in whole or in part, including partial/legacy adapters,
+   as long as the implemented subset is described honestly.
+3. **Distribute** implementations, modified specifications and derivative
+   works, in source or binary form.
+4. **Use commercially**, including paid products, paid support, paid packages
+   and closed-source implementations.
 5. **Choose any license** for their own packages, runtimes, SDKs and
    distributions, including proprietary licenses.
-6. **Independently develop** alternative runtimes, package stores,
-   signing authorities, SDKs, test suites and conformance tools.
+6. **Independently develop** alternative runtimes, package stores, signing
+   authorities, SDKs, test suites and conformance tools.
 7. **Run on any OS and platform**, including Android, other mobile OSes,
-   desktop OSes, embedded systems and browsers, without a mandatory
-   official runtime.
+   desktop OSes, embedded systems and browsers, without a mandatory official
+   runtime.
+
+These rights apply to each implementer's own work. Material copied from this
+repository remains subject to Apache-2.0, including its notice and attribution
+requirements.
 
 ## 4. No mandatory official implementation
 
-There is no requirement to use the reference runtime (`W2IN Box`),
-its packaging tools, its keys, its store, or any service operated by the
-W2IN authors. Compatibility is defined by the specification, not by a
-particular binary.
+There is no requirement to use the reference runtime (`W2IN Box`), its
+packaging tools, its keys, its store or any service operated by the W2IN
+authors. Compatibility is defined by the specification, not by a particular
+binary.
 
-## 5. Package authors' rights
+## 5. Package authors' rights and unsigned packages
 
 Authors of `.w2in` packages choose their own license and may distribute
 packages free of charge or for payment, through any channel. The package
-manifest carries self-asserted identity; W2IN does not require packages to
-be signed, and a runtime must not treat "unsigned" as "trusted" or
-"untrusted" by itself. Runtimes may define their own trust policies within
-the permission model.
+manifest carries self-asserted identity.
 
-## 6. Compatibility claims
+W2IN does not require packages to be signed. A runtime:
 
-An implementation may state that it "implements W2IN 0.1" or is
-"W2IN-compatible" only if its actual behaviour matches the normative
-requirements of the specification for the subset it claims. Claims must
-be scoped honestly, for example:
+- MUST NOT treat a signature as proof of safety or as a substitute for user
+  approval,
+- MUST NOT grant permissions based on signature status alone,
+- MAY require additional explicit approval for unsigned or unverified
+  packages, and MUST state that policy in its consent UI.
 
-- "implements W2IN 0.1 protocol version 1, keyboard and pointer only"
-- "supports W2IN packages but not `input.display-touch`"
+A runtime may define its own trust policy within the permission model.
 
-No certification, trademark license, or royalty is required for accurate
-compatibility statements. The names "WingRDP" and "W2IN" may be used
-nominatively to describe interoperability; they may not be used to imply
-endorsement by the WingRDP or W2IN authors.
+## 6. Compatibility claims and names
+
+There is no W2IN certification program. An implementation may state that it
+"implements W2IN \<spec version\> protocol \<protocol version\>" only for the
+capabilities it actually implements, and should list unsupported capabilities.
+"W2IN-compatible" without a version and scope is discouraged.
+
+No trademark license is granted. Apache-2.0 does not grant trademark rights.
+Nominative use of the name "W2IN" to describe interoperability is allowed to
+the extent permitted by law. Do not use the name or any logo to imply
+endorsement by the W2IN contributors.
+
+**[LEGAL REVIEW REQUIRED]** The trademark status of "W2IN" and the exact
+permission needed for compatibility statements.
 
 ## 7. Contributions
 
-Contributions to the specification are accepted under Apache-2.0
-(Section 5 of the License). Contributors must have the right to submit
-their contribution. There is no CLA and no copyright assignment.
+Contributions are accepted through the project's public repository. Unless
+explicitly stated otherwise, a contribution is submitted under Apache-2.0
+(Section 5). There is no CLA and no copyright assignment. Contributors must
+have the right to submit the work. A sign-off is optional unless the
+contribution process says otherwise. Contributions are public.
 
-## 8. Change process (Beta)
+## 8. Change process and versioning
 
-During 0.1 Beta the specification may change in incompatible ways. Changes
-are recorded in `docs/CHANGELOG.md` (or release notes) and the protocol
-version is bumped for breaking wire changes. Stable compatibility begins
-only when a 1.0 specification is published.
+### 8.1 Change classes
+
+| Class | Example | Version effect |
+| --- | --- | --- |
+| Errata | Typo, broken link, wrong implementation status | Specification revision; `specVersion` unchanged |
+| Clarification | Explicit wording without changing meaning | Specification revision |
+| Backward-compatible addition | New optional message or capability | Specification minor; protocol rules as defined |
+| Breaking change | Change an existing meaning or requirement | Specification major and/or protocol major |
+| Policy change | WOSP, governance | WOSP version |
+
+### 8.2 Process
+
+1. Propose publicly with the problem, evidence, compatibility impact and
+   proposed text.
+2. Editorial errata may be applied by maintainers.
+3. Substantive changes get a public review period (at least 14 days unless an
+   emergency security fix).
+4. Maintainers decide and record the decision in `docs/CHANGELOG.md` or the
+   specification revision history.
+5. Breaking changes need a migration note and a protocol or specification
+   version bump.
+6. Published releases and specification revisions are immutable; corrections
+   are published as a new revision.
+
+### 8.3 Versioning
+
+Versions are independent: W2IN specification, package `specVersion`,
+`protocolVersion`, extension, SDK, runtime, product and WOSP.
+
+- `specVersion` identifies the package format, not the W2IN specification.
+- W2IN 1.0 may use package format 0.1 and protocol 1.
+- WOSP has its own version. This document is Draft until adopted.
 
 ## 9. Patent policy
 
-The Apache-2.0 patent grant applies to the specification text and to the
-reference implementation as distributed. A separate, explicit patent
-policy for the specification (for example defensive termination terms for
-implementers) is **deferred** and will be published before 1.0. Until
-then, no additional patent terms are imposed by WOSP.
+The only patent license granted by the W2IN project is the one in
+Apache-2.0, Section 3, for contributions to the specification and the reference
+implementation. The project makes no additional patent covenant or
+non-assertion promise at this time. Implementers are responsible for their own
+patent analysis. A separate patent policy may be considered before 1.0, but
+none is promised here.
+
+W2IN does not guarantee that an implementation is free of third-party patent
+claims.
+
+**[LEGAL REVIEW REQUIRED]** Whether the project can make an RF or
+non-assertion declaration, and who has authority to do so.
 
 ## 10. No additional restrictions
 
-WOSP imposes no field-of-use restriction, no acceptance of additional
-terms, no mandatory attribution beyond Apache-2.0, no reporting
-obligation, and no restriction on forking the specification. Anyone may
-publish a competing specification or a modified W2IN; they may not call it
-"W2IN 0.1" if it is not compatible.
+WOSP imposes no field-of-use restriction, no acceptance of additional terms,
+no mandatory attribution beyond Apache-2.0, no reporting obligation and no
+restriction on forking the specification. Anyone may publish a competing
+specification or a modified W2IN; they may not call it "W2IN 0.1" if it is not
+compatible.
+
+This section states policy, not an additional license condition. Apache-2.0
+governs the copyright license. Compatibility and naming statements are
+separate from the copyright license.
+
+## 11. Legal review status
+
+| Topic | Status | Note |
+| --- | --- | --- |
+| Apache-2.0 patent grant scope | Unconfirmed | How far §3 reaches a specification document |
+| Additional patent covenant | Not made | Only Apache-2.0 §3 |
+| Trademark / name use | Unconfirmed | W2IN name and compatibility statements |
+| Contribution sign-off (DCO) | Optional | No CLA is intended |
+| Forks and competing specifications | Policy stated | Legal details unconfirmed |
+
+These items are not settled by this Draft. They require separate review.

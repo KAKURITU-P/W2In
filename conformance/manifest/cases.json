@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "comment": "Manifest conformance cases. `valid` is JSON Schema validity. `runtimeValid` is what ManifestParser does; it defaults to `valid`. A difference is a recorded known gap, not a failure of the suite.",
+  "cases": [
+    {
+      "id": "manifest-minimal",
+      "valid": true,
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "1.0.0", "entry": "content/index.html", "protocol": {"min": 1, "max": 1}}
+    },
+    {
+      "id": "manifest-empty-integrity",
+      "valid": false,
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "1.0.0", "entry": "content/index.html", "protocol": {"min": 1, "max": 1}, "integrity": {"algorithm": "sha256", "files": {}}}
+    },
+    {
+      "id": "manifest-icon-absolute",
+      "valid": false,
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "1.0.0", "entry": "content/index.html", "protocol": {"min": 1, "max": 1}, "icon": "/abs/icon.png"}
+    },
+    {
+      "id": "manifest-icon-space",
+      "valid": true,
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "1.0.0", "entry": "content/index.html", "protocol": {"min": 1, "max": 1}, "icon": "assets/my icon.png"}
+    },
+    {
+      "id": "manifest-version-prerelease-build",
+      "valid": true,
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "1.0.0-rc.1+build.5", "entry": "content/index.html", "protocol": {"min": 1, "max": 1}}
+    },
+    {
+      "id": "manifest-version-leading-zero",
+      "valid": false,
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "01.0.0", "entry": "content/index.html", "protocol": {"min": 1, "max": 1}}
+    },
+    {
+      "id": "manifest-entry-reserved",
+      "valid": false,
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "1.0.0", "entry": "META-INF/index.html", "protocol": {"min": 1, "max": 1}}
+    },
+    {
+      "id": "manifest-permission-duplicate",
+      "valid": true,
+      "runtimeValid": false,
+      "note": "JSON Schema cannot express uniqueness across required/optional; ManifestParser rejects it.",
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "1.0.0", "entry": "content/index.html", "protocol": {"min": 1, "max": 1}, "permissions": {"required": ["input.keyboard"], "optional": ["input.keyboard"]}}
+    },
+    {
+      "id": "manifest-permission-total",
+      "valid": true,
+      "runtimeValid": false,
+      "note": "Each array has 9 entries, but the runtime rejects the 17-entry total and the duplicate.",
+      "manifest": {"specVersion": "0.1", "id": "dev.w2in.conformance", "name": "Conformance Input", "version": "1.0.0", "entry": "content/index.html", "protocol": {"min": 1, "max": 1}, "permissions": {"required": ["input.keyboard", "input.pointer", "input.scroll", "input.text", "storage.private", "display.info", "storage.document", "feedback.haptic"], "optional": ["clipboard.write", "system.share", "input.display-touch", "session.disconnect", "input.keyboard", "input.pointer", "input.scroll", "input.text", "storage.private"]}}
+    }
+  ]
+}

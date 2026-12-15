@@ -5,6 +5,10 @@ adopt WOSP, does not change its legal effect, and does not add patent
 guarantees. Apache-2.0 remains the license. Legal review is required for the
 patent and trademark questions.
 
+Update 2026-12-15: `WOSP.md` now contains the W2IN 1.0 RC1 candidate text, still
+marked Draft. This document is the detailed rationale; `WOSP.md` is the single
+policy text.
+
 Full review: `W2IN-AUDIT-2026-12-15/02-wosp-review.md` (local audit material).
 
 ## 24.1 Position
