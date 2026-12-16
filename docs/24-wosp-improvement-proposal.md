@@ -183,3 +183,9 @@ process, versioning) are now in `WOSP.md`. The patent text remains
 "Apache-2.0 only". Legal items may remain unconfirmed if they are recorded and
 not represented as settled. Adoption is a separate maintainer decision after
 review.
+
+For the first adoption, `WOSP.md` §12.1 allows a transitional path (draft,
+audit, explicit maintainer approval, published reasons and decision record)
+without requiring a completed 14-day review. It does not shorten any review
+already announced. Later revisions return to the 14-day rule. The transition
+is not reusable.

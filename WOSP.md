@@ -170,7 +170,8 @@ Listing a contributor does not mean:
 1. Propose publicly with the problem, evidence, compatibility impact and
    proposed text.
 2. Editorial errata may be applied by maintainers.
-3. Substantive changes have a public review period of **at least 14 days**.
+3. Except for the first adoption in §12.1, substantive changes have a public
+   review period of at least 14 days.
 4. If the draft is substantively changed during review, a new period of
    **at least 14 days** starts.
 5. Maintainers make the final decision. The reasons and the decision are
@@ -338,9 +339,39 @@ These items are not settled by this Draft. They are recorded so that WOSP can
 be adopted as an operating policy **without** representing them as resolved.
 See `docs/29-wosp-legal-review-checklist.md`.
 
-## 12. Adoption conditions
+## 12. Adoption
 
-WOSP may be adopted when:
+### 12.1 First adoption (transitional)
+
+The first adoption moves WOSP from Draft to an operating policy. It requires:
+
+- publication of the draft,
+- an audit of the content,
+- explicit approval by the maintainers,
+- publication of the reasons and a decision record.
+
+A completed 14-day public review is not mandatory for the first adoption
+only. This does not cancel or shorten a review already announced. If a review
+was announced, comments remain open until its announced end date unless the
+maintainers publish a reasoned change.
+
+This transition is itself a substantive change to the review procedure. It is
+limited to the first adoption and does not create a precedent.
+
+### 12.2 Later revisions
+
+After adoption, a substantive change requires at least 14 days of public
+review. A substantive draft change restarts the period. The emergency rules in
+§8.2.3 remain.
+
+### 12.3 No reuse of the transition
+
+The first-adoption transition must not be used for a later revision, including
+a revision described as a "new first adoption" or a "reset".
+
+### 12.4 Adoption conditions
+
+For the first adoption:
 
 1. The scope in §2 is approved.
 2. The package/signature policy in §5 is approved.
@@ -353,12 +384,15 @@ WOSP may be adopted when:
 7. The legal status table in §11 is recorded; items may remain unconfirmed if
    they are not represented as settled.
 8. WOSP has a version identifier.
-9. A public review period has completed, with the start/end times, target
-   commit, document version and diff URL recorded.
-10. A decision record (§8.2.4) is published.
-11. Any emergency change since the previous review has a completed
-    post-change review, or a documented deferral for responsible disclosure.
+9. The §12.1 record is complete: draft, audit, maintainer approval, reasons and
+   decision record.
+10. The decision record (§8.2.4) is published.
+11. Any emergency change made during preparation has a completed post-change
+    review, or a documented deferral for responsible disclosure.
 12. The maintainers approve the policy.
+
+For a later revision, condition 9 is replaced by a completed public review with
+start/end times, target commit, document version and diff URL recorded.
 
 A separate patent policy, a CLA, a certification program or an official
 runtime is not required. Deleting the word "Draft" is not adoption.
