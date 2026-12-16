@@ -25,6 +25,10 @@ The specification is distributed under the Apache License 2.0 as a written
 work. WOSP adds **no restrictions beyond Apache-2.0**. Where this document and
 Apache-2.0 differ, Apache-2.0 governs.
 
+Adopting or revising WOSP does not additionally restrict rights already granted
+under Apache-2.0. It does not change Apache-2.0's conditions or termination
+provisions.
+
 ## 2. Scope
 
 WOSP applies to the normative specification artifacts:
@@ -109,16 +113,18 @@ There is no W2IN certification program. An implementation may state that it
 capabilities it actually implements, and should list unsupported capabilities.
 "W2IN-compatible" without a version and scope is discouraged.
 
-No trademark license is granted. Apache-2.0 does not grant trademark rights.
-Nominative use of the name "W2IN" to describe interoperability is allowed to
-the extent permitted by law. Do not use the name or any logo to imply
-endorsement by the W2IN contributors.
+This document does not grant trademark rights, and Apache-2.0 §6 does not
+grant trademark rights either. Accurate, nominative statements that an
+implementation interoperates with W2IN are not restricted by WOSP. Do not use
+the name or any logo in a way that implies endorsement or official status.
+Whether "W2IN" is a registered trademark, and what permission is needed beyond
+nominative use, is unconfirmed.
 
 This section is about accurate description and names. It is not an additional
 condition of the Apache-2.0 copyright license.
 
-**[LEGAL REVIEW REQUIRED]** The trademark status of "W2IN" and the exact
-permission needed for compatibility statements.
+**[LEGAL REVIEW REQUIRED]** The trademark status of "W2IN", registration, and
+the authority to grant any permission.
 
 ## 7. Contributions and contributors
 
@@ -164,19 +170,108 @@ Listing a contributor does not mean:
 1. Propose publicly with the problem, evidence, compatibility impact and
    proposed text.
 2. Editorial errata may be applied by maintainers.
-3. Substantive changes have a public review period of **14 days** by default.
-4. If the draft is substantively changed during review, a new **14-day**
-   review period starts by default.
+3. Substantive changes have a public review period of **at least 14 days**.
+4. If the draft is substantively changed during review, a new period of
+   **at least 14 days** starts.
 5. Maintainers make the final decision. The reasons and the decision are
-   published and recorded in `docs/CHANGELOG.md` or the specification revision
-   history.
+   published and recorded (see §8.2.4).
 6. Breaking changes need a migration note and a protocol or specification
    version change.
 7. Published specifications and releases are not rewritten. Corrections are
    published as a new revision.
 
-Emergency security changes may be applied immediately, followed by a
-post-change review. A CVE number is not required.
+#### 8.2.1 Substantive and minor changes
+
+A change is **substantive** if it changes:
+
+- a MUST/SHOULD/MAY requirement,
+- the scope,
+- rights or permissions,
+- the patent statement,
+- adoption conditions,
+- compatibility,
+- anything that could change an implementer's decision.
+
+Minor changes include typographical fixes, formatting, broken links, and
+clarifications that do not change meaning.
+
+If there is a reasonable doubt about the classification, treat the change as
+substantive and restart the review period. Maintainers record the
+classification and the reason.
+
+#### 8.2.2 Review record
+
+The review announcement records:
+
+- start date/time (UTC),
+- end date/time (UTC),
+- target commit,
+- document version,
+- diff URL.
+
+The review period is at least 14 days. An extension records the reason and the
+new end time. There is no fixed limit on the number of extensions.
+
+A substantive change requires a new record with a new start, end and target
+commit.
+
+If no comments are received, that is **not** approval or consensus.
+Maintainers still check the adoption conditions and record their reasons for
+the decision.
+
+#### 8.2.3 Emergency security changes
+
+The emergency exception is limited to changes needed for security. It must not
+be used for ordinary feature work, schedule pressure or development
+convenience. The maintainer records why the change was treated as an
+emergency. A CVE number is not required.
+
+After an emergency change:
+
+- a post-change review starts within **7 days** by default,
+- the comment period is at least **14 days**,
+- the change, reason, diff, impact and target commit are published,
+- if a serious problem is found, the normal change process applies,
+- the decision and reasons are recorded.
+
+If public disclosure would interfere with responsible vulnerability
+disclosure, the maintainer may defer publication and the post-change review
+for the necessary scope and records the reason. The review is held as soon as
+the disclosure allows.
+
+#### 8.2.4 Decision record
+
+A decision record contains:
+
+- the decision,
+- date/time (UTC),
+- the document version,
+- the target commit,
+- comments received,
+- reasons for accepting or rejecting each point,
+- unresolved items,
+- legal items still unconfirmed,
+- the next action.
+
+The record is published with the decision. A template is in §8.2.5.
+
+#### 8.2.5 Decision record template
+
+```markdown
+## WOSP decision record
+
+- Decision:
+- Date/time (UTC):
+- WOSP version:
+- Target commit:
+- Review start/end (UTC):
+- Comments received:
+- Accepted points and reasons:
+- Rejected points and reasons:
+- Unresolved items:
+- Legal items still unconfirmed:
+- Next action:
+```
 
 ### 8.3 Versioning
 
@@ -198,16 +293,19 @@ imply a specification version. WOSP has its own version
 
 ## 9. Patent policy
 
-The only patent license granted by the W2IN project is the one in
-Apache-2.0, Section 3, for contributions to the specification and the reference
-implementation. The project makes no additional patent license, covenant or
-non-assertion promise.
+Under Apache-2.0, Section 3, each Contributor grants a patent license for its
+contributions. This is a grant by each Contributor, not a comprehensive patent
+license from the W2IN project for every W2IN implementation.
+
+The W2IN project makes no additional patent license, covenant, non-assertion
+promise or non-infringement guarantee beyond Apache-2.0. It does not make an RF
+declaration.
 
 W2IN does not guarantee that an implementation is free of third-party patent
 claims. Implementers are responsible for their own patent analysis.
 
-**[LEGAL REVIEW REQUIRED]** Whether the project can make an RF or
-non-assertion declaration, and who has authority to do so.
+**[LEGAL REVIEW REQUIRED]** The scope of Apache-2.0 §3 for specification
+documents, and whether anyone has authority to make an additional declaration.
 
 ## 10. No additional restrictions
 
@@ -224,10 +322,11 @@ condition of the Apache-2.0 copyright license.
 | Topic | Status | Note |
 | --- | --- | --- |
 | Apache-2.0 patent grant scope | Unconfirmed | How far §3 reaches a specification document |
-| Additional patent covenant | Not made | Only Apache-2.0 §3 |
-| Trademark / name use | Unconfirmed | W2IN name and compatibility statements |
+| Additional patent covenant | Not made | Only Apache-2.0 §3, from each Contributor |
+| Trademark / name use | Unconfirmed | W2IN name; registration and authority unconfirmed |
 | Contribution sign-off (DCO) | Optional | No CLA |
 | Forks and competing specifications | Policy stated | Legal details unconfirmed |
+| WOSP own license notice | Unconfirmed | Repository Apache-2.0 may apply; standalone reuse unclear |
 
 These items are not settled by this Draft. They are recorded so that WOSP can
 be adopted as an operating policy **without** representing them as resolved.
@@ -248,8 +347,12 @@ WOSP may be adopted when:
 7. The legal status table in §11 is recorded; items may remain unconfirmed if
    they are not represented as settled.
 8. WOSP has a version identifier.
-9. A public review period has completed.
-10. The maintainers approve the policy.
+9. A public review period has completed, with the start/end times, target
+   commit, document version and diff URL recorded.
+10. A decision record (§8.2.4) is published.
+11. Any emergency change since the previous review has a completed
+    post-change review, or a documented deferral for responsible disclosure.
+12. The maintainers approve the policy.
 
 A separate patent policy, a CLA, a certification program or an official
 runtime is not required. Deleting the word "Draft" is not adoption.
