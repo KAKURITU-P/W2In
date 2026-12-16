@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,6 +23,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -326,6 +328,12 @@ class MainActivity : Activity() {
     private var developerMode = false
     private var uiLanguage = "en"
 
+    private val backPolicy = BackPressPolicy()
+    private var backHint: Toast? = null
+    private var backMode = BackMode.SINGLE
+    private var fullscreenInput = true
+    private var gestureProtection = false
+
     /**
      * Binds one WebView runtime to one session generation. A bridge call from an
      * old page is dropped even if the old JavaScript interface is still reachable.
@@ -351,7 +359,11 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         uiLanguage = resolveUiLanguage()
         developerMode = prefs.getBoolean("developer_mode", false)
+        fullscreenInput = prefs.getBoolean("input_fullscreen", true)
+        backMode = BackMode.fromPref(prefs.getString("back_mode", null))
+        gestureProtection = prefs.getBoolean("gesture_protection", false)
         buildUi()
+        window.decorView.post { applyDisplayMode() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -397,6 +409,7 @@ class MainActivity : Activity() {
         webView.onResume()
         session?.setForeground(!managementVisible)
         updateStatus()
+        window.decorView.post { applyDisplayMode() }
     }
 
     override fun onPause() {
@@ -456,19 +469,109 @@ class MainActivity : Activity() {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
             session?.releaseAll("window lost focus")
+        } else {
+            applyDisplayMode()
         }
     }
 
     private fun handleBack() {
-        // If the IME is visible, Android gives it the Back event first. Only
-        // events that reach the Activity are used for Box navigation.
-        appendLog("info", "back: screen=$boxScreen management=$managementVisible")
-        when (boxScreen) {
-            BoxScreen.INPUT -> showManagement(BoxScreen.MANAGEMENT)
-            BoxScreen.MANAGEMENT -> showInput()
-            BoxScreen.INPUT_ADMIN, BoxScreen.SETTINGS -> showManagement(BoxScreen.MANAGEMENT)
-            BoxScreen.DEVELOPER -> showManagement(BoxScreen.SETTINGS)
+        // The IME and native dialogs get Back first. Only events that reach the
+        // Activity are used for Box navigation.
+        appendLog(
+            "info",
+            "back: screen=$boxScreen management=$managementVisible mode=${backMode.prefValue}",
+        )
+        if (boxScreen != BoxScreen.INPUT) {
+            backPolicy.reset()
+            when (boxScreen) {
+                BoxScreen.MANAGEMENT -> showInput()
+                BoxScreen.INPUT_ADMIN, BoxScreen.SETTINGS -> showManagement(BoxScreen.MANAGEMENT)
+                BoxScreen.DEVELOPER -> showManagement(BoxScreen.SETTINGS)
+                BoxScreen.INPUT -> Unit
+            }
+            return
         }
+        if (trustedDialogDepth > 0) return
+        if (isImeVisible()) {
+            hideIme()
+            return
+        }
+        when (backPolicy.onBack(backMode, SystemClock.uptimeMillis())) {
+            BackAction.OPEN_MENU -> showManagement(BoxScreen.MANAGEMENT)
+            BackAction.SHOW_HINT -> {
+                backHint?.cancel()
+                backHint = Toast.makeText(this, t("back_again_hint"), Toast.LENGTH_SHORT)
+                    .also { it.show() }
+            }
+        }
+    }
+
+    /**
+     * Applies the Input display mode. Immersive full screen is the default for
+     * the Input screen only; management, settings and trusted dialogs keep the
+     * normal system bars.
+     */
+    private fun applyDisplayMode() {
+        if (!::webView.isInitialized) return
+        val showBars = managementVisible ||
+            trustedDialogDepth > 0 ||
+            !fullscreenInput ||
+            isImeVisible()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val controller = window.insetsController ?: return
+            val insets = window.decorView.rootWindowInsets
+            val barsVisible = insets?.isVisible(WindowInsets.Type.systemBars()) ?: true
+            if (showBars && !barsVisible) {
+                controller.show(WindowInsets.Type.systemBars())
+            } else if (!showBars && barsVisible) {
+                controller.hide(WindowInsets.Type.systemBars())
+            }
+            controller.systemBarsBehavior = if (showBars) {
+                WindowInsetsController.BEHAVIOR_DEFAULT
+            } else {
+                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (showBars) {
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            } else {
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            }
+        }
+        updateGestureExclusion(immersive = !showBars)
+    }
+
+    /**
+     * Excludes narrow left/right edge bands while an Input is running and the
+     * user enabled protection. The bottom band is kept free for Home.
+     * API 29+; in sticky immersive mode the system's 200dp limit is lifted.
+     */
+    private fun updateGestureExclusion(
+        immersive: Boolean = !managementVisible && fullscreenInput,
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !::webView.isInitialized) return
+        val active = gestureProtection &&
+            boxScreen == BoxScreen.INPUT &&
+            !managementVisible &&
+            trustedDialogDepth == 0 &&
+            session != null
+        val rects = if (active) {
+            GestureExclusion.rects(
+                webView.width,
+                webView.height,
+                resources.displayMetrics.density,
+                immersive = immersive,
+            ).map { Rect(it.left, it.top, it.right, it.bottom) }
+        } else {
+            emptyList()
+        }
+        webView.systemGestureExclusionRects = rects
     }
 
     private fun isImeVisible(): Boolean {
@@ -494,6 +597,7 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         window.decorView.post {
+            applyDisplayMode()
             session?.setViewport(currentViewport())
             updateStatus()
         }
@@ -512,7 +616,10 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = FrameLayout(this)
         root.setOnApplyWindowInsetsListener { view, insets ->
-            view.post { session?.setViewport(currentViewport()) }
+            view.post {
+                if (!isImeVisible()) applyDisplayMode()
+                session?.setViewport(currentViewport())
+            }
             insets
         }
 
@@ -525,6 +632,9 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(MATCH, MATCH)
         }
         webContainer.addView(webView)
+        webView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateGestureExclusion()
+        }
 
         securityView = TextView(this).apply {
             textSize = 11f
@@ -669,6 +779,8 @@ class MainActivity : Activity() {
         boxScreen = screen
         management.visibility = View.VISIBLE
         renderManagement()
+        backPolicy.reset()
+        applyDisplayMode()
     }
 
     private fun showInput() {
@@ -679,6 +791,7 @@ class MainActivity : Activity() {
         endTrustedDialog()
         session?.setForeground(resumed)
         webView.requestFocus()
+        applyDisplayMode()
     }
 
     private fun connectionText(): String {
@@ -901,6 +1014,38 @@ class MainActivity : Activity() {
             renderManagement()
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
 
+        managementContent.addView(boxSection(t("input_display")))
+        managementContent.addView(boxButton(
+            t("fullscreen_input") + ": " + if (fullscreenInput) t("on") else t("off"),
+        ) {
+            fullscreenInput = !fullscreenInput
+            prefs.edit().putBoolean("input_fullscreen", fullscreenInput).apply()
+            applyDisplayMode()
+            renderManagement()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+
+        managementContent.addView(boxButton(
+            t("back_mode") + ": " +
+                if (backMode == BackMode.DOUBLE) t("back_double") else t("back_single"),
+        ) {
+            backMode = if (backMode == BackMode.DOUBLE) BackMode.SINGLE else BackMode.DOUBLE
+            prefs.edit().putString("back_mode", backMode.prefValue).apply()
+            backPolicy.reset()
+            renderManagement()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            managementContent.addView(boxButton(
+                t("gesture_protection") + ": " + if (gestureProtection) t("on") else t("off"),
+            ) {
+                gestureProtection = !gestureProtection
+                prefs.edit().putBoolean("gesture_protection", gestureProtection).apply()
+                updateGestureExclusion()
+                renderManagement()
+            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
+            managementContent.addView(boxText(t("gesture_protection_note"), 11f))
+        }
+
         managementContent.addView(boxButton(t("show_guide")) {
             prefs.edit().putBoolean("onboarding_shown", false).apply()
             showManagement(BoxScreen.MANAGEMENT)
@@ -1065,6 +1210,14 @@ class MainActivity : Activity() {
             "theme_dark" to "ダーク",
             "language" to "言語",
             "language_system" to "システム",
+            "input_display" to "Input の表示",
+            "fullscreen_input" to "Input 使用中は全画面",
+            "back_mode" to "メニューを開く Back 操作",
+            "back_single" to "1 回",
+            "back_double" to "2 回（800ms 以内）",
+            "back_again_hint" to "もう一度 Back でメニューを開きます",
+            "gesture_protection" to "画面端のジェスチャー保護",
+            "gesture_protection_note" to "Android 10 以上。左端・右端の限られた領域だけを保護します。Home 操作は妨げません。端末により効果が異なります。",
             "show_guide" to "操作案内を再表示",
             "developer_mode" to "開発者モード",
             "on" to "オン",
@@ -1120,6 +1273,14 @@ class MainActivity : Activity() {
             "theme_dark" to "Dark",
             "language" to "Language",
             "language_system" to "System",
+            "input_display" to "Input display",
+            "fullscreen_input" to "Full screen while using an Input",
+            "back_mode" to "Back to open the menu",
+            "back_single" to "1 press",
+            "back_double" to "2 presses (within 800 ms)",
+            "back_again_hint" to "Press Back again to open the menu",
+            "gesture_protection" to "Edge gesture protection",
+            "gesture_protection_note" to "Android 10+. Protects a narrow left/right edge only. Does not block Home. Results vary by device.",
             "show_guide" to "Show the guide again",
             "developer_mode" to "Developer mode",
             "on" to "On",
@@ -1149,11 +1310,13 @@ class MainActivity : Activity() {
         trustedDialogDepth++
         binding?.hostDialogOpen = true
         session?.releaseAll("trusted dialog")
+        applyDisplayMode()
     }
 
     private fun endTrustedDialog() {
         trustedDialogDepth = (trustedDialogDepth - 1).coerceAtLeast(0)
         if (trustedDialogDepth == 0) binding?.hostDialogOpen = false
+        applyDisplayMode()
     }
 
     /** Native management UI blocks package input while it is visible. */
@@ -1346,6 +1509,9 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(MATCH, MATCH)
         }
         webContainer.addView(webView)
+        webView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateGestureExclusion()
+        }
         webViewUsable = true
     }
 

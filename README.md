@@ -200,6 +200,7 @@ third-party permissions.
 - `docs/31-device-verification-checklist.md` — representative-facing device checklist
 - `docs/32-back-navigation-research-backlog.md` — Back/flick navigation research backlog
 - `docs/33-third-party-execution-reports.md` — third-party execution instances vs conformance verification
+- `docs/34-input-display-and-back-settings.md` — Input full-screen, Back mode and gesture-protection settings
 - `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
 - `spec/README.md` — normative index and document classes
 - `spec/CONVENTIONS.md` — MUST/SHOULD/MAY and normative/informative conventions
