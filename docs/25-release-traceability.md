@@ -27,9 +27,10 @@ Signing certificate SHA-256 for W2IN Box (from `docs/13-release-signing.md`
 | W2IN Box v1.0.0-rc.1 | `v1.0.0-rc.1` | `13e7318` | `13e7318` | 12 / `1.0.0-rc.1` | `24cbb7578e7dbb51b37273163f71e5e768baa6221b82275ab1d6f0c8f86e6911` | 2026-12-15 | APK, checksums, device-check.w2in |
 | W2IN Box v1.0.0 | `v1.0.0` | `c1931ef` | `c1931ef` | 13 / `1.0.0` | `97dd661a15ee75102ffdaf15dc2cd32fa8422c2910bf93e82c39a2ee7b81154c` | 2026-12-15 | APK, checksums, device-check.w2in |
 | W2IN Box v1.1.0 | `v1.1.0` | `27ae44f` | `27ae44f` | 14 / `1.1.0` | `ab3556d5074c4e249986033b34efe0726e818d2c514b981c3cc967d197f38f75` | 2026-12-16 | APK, checksums |
+| W2IN Box v1.1.1 | `v1.1.1` | `7bcc5e8` | `7bcc5e8` | 15 / `1.1.1` | `9d71bbf720f676e9240dd967be6b8ad08da5f3eb15a48dc1a5337cd6d633c960` | 2026-12-16 | APK, checksums |
 
-`v1.1.0` is the current Latest Release. The `spec-v1.0-rc1`, `spec-v1.0-rc2`
-and `spec-v1.0` specification tags are unchanged.
+`v1.1.1` is the current Latest Release. The `spec-v1.0*` and `wosp-v1.0`
+specification tags are unchanged.
 
 The `v1.0.0-rc.1` tag is a **product** tag (W2IN Box). The `spec-v1.0-rc1` and
 `spec-v1.0-rc2` tags are **specification** tags. They are separate namespaces.
