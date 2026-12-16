@@ -201,6 +201,7 @@ third-party permissions.
 - `docs/32-back-navigation-research-backlog.md` — Back/flick navigation research backlog
 - `docs/33-third-party-execution-reports.md` — third-party execution instances vs conformance verification
 - `docs/34-input-display-and-back-settings.md` — Input full-screen, Back mode and gesture-protection settings
+- `docs/35-package-info-presentation.md` — installed-package information and trust presentation
 - `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
 - [`CONTRIBUTORS.md`](CONTRIBUTORS.md) — code and review contributors, founder and maintainer
 - `spec/README.md` — normative index and document classes

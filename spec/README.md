@@ -63,6 +63,7 @@ These explain, verify or record. They do not create requirements by themselves.
 | `docs/32-back-navigation-research-backlog.md` | Back/flick navigation research backlog |
 | `docs/33-third-party-execution-reports.md` | Third-party execution instances, not conformance results |
 | `docs/34-input-display-and-back-settings.md` | Input full-screen, Back mode and gesture-protection settings (product) |
+| `docs/35-package-info-presentation.md` | Installed-package information and trust presentation (product) |
 | `README.md`, `docs/CHANGELOG.md` | Project and change history |
 
 ## 3. Implementation-specific notes (not W2IN requirements)
