@@ -16,7 +16,7 @@ These are separate:
 | SDK version | The optional official SDK | 0.x |
 | Runtime version | W2IN Box or another runtime | product line |
 | Input version | An individual package | product line |
-| WOSP version | Operating policy | Draft until approved |
+| WOSP version | Operating policy | `1.0` (adopted 2026-12-16) |
 
 A product version does not imply a specification version. A specification
 version does not require every product to release.

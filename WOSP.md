@@ -1,15 +1,15 @@
 # WOSP — W2IN Open Specification Policy
 
-Version: **1.0-draft.1**
-Status: **Draft for public review. Not adopted.**
+Version: **1.0**
+Status: **Adopted 2026-12-16.**
 This document is policy for the W2IN specification, not a license for the
 reference implementation. The implementation remains licensed under
 Apache-2.0 (see `LICENSE` and `NOTICE`).
 
 Legal note: this is not legal advice. Items marked
 **[LEGAL REVIEW REQUIRED]** are unconfirmed and must not be treated as settled.
-WOSP is intended to be adoptable as an operating policy while those items are
-explicitly listed as unconfirmed.
+WOSP is adopted as an operating policy while those items are explicitly listed
+as unconfirmed.
 
 ## 1. Purpose and nature
 
@@ -296,7 +296,7 @@ Versions are independent:
 `specVersion` identifies the package format, not the W2IN specification.
 W2IN 1.0 uses package format 0.1 and protocol 1. A product version does not
 imply a specification version. WOSP has its own version
-(`1.0-draft.1` at the time of this draft).
+(`1.0` at adoption).
 
 ## 9. Patent policy
 
@@ -335,8 +335,8 @@ condition of the Apache-2.0 copyright license.
 | Forks and competing specifications | Policy stated | Legal details unconfirmed |
 | WOSP own license notice | Unconfirmed | Repository Apache-2.0 may apply; standalone reuse unclear |
 
-These items are not settled by this Draft. They are recorded so that WOSP can
-be adopted as an operating policy **without** representing them as resolved.
+These items are not settled by this policy. They are recorded so that WOSP is
+adopted as an operating policy **without** representing them as resolved.
 See `docs/29-wosp-legal-review-checklist.md`.
 
 ## 12. Adoption

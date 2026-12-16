@@ -132,4 +132,4 @@ At W2IN 1.0:
 - `entry` and `icon` path rules in the schema are narrower than the runtime's
   `isSafeRelativePath` for some characters. The runtime remains authoritative;
   the difference is recorded in the 2026-12-15 audit.
-- WOSP 1.0 text and legal review are pending.
+- WOSP 1.0 is adopted; legal items remain unconfirmed (WOSP §11, docs/29).

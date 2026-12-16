@@ -1,10 +1,17 @@
 # CHANGELOG
 
+## WOSP 1.0 (2026-12-16)
+
+- WOSP 1.0 adopted as the W2IN operating policy.
+- Legal items remain unconfirmed; no additional patent license or
+  non-assertion promise.
+- W2IN specification 1.0 is unchanged.
+
 ## W2IN 1.0 (2026-12-15)
 
 - W2IN 1.0 specification adopted (`spec/09-adoption.md`).
 - Package format remains `0.1`; session protocol remains `1`.
-- WOSP remains a Draft; its adoption is separate.
+- WOSP remains a Draft; its adoption is separate (WOSP 1.0 was adopted on 2026-12-16).
 - Normative documents are under `spec/`; `docs/03`–`06` are redirects.
 - No new feature is required by 1.0. Post-1.0 proposals remain proposals.
 

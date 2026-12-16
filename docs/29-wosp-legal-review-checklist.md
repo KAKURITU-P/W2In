@@ -1,8 +1,8 @@
 # 29. WOSP Legal Review Checklist
 
 Status: **Unconfirmed items list. Not legal advice.**
-WOSP remains a Draft (`1.0-draft.1`). Nothing here is a legal conclusion or an
-added patent guarantee.
+WOSP 1.0 was adopted on 2026-12-16. These legal items remain unconfirmed.
+Nothing here is a legal conclusion or an added patent guarantee.
 
 Purpose: separate what the W2IN project can state today under Apache-2.0 from
 what needs a lawyer's confirmation. WOSP may be adopted as an operating policy
