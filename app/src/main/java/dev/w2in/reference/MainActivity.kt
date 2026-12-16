@@ -63,36 +63,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val PERMISSION_LABELS_JA = mapOf(
-    "input.keyboard" to "接続先のキーボードを操作",
-    "input.pointer" to "接続先のマウスを操作",
-    "input.scroll" to "接続先の画面をスクロール",
-    "input.text" to "接続先へ文字を入力",
-    "storage.private" to "Input 専用の設定を保存",
-    "display.info" to "接続先の表示設定を取得",
-    "storage.document" to "選択したファイルを読み書き",
-    "feedback.haptic" to "端末を振動",
-    "clipboard.write" to "クリップボードへ書き込み",
-    "system.share" to "端末の共有機能を使用",
-    "input.display-touch" to "Display のタッチ操作を切替",
-    "session.disconnect" to "接続セッションを切断",
-)
-
-private val PERMISSION_DESCRIPTIONS_JA = mapOf(
-    "input.keyboard" to "接続先でキーの押下・解放を送ります。",
-    "input.pointer" to "ポインタ移動とマウスボタンを送ります。",
-    "input.scroll" to "ホイール／スクロールを送ります。",
-    "input.text" to "印刷可能な文字を送ります。",
-    "storage.private" to "この Input だけが読める領域に設定を保存します。",
-    "display.info" to "言語・テーマ・感度などの表示設定を読み取ります。",
-    "storage.document" to "ユーザーが選んだファイルだけを読み書きします。",
-    "feedback.haptic" to "短い触覚フィードバックを要求します。",
-    "clipboard.write" to "ユーザー操作に伴いテキストを書き込みます。読取はできません。",
-    "system.share" to "確認後に標準の共有画面を表示します。",
-    "input.display-touch" to "ホスト Display のタッチ入力を切り替えます。",
-    "session.disconnect" to "保持入力を解放して入力セッションを切断します。",
-)
-
 private val CONSENT_JA = mapOf(
     "title_import" to "外部 Input の取り込み",
     "title_update" to "Input の更新",
@@ -1409,7 +1379,9 @@ class MainActivity : Activity() {
             "active" to "Active",
             "inactive" to "Inactive",
         )
-        return (if (uiLanguage == "ja") ja else en)[key] ?: key
+        return (if (uiLanguage == "ja") ja else en)[key]
+            ?: PackagePresentationStrings.get(key, uiLanguage)
+            ?: key
     }
 
     private var trustedDialogDepth = 0
@@ -1972,16 +1944,8 @@ class MainActivity : Activity() {
         packageIconView(pkg, 56)?.let { container.addView(it) }
 
         addHeading("risk")
-        val requestsRemoteControl = requests.any {
-            it.permission in setOf(
-                W2inPermission.INPUT_KEYBOARD,
-                W2inPermission.INPUT_POINTER,
-                W2inPermission.INPUT_SCROLL,
-                W2inPermission.INPUT_TEXT,
-            )
-        }
         addText(
-            if (requestsRemoteControl) c("risk_input") else c("risk_no_input"),
+            c(PackagePresentation.riskWarningKey(requests.map { it.permission.wire })),
             12f,
             true,
             0xFFB23A3A.toInt(),
@@ -1989,40 +1953,48 @@ class MainActivity : Activity() {
         addText(c("risk_signature"), 11f)
 
         addHeading("claims")
-        addText(
-            pkg.manifest.publisher?.let { "${it.name} (${it.id})" }
-                ?: c("publisher_missing"),
-        )
-        pkg.manifest.developer?.let { developer ->
-            val contact = listOfNotNull(developer.contact, developer.url).joinToString(", ")
-            if (developer.name != null || contact.isNotEmpty()) {
-                addText(
-                    (developer.name ?: "unnamed") +
-                        if (contact.isNotEmpty()) " / $contact" else "",
-                )
-            }
-        } ?: addText(c("publisher_missing"))
-        addText(pkg.manifest.description.ifBlank { c("description_missing") })
+        PackagePresentation.claimsRows(
+            DeveloperClaims(
+                description = pkg.manifest.description,
+                publisherId = pkg.manifest.publisher?.id,
+                publisherName = pkg.manifest.publisher?.name,
+                developerName = pkg.manifest.developer?.name,
+                developerContact = pkg.manifest.developer?.contact,
+                developerUrl = pkg.manifest.developer?.url,
+            ),
+        ).forEach { info ->
+            addText(
+                t(info.labelKey) + ": " +
+                    (info.value ?: info.valueKey?.let { t(it) } ?: "-"),
+            )
+        }
 
         addHeading("verified")
         addText(c("source") + ": " + (pkg.source ?: c("source_missing")))
-        val wasSigned = previous?.signature?.present == true || pinned != null
-        val signatureState = when {
-            !pkg.signature.present && wasSigned -> "sig_removed"
-            !pkg.signature.present -> "sig_unsigned"
-            !pkg.signature.verified || fingerprint == null -> "sig_invalid"
-            pinned == null -> "sig_first_key"
-            pinned == fingerprint -> "sig_matching_key"
-            else -> "sig_changed_key"
-        }
-        addText(c(signatureState), 12f, true)
-        if (signatureState == "sig_matching_key" || signatureState == "sig_first_key") {
+        val signatureState = PackagePresentation.signatureState(
+            VerifiedFacts(
+                packageSha256 = pkg.identity.packageSha256,
+                manifestSha256 = pkg.identity.manifestSha256,
+                source = pkg.source,
+                integrityDeclared = pkg.manifest.integrity != null,
+                integrityFileCount = pkg.manifest.integrity?.files?.size ?: 0,
+                signaturePresent = pkg.signature.present,
+                signatureVerified = pkg.signature.verified,
+                signerFingerprint = fingerprint,
+                pinnedFingerprint = pinned,
+                signatureWasPresentBefore = previous?.signature?.present == true || pinned != null,
+            ),
+        )
+        addText(c(PackagePresentation.signatureKey(signatureState)), 12f, true)
+        if (signatureState == SignatureState.MATCHING_KEY ||
+            signatureState == SignatureState.FIRST_KEY
+        ) {
             addText(c("key_note"), 10f)
         }
         addText(
             c("integrity") + ": " +
                 if (pkg.manifest.integrity != null) {
-                    "SHA-256 (${pkg.manifest.integrity!!.files.size} files)"
+                    t("integrity_declared") + " (" + pkg.manifest.integrity!!.files.size + ")"
                 } else {
                     c("integrity_missing")
                 },
@@ -2355,18 +2327,19 @@ class MainActivity : Activity() {
     private fun showPermissions(pkg: PackageStore.Installed) {
         val requests = pkg.manifest.permissionRequests
         if (requests.isEmpty()) {
-            Toast.makeText(this, "This package requests no permissions", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, t("no_permissions"), Toast.LENGTH_SHORT).show()
             return
         }
         val permissions = requests.map { it.permission }
         val checked = permissions.map { isPermissionGranted(pkg, it) }.toBooleanArray()
         val labels = requests.map {
-            "${permissionLabel(it.permission)} [${if (it.required) "required" else "optional"}]"
+            permissionLabel(it.permission) +
+                " [" + (if (it.required) t("permission_required") else t("permission_optional")) + "]"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Permissions: ${pkg.identity.name}")
+            .setTitle(t("permissions") + ": " + pkg.identity.name)
             .setMultiChoiceItems(labels, checked) { _, index, value -> checked[index] = value }
-            .setPositiveButton("Apply") { _, _ ->
+            .setPositiveButton(t("apply")) { _, _ ->
                 val selected = permissions.filterIndexed { index, _ -> checked[index] }.toSet()
                 val editor = prefs.edit()
                 for ((index, permission) in permissions.withIndex()) {
@@ -2380,36 +2353,15 @@ class MainActivity : Activity() {
                 else if (isActive) loadWithPermissions(pkg, selected)
                 updateStatus()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(t("cancel"), null)
             .showTrusted()
     }
 
-    private fun permissionLabel(permission: W2inPermission): String {
-        if (uiLanguage == "ja") {
-            PERMISSION_LABELS_JA[permission.wire]?.let { return it }
-        }
-        return when (permission) {
-            W2inPermission.INPUT_KEYBOARD -> "Keyboard key events"
-            W2inPermission.INPUT_POINTER -> "Pointer movement and mouse buttons"
-            W2inPermission.INPUT_SCROLL -> "Mouse wheel / scrolling"
-            W2inPermission.INPUT_TEXT -> "Unicode text input"
-            W2inPermission.STORAGE_PRIVATE -> "Private package storage (presets)"
-            W2inPermission.DISPLAY_INFO -> "Read display configuration"
-            W2inPermission.STORAGE_DOCUMENT -> "Open or save a user-selected document"
-            W2inPermission.FEEDBACK_HAPTIC -> "Short haptic feedback"
-            W2inPermission.CLIPBOARD_WRITE -> "Write text to the clipboard"
-            W2inPermission.SYSTEM_SHARE -> "Show the system share UI"
-            W2inPermission.INPUT_DISPLAY_TOUCH -> "Toggle display touch mode (host extension)"
-            W2inPermission.SESSION_DISCONNECT -> "Disconnect the input session (host extension)"
-        }
-    }
+    private fun permissionLabel(permission: W2inPermission): String =
+        PermissionText.label(permission, uiLanguage)
 
-    private fun permissionRuntimeDescription(permission: W2inPermission): String {
-        if (uiLanguage == "ja") {
-            PERMISSION_DESCRIPTIONS_JA[permission.wire]?.let { return it }
-        }
-        return permission.runtimeDescription
-    }
+    private fun permissionRuntimeDescription(permission: W2inPermission): String =
+        PermissionText.description(permission, uiLanguage)
 
     private fun trustBinding(pkg: PackageStore.Installed): String =
         keyFingerprint(pkg) ?: "unsigned:${pkg.installId}"
@@ -2497,28 +2449,6 @@ class MainActivity : Activity() {
                 prefs.getBoolean(legacyPermissionKey(previous, permission), false)
         }
         return false
-    }
-
-    private fun signatureSummary(pkg: PackageStore.Installed): String = when {
-        pkg.signature.verified -> "Ed25519 verified (keyId: ${pkg.signature.keyId})"
-        pkg.signature.present -> "present but NOT verified"
-        else -> "This package is unsigned."
-    }
-
-    private fun signatureTrustSummary(pkg: PackageStore.Installed): String {
-        if (!pkg.signature.present) return "not applicable (unsigned)"
-        if (!pkg.signature.verified) return "unverified"
-        val fingerprint = keyFingerprint(pkg) ?: return "verified, but key fingerprint is unavailable"
-        val pinned = pinnedKey(pkg)
-        val short = fingerprint.take(16)
-        return when {
-            pinned == null ->
-                "NEW key $short (not yet trusted; first approval pins it, no central CA)"
-            pinned == fingerprint ->
-                "matches pinned key $short (TOFU)"
-            else ->
-                "CHANGED: pinned ${pinned.take(16)}, package $short - explicit re-approval required"
-        }
     }
 
     // ---------- dialogs ----------
@@ -2785,32 +2715,182 @@ class MainActivity : Activity() {
 
     private fun showInfo(pkg: PackageStore.Installed) {
         val isActive = installed?.directory == pkg.directory
-        val config = if (isActive) transport?.lastConfig() else null
-        val message = buildString {
-            appendLine("Package: ${pkg.identity.id}")
-            appendLine("Version: ${pkg.identity.version}")
-            appendLine("Publisher claim: ${pkg.identity.publisherName ?: "unavailable"} (${pkg.identity.publisherId ?: "-"})")
-            appendLine("Source: ${pkg.source ?: "The package source could not be verified."}")
-            appendLine("Package SHA-256: ${pkg.identity.packageSha256}")
-            appendLine("Manifest SHA-256: ${pkg.identity.manifestSha256}")
-            appendLine("Signature: ${signatureSummary(pkg)}")
-            appendLine("Signing-key trust: ${signatureTrustSummary(pkg)}")
-            appendLine("Content integrity: ${if (pkg.manifest.integrity != null) "declared" else "NOT declared"}")
-            appendLine("Required permissions: ${pkg.manifest.requiredPermissions.joinToString { it.id }.ifBlank { "-" }}")
-            appendLine("Optional permissions: ${pkg.manifest.optionalPermissions.joinToString { it.id }.ifBlank { "-" }}")
-            appendLine("Granted now: ${if (isActive) session?.grantedPermissions()?.joinToString { it.wire }?.ifBlank { "-" } ?: "-" else "-"}")
-            appendLine("Transport: ${if (isActive) "${transport?.kind} ${transport?.state}" else "not loaded"}")
-            appendLine("Display config: ${config ?: "not received"}")
-            appendLine("Viewport: ${currentViewport()}")
-            appendLine()
-            append("RDP credentials are held by WingRDP Display and are never exposed to W2IN packages.")
+        val fingerprint = keyFingerprint(pkg)
+        val pinned = pinnedKey(pkg)
+        val facts = VerifiedFacts(
+            packageSha256 = pkg.identity.packageSha256,
+            manifestSha256 = pkg.identity.manifestSha256,
+            source = pkg.source,
+            integrityDeclared = pkg.manifest.integrity != null,
+            integrityFileCount = pkg.manifest.integrity?.files?.size ?: 0,
+            signaturePresent = pkg.signature.present,
+            signatureVerified = pkg.signature.verified,
+            signerFingerprint = fingerprint,
+            pinnedFingerprint = pinned,
+            signatureWasPresentBefore = false,
+        )
+        val claims = DeveloperClaims(
+            description = pkg.manifest.description,
+            publisherId = pkg.manifest.publisher?.id,
+            publisherName = pkg.manifest.publisher?.name,
+            developerName = pkg.manifest.developer?.name,
+            developerContact = pkg.manifest.developer?.contact,
+            developerUrl = pkg.manifest.developer?.url,
+        )
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(10), dp(18), dp(4))
         }
+
+        fun section(titleKey: String) {
+            container.addView(TextView(this).apply {
+                text = t(titleKey)
+                textSize = 13f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(0xFF1F5C8B.toInt())
+                setPadding(0, dp(12), 0, dp(2))
+            })
+        }
+
+        fun row(info: InfoRow) {
+            val value = info.value ?: info.valueKey?.let { t(it) } ?: "-"
+            val detail = info.detail?.let { " ($it)" } ?: ""
+            container.addView(TextView(this).apply {
+                text = t(info.labelKey) + ": " + value + detail
+                textSize = 11f
+                setTextColor(
+                    when (info.trust) {
+                        InfoTrust.SELF_ASSERTED -> 0xFF8A5A00.toInt()
+                        InfoTrust.RUNTIME_VERIFIED -> 0xFF1F5C8B.toInt()
+                        InfoTrust.STATUS -> 0xFF1A2027.toInt()
+                    },
+                )
+                setPadding(0, dp(1), 0, dp(1))
+            })
+        }
+
+        fun rows(list: List<InfoRow>) = list.forEach(::row)
+
+        section("info_identity")
+        rows(
+            listOf(
+                InfoRow("info_name", value = pkg.identity.name),
+                InfoRow("info_id", value = pkg.identity.id),
+                InfoRow("info_version", value = pkg.identity.version),
+                InfoRow(
+                    "info_status",
+                    valueKey = PackagePresentation.versionKey(store.isCurrent(pkg), isActive),
+                ),
+            ),
+        )
+
+        section("info_claims")
+        rows(PackagePresentation.claimsRows(claims))
+
+        section("info_verified")
+        rows(PackagePresentation.verifiedRows(facts))
+
+        section("info_permissions")
+        val requests = pkg.manifest.permissionRequests
+        val activeSession = if (isActive) session else null
+        val granted = activeSession?.grantedPermissions()
+            ?: requests.mapNotNull { request ->
+                request.permission.takeIf { isPermissionGranted(pkg, it) }
+            }.toSet()
+        val revoked = activeSession?.revokedPermissions() ?: emptySet()
+        if (requests.isEmpty()) {
+            container.addView(TextView(this).apply {
+                text = t("no_permissions")
+                textSize = 11f
+            })
+        }
+        requests.forEach { request ->
+            val permission = request.permission
+            val supported = Capabilities.supports(permission)
+            val state = listOf(
+                if (supported) t("permission_supported") else t("permission_unsupported"),
+                when {
+                    permission in revoked -> t("permission_revoked")
+                    permission in granted -> t("permission_granted")
+                    else -> t("permission_not_granted")
+                },
+            ).joinToString(" · ")
+            container.addView(TextView(this).apply {
+                text = permissionLabel(permission) +
+                    " [" +
+                    (if (request.required) t("permission_required") else t("permission_optional")) +
+                    "]"
+                textSize = 12f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, dp(6), 0, dp(1))
+            })
+            container.addView(TextView(this).apply {
+                text = permissionRuntimeDescription(permission) + "\n" +
+                    t("permission_reason") + ": " +
+                    request.reason.ifBlank { t("reason_missing") } + "\n" +
+                    t("permission_state") + ": " + state
+                textSize = 10f
+                setTextColor(0xFF5A6B7A.toInt())
+            })
+        }
+
+        section("info_session")
+        if (!isActive) {
+            container.addView(TextView(this).apply {
+                text = t("info_not_loaded")
+                textSize = 11f
+            })
+        } else {
+            val transportLabel = when (transport?.kind) {
+                "legacy-tcp-v1" -> t("transport_legacy_tcp")
+                else -> t("transport_unknown")
+            } + " · " + t(transport?.state?.name?.lowercase() ?: "disconnected")
+            container.addView(TextView(this).apply {
+                text = t("info_transport") + ": " + transportLabel
+                textSize = 11f
+            })
+            val v = currentViewport()
+            val orientation = t(
+                if (v.orientation == "landscape") "orientation_landscape" else "orientation_portrait",
+            )
+            container.addView(TextView(this).apply {
+                text = t("info_viewport") + ": " +
+                    "${v.widthCss}×${v.heightCss} CSS px · " +
+                    String.format(Locale.US, "%.2f", v.devicePixelRatio) + " dpr · " +
+                    "${v.densityDpi} dpi · $orientation · display ${v.displayId}\n" +
+                    t("insets_format")
+                        .replace("{0}", v.insetTopCss.roundToInt().toString())
+                        .replace("{1}", v.insetRightCss.roundToInt().toString())
+                        .replace("{2}", v.insetBottomCss.roundToInt().toString())
+                        .replace("{3}", v.insetLeftCss.roundToInt().toString())
+                textSize = 11f
+            })
+            val config = transport?.lastConfig()
+            container.addView(TextView(this).apply {
+                text = t("info_display_config") + ":\n" +
+                    (config?.let { displayConfigText(it) } ?: t("display_config_missing"))
+                textSize = 11f
+            })
+        }
+
+        val scroll = ScrollView(this).apply { addView(container) }
         AlertDialog.Builder(this)
-            .setTitle("W2IN runtime info")
-            .setMessage(message)
-            .setPositiveButton("OK", null)
+            .setTitle("${pkg.identity.name} ${pkg.identity.version}")
+            .setView(scroll)
+            .setPositiveButton(t("close"), null)
             .showTrusted()
     }
+
+    private fun displayConfigText(config: DisplayConfig): String = listOf(
+        t("display_language") + ": " + config.uiLanguage.ifBlank { "-" },
+        t("display_layout") + ": " + config.keyboardLayout.ifBlank { "-" },
+        t("display_theme") + ": " + config.theme.ifBlank { "-" },
+        t("display_cursor") + ": " + config.cursorSpeed,
+        t("display_scroll") + ": " + config.scrollSpeed,
+        t("display_natural") + ": " + if (config.naturalScroll) t("on") else t("off"),
+        t("display_inertia") + ": " + if (config.scrollInertia) t("on") else t("off"),
+    ).joinToString("\n")
 
     // ---------- status and log ----------
 
