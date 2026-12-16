@@ -30,7 +30,7 @@ settled.
 | L2 | Can the project make an RF, non-assertion or defensive-termination declaration? Who has authority? | A stronger promise would help implementers | "No additional patent covenant is made." | Lawyer + rights holder |
 | L3 | What is the trademark status of "W2IN"? What permission is needed for "implements W2IN 1.0"? | Compatibility claims and forks | "WOSP grants no trademark rights; nominative use as permitted by law. Registration and authority are unconfirmed." | Lawyer |
 | L4 | Is a DCO or sign-off useful without a CLA? | Contribution provenance | "Sign-off is optional; no CLA." | Lawyer / maintainers |
-| L5 | How should a fork or competing specification be named? | Avoid confusion while allowing forks | "Do not call an incompatible fork W2IN 0.1." | Lawyer + maintainers |
+| L5 | How should a fork or competing specification be named? | Avoid confusion while allowing forks | "Do not claim compatibility with a W2IN version the fork does not implement." | Lawyer + maintainers |
 | L6 | Are the NOTICE and attribution requirements sufficient for the spec and SDK artifacts? | Apache-2.0 compliance | Keep `LICENSE` and `NOTICE`; no extra attribution required by WOSP. | Maintainers |
 | L7 | Does WOSP itself need a license and version notice? | Policy document reuse | "Repository Apache-2.0 may apply; standalone reuse is unconfirmed." | Maintainers / lawyer |
 | L8 | Is the "no additional restrictions" wording consistent with the naming rule? | Avoid an accidental license condition | "Naming is compatibility policy, not a copyright license condition." | Lawyer |

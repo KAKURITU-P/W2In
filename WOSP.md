@@ -190,6 +190,9 @@ A change is **substantive** if it changes:
 - the patent statement,
 - adoption conditions,
 - compatibility,
+- governance procedures,
+- decision-making authority or procedures,
+- public review procedures,
 - anything that could change an implementer's decision.
 
 Minor changes include typographical fixes, formatting, broken links, and
@@ -198,6 +201,9 @@ clarifications that do not change meaning.
 If there is a reasonable doubt about the classification, treat the change as
 substantive and restart the review period. Maintainers record the
 classification and the reason.
+
+These rules also apply to revisions of WOSP itself. A substantive change to
+WOSP restarts its own review period.
 
 #### 8.2.2 Review record
 
