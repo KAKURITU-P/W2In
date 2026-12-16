@@ -11,7 +11,7 @@ primary development technologies. The official SDK is optional.
 
 This repository is the reference implementation and the specification home.
 W2IN 1.0 was adopted on 2026-12-15 (`spec/09-adoption.md`). The package format
-remains `0.1` and the session protocol remains `1`. WOSP is still a Draft and is
+remains `0.1` and the session protocol remains `1`. WOSP 1.0 is adopted and is
 tracked separately.
 
 ```
@@ -160,8 +160,8 @@ third-party permissions.
 ## Licensing
 
 - Implementation: Apache License 2.0 (`LICENSE`).
-- Specification policy: `WOSP.md` (W2IN Open Specification Policy; no
-  restrictions beyond Apache-2.0).
+- Specification policy: `WOSP.md` (W2IN Open Specification Policy `1.0`,
+  adopted 2026-12-16; no restrictions beyond Apache-2.0).
 - WingRDP and the VN/FX pads are independent projects and are **not**
   modified or vendored here.
 
@@ -190,7 +190,7 @@ third-party permissions.
 - `docs/21-package-updates.md` — package versions, in-place updates, rollback
 - `docs/22-message-transfer-design.md` — 0.2 proposal for bulk transfer (not implemented)
 - `docs/23-identity-trust-update-0.2.md` — 0.2 normative candidates
-- `docs/24-wosp-improvement-proposal.md` — WOSP improvement proposal (Draft remains)
+- `docs/24-wosp-improvement-proposal.md` — WOSP improvement proposal (WOSP 1.0 adopted)
 - `docs/25-release-traceability.md` — tag / source / APK / SHA-256 / signature record
 - `docs/26-phase3-verification.md` — verification results for the errata branch
 - `docs/27-v1.0-readiness.md` — assessment of a direct 1.0 RC without 0.2

@@ -1,11 +1,13 @@
 # 29. WOSP Legal Review Checklist
 
 Status: **Unconfirmed items list. Not legal advice.**
-WOSP remains a Draft. Nothing here is a legal conclusion or an added patent
-guarantee.
+WOSP 1.0 was adopted on 2026-12-16. These legal items remain unconfirmed.
+Nothing here is a legal conclusion or an added patent guarantee.
 
 Purpose: separate what the W2IN project can state today under Apache-2.0 from
-what needs a lawyer's confirmation before WOSP is formally adopted.
+what needs a lawyer's confirmation. WOSP may be adopted as an operating policy
+with these items recorded as unconfirmed; they are never represented as
+settled.
 
 ## 29.1 What the project can state today
 
@@ -26,11 +28,11 @@ what needs a lawyer's confirmation before WOSP is formally adopted.
 | --- | --- | --- | --- | --- |
 | L1 | Does Apache-2.0 §3 reach use/implementation of a specification document, or only the distributed Work? | Implementers need to know what the patent grant covers | "The only patent license is Apache-2.0 §3; scope is not represented as broader." | Lawyer |
 | L2 | Can the project make an RF, non-assertion or defensive-termination declaration? Who has authority? | A stronger promise would help implementers | "No additional patent covenant is made." | Lawyer + rights holder |
-| L3 | What is the trademark status of "W2IN"? What permission is needed for "implements W2IN 1.0"? | Compatibility claims and forks | "No trademark license is granted; nominative use as permitted by law." | Lawyer |
+| L3 | What is the trademark status of "W2IN"? What permission is needed for "implements W2IN 1.0"? | Compatibility claims and forks | "WOSP grants no trademark rights; nominative use as permitted by law. Registration and authority are unconfirmed." | Lawyer |
 | L4 | Is a DCO or sign-off useful without a CLA? | Contribution provenance | "Sign-off is optional; no CLA." | Lawyer / maintainers |
-| L5 | How should a fork or competing specification be named? | Avoid confusion while allowing forks | "Do not call an incompatible fork W2IN 0.1." | Lawyer + maintainers |
+| L5 | How should a fork or competing specification be named? | Avoid confusion while allowing forks | "Do not claim compatibility with a W2IN version the fork does not implement." | Lawyer + maintainers |
 | L6 | Are the NOTICE and attribution requirements sufficient for the spec and SDK artifacts? | Apache-2.0 compliance | Keep `LICENSE` and `NOTICE`; no extra attribution required by WOSP. | Maintainers |
-| L7 | Does WOSP itself need a license and version notice? | Policy document reuse | Treat it as part of the repository under Apache-2.0. | Maintainers / lawyer |
+| L7 | Does WOSP itself need a license and version notice? | Policy document reuse | "Repository Apache-2.0 may apply; standalone reuse is unconfirmed." | Maintainers / lawyer |
 | L8 | Is the "no additional restrictions" wording consistent with the naming rule? | Avoid an accidental license condition | "Naming is compatibility policy, not a copyright license condition." | Lawyer |
 
 ## 29.3 What must not be claimed until confirmed

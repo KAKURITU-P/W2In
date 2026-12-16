@@ -1,19 +1,18 @@
 # 24. WOSP Improvement Proposal
 
-Status: **Proposal. WOSP remains a Draft.** This document does not formally
-adopt WOSP, does not change its legal effect, and does not add patent
-guarantees. Apache-2.0 remains the license. Legal review is required for the
-patent and trademark questions.
+Status: **Proposal record. WOSP 1.0 was adopted on 2026-12-16.** This document
+does not itself adopt WOSP, does not change its legal effect, and does not add
+patent guarantees. Apache-2.0 remains the license. Legal review is required for
+the patent and trademark questions.
 
-Update 2026-12-15: `WOSP.md` now contains the WOSP 1.0 candidate text, still
-marked Draft. This document is the detailed rationale; `WOSP.md` is the single
-policy text.
+Update 2026-12-16: WOSP 1.0 was adopted on 2026-12-16. This document remains
+the detailed rationale; `WOSP.md` is the single policy text.
 
 Full review: `W2IN-AUDIT-2026-12-15/02-wosp-review.md` (local audit material).
 
 ## 24.1 Position
 
-- Keep WOSP as **Draft** while W2IN is 0.1 Beta.
+- WOSP 1.0 is adopted; keep the legal items explicit.
 - Keep the core principle: no restrictions beyond Apache-2.0.
 - Improve scope, change process, versioning and compatibility claims.
 - For patents, state only what Apache-2.0 §3 already provides. Do not promise a
@@ -177,7 +176,13 @@ keep a promise, it must be tied to an owner and legal authority.
 
 ## 24.5 Recommendation
 
-Keep WOSP Draft. Apply the non-legal improvements (scope, unsigned wording,
-claims, contribution process, change process, versioning) in a future revision.
-Leave the patent text as "Apache-2.0 only" until legal review. Adopt WOSP 1.0
-with W2IN 1.0, not now.
+WOSP 1.0 was adopted on 2026-12-16. The non-legal improvements (scope,
+unsigned wording, claims, contribution process, change process, versioning)
+are in `WOSP.md`. The patent text remains "Apache-2.0 only". Legal items remain
+unconfirmed; they are recorded and not represented as settled.
+
+For the first adoption, `WOSP.md` §12.1 allowed a transitional path (draft,
+audit, explicit maintainer approval, published reasons and decision record)
+without requiring a completed 14-day review. It did not shorten the review
+already announced. Later revisions return to the 14-day rule. The transition
+is not reusable.

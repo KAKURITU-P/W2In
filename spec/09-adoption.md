@@ -32,7 +32,7 @@ The adopted specification is the normative set indexed in
 | SDK | 0.1, independent |
 | W2IN Box | v1.0.0, product version |
 | W2In-Pads / SWingRDP / WingRDP | independent product versions |
-| WOSP | **Draft** (not adopted) |
+| WOSP | **1.0** (adopted 2026-12-16) |
 
 W2IN 1.0 uses package format 0.1 and protocol 1. A product version is not a
 specification version.
@@ -77,7 +77,8 @@ Specification adoption and implementation conformance are separate.
 
 ## 6. WOSP
 
-WOSP remains a **Draft**. Its adoption is a separate decision.
+WOSP 1.0 was adopted on 2026-12-16 as a separate decision. Legal items remain
+unconfirmed in WOSP §11.
 
 - Apache-2.0 remains the license.
 - WOSP adds no restrictions beyond Apache-2.0.
