@@ -1,6 +1,7 @@
 package dev.w2in.reference
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.roundToInt
@@ -72,5 +73,32 @@ class InputUiPolicyTest {
         assertTrue(GestureExclusion.rects(0, 100, 1f, true).isEmpty())
         assertTrue(GestureExclusion.rects(10, 10, 1f, true).isEmpty())
         assertTrue(GestureExclusion.rects(100, 100, 0f, true).isEmpty())
+    }
+
+    @Test
+    fun menuHandleOnlyShowsInResumedFullscreenInput() {
+        assertTrue(
+            RuntimeMenuHandle.shouldShow(
+                fullscreen = true,
+                inputScreen = true,
+                resumed = true,
+                managementVisible = false,
+                trustedDialogDepth = 0,
+                hasSession = true,
+            ),
+        )
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, false, false, 0, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(false, true, true, false, 0, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, false, true, false, 0, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, true, 0, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, false, 1, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, false, 0, false))
+    }
+
+    @Test
+    fun imeFallbackUsesVisibleFrame() {
+        assertTrue(ImeVisibility.fromVisibleFrame(2000, 1200))
+        assertFalse(ImeVisibility.fromVisibleFrame(2000, 1900))
+        assertFalse(ImeVisibility.fromVisibleFrame(0, 0))
     }
 }

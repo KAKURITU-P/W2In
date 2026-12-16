@@ -17,7 +17,7 @@ Stored in the Box preferences (`w2in_runtime`):
 The Box settings screen has an **Input display** section. Each row cycles its
 value. Gesture protection is shown only on Android 10 (API 29) and later.
 
-The three settings are independent. Changing one does not change the others.
+The three settings are independent.
 
 ## 34.2 Full-screen mode
 
@@ -25,42 +25,68 @@ The three settings are independent. Changing one does not change the others.
   are hidden.
 - Management, settings, Input administration and trusted dialogs: normal
   system bars.
-- The user can turn full screen off in settings.
+- The user can turn full screen off.
 - Transient system bars follow Android's standard swipe behavior.
-- The viewport is updated from the actual WebView size and insets, so the
-  package sees the new CSS size after bars, IME or rotation changes.
-- No package regeneration or re-signing is needed.
+- The viewport is updated from the actual WebView size and insets.
 
 ## 34.3 Back operation
 
 - `single` (default, previous behavior): one Back opens the management menu.
 - `double`: the first Back shows a short hint; a second Back within 800 ms
   opens the menu. A later Back starts a new pair.
-- The decision is made by the runtime. The Input cannot change or disable it.
+- The decision is runtime-side. The Input cannot change or disable it.
 - Back is not taken from the IME or native dialogs. If the IME is visible when
   Back reaches the Activity, the IME is hidden first.
-- The 800 ms window is a constant (`BackPressPolicy`), not an Input setting.
+- The double-Back sequence and the hint Toast are reset on screen transition,
+  Input switch, IME visibility change, trusted dialog, focus loss and pause.
 
 ## 34.4 Gesture protection
 
 - User opt-in, default off, Android 10+.
-- Applies only while an Input is running and no management screen or trusted
-  dialog is in front.
+- Applies only while an Input is running, the Activity is resumed, no
+  management screen or trusted dialog is in front, and the IME is hidden.
 - Excludes narrow left and right edge bands (24 dp) and leaves the bottom
   48 dp free so the Home gesture is not blocked.
-- Cleared on Input exit, switch, management open, trusted dialog, or when the
-  setting is turned off.
+- The exclusion is explicitly cleared on pause, Input stop, Input switch and
+  WebView regeneration. A delayed layout callback cannot re-register it while
+  the armed flag is false.
 - Updated on rotation, resize and WebView layout changes.
-- The system's 200 dp vertical limit applies in normal display. It is lifted
-  while the navigation bar is stickily hidden (immersive), per the Android
-  `View.setSystemGestureExclusionRects` documentation.
-- Back outside the excluded band, the transient navigation bar and Home remain
-  available. The escape route does not depend on the Input's JavaScript.
+- Whether the system's 200 dp vertical limit applies is decided from the
+  **actual navigation-bar visibility**, not from the full-screen setting alone.
+  Per the Android `View.setSystemGestureExclusionRects` documentation, the
+  limit does not apply while the navigation bar is stickily hidden.
+- The escape route does not depend on the Input's JavaScript.
 
 This does not claim to solve the Godan flick/Back conflict. It is an optional
 mitigation. The conflict remains a known issue.
 
-## 34.5 Android APIs used
+## 34.5 Host-owned escape route
+
+In full-screen Input mode, the Box shows a small runtime-owned menu handle
+(`≡`, 36 dp) at the top-left. It is hidden in management, settings, trusted
+dialogs and when the app is not resumed.
+
+- It is a sibling view above the WebView, not Input HTML.
+- It does not depend on the Input's JavaScript.
+- Tapping it opens the management menu.
+- The Back handler, the transient navigation bar and the Home gesture remain
+  available as additional paths.
+- The bottom 48 dp gap alone is therefore not the only recovery route.
+
+## 34.6 IME and system bars
+
+- API 30+: IME visibility comes from `WindowInsets.Type.ime()`.
+- API 28-29: IME visibility is inferred from `getWindowVisibleDisplayFrame`
+  (`ImeVisibility.fromVisibleFrame`). This is a heuristic.
+- While the IME is visible, system bars stay visible and the Input is not in
+  immersive mode.
+- The insets listener reacts to IME visibility changes and to navigation-bar
+  visibility changes. It does **not** call `applyDisplayMode()` on every inset,
+  so transient system bars are not immediately re-hidden.
+- Back on API 28-29 still goes through `onBackPressed`; the IME normally
+  consumes Back first.
+
+## 34.7 Android APIs used
 
 | API | Use | API level |
 | --- | --- | --- |
@@ -71,24 +97,24 @@ mitigation. The conflict remains a known issue.
 | `onBackPressed` | Back fallback | 28+ |
 | `android:enableOnBackInvokedCallback="true"` | Predictive Back opt-in | 33+ (ignored earlier) |
 | `View.setSystemGestureExclusionRects` | Edge gesture exclusion | 29+ |
-| `WindowInsets` | Viewport and IME state | 28+ |
+| `WindowInsets` / `getWindowVisibleDisplayFrame` | Viewport, IME and bar state | 28+ |
 
 No new system permission, Accessibility Service, root or ADB is required.
 
-## 34.6 Verification
+## 34.8 Verification
 
 Automated on this branch:
 
 | Check | Result |
 | --- | --- |
-| `:app:testDebugUnitTest` | 35 tests, 0 failures (8 new in `InputUiPolicyTest`) |
+| `:app:testDebugUnitTest` | 37 tests, 0 failures (10 in `InputUiPolicyTest`) |
 | `:runtime-core:test` | 74 tests, 0 failures |
 | `:transport-legacy:test` | 3 tests, 0 failures |
-| Total | **112 tests, 0 failures** |
+| Total | **114 tests, 0 failures** |
 | `:app:lintDebug` | pass |
 | `:app:assembleDebug` | pass |
 
-The new unit tests cover:
+The unit tests cover:
 
 - single Back opens immediately,
 - double Back within 800 ms opens,
@@ -97,7 +123,9 @@ The new unit tests cover:
 - switching from double to single opens immediately,
 - edge rects keep the bottom area free in immersive mode,
 - non-immersive rects stay within the 200 dp vertical limit,
-- invalid sizes produce no rects.
+- invalid sizes produce no rects,
+- the menu handle is shown only in resumed full-screen Input,
+- the API 28-29 IME fallback.
 
 **Not verified (no usable device or emulator in this environment):**
 
@@ -109,21 +137,35 @@ The new unit tests cover:
 - Menu recovery from every state.
 - Held input / gesture state termination.
 - Predictive Back animation behavior.
+- The menu handle on a real touch screen.
 
 These remain open. A build and unit test pass is not device evidence.
 
-## 34.7 Residual issues
+## 34.9 SWingRDP consistency
 
-- Predictive Back animation progress is not customized; the standard
-  `OnBackInvokedCallback` path is used.
+Shared meaning where the products can agree:
+
+- Double-Back window: **800 ms**.
+- `single`: one Back opens the menu; `double`: two Backs.
+- Hint: JA 「もう一度 Back でメニューを開きます」, EN "Press Back again to
+  open the menu".
+
+Gesture-protection width and the protected range may differ because the
+products have different screen layouts. SWingRDP is a separate project and was
+not modified.
+
+## 34.10 Residual issues
+
+- Predictive Back animation progress is not customized.
 - Gesture exclusion behavior differs by device and OS. In non-immersive mode
-  the system's 200 dp limit means only part of the edge is protected.
-- The IME/system-bar interaction needs device testing.
+  the 200 dp limit means only part of the edge is protected.
+- IME/system-bar interaction needs device testing.
 - The Godan conflict remains a known issue.
-- The double-Back mode is a mitigation, not proof that a flick no longer
-  reaches the system gesture handler.
+- Double Back is a mitigation, not proof that a flick no longer reaches the
+  system gesture handler.
+- The menu handle occupies 36 dp in the top-left of the Input area.
 
-## 34.8 Files changed
+## 34.11 Files changed
 
 - `app/src/main/AndroidManifest.xml`
 - `app/src/main/java/dev/w2in/reference/MainActivity.kt`

@@ -46,6 +46,38 @@ class BackPressPolicy(private val windowMs: Long = 800L) {
 }
 
 /**
+ * Visibility of the runtime-owned menu handle. The handle is a host-side
+ * escape route that does not depend on the Input's JavaScript.
+ */
+object RuntimeMenuHandle {
+    fun shouldShow(
+        fullscreen: Boolean,
+        inputScreen: Boolean,
+        resumed: Boolean,
+        managementVisible: Boolean,
+        trustedDialogDepth: Int,
+        hasSession: Boolean,
+    ): Boolean = fullscreen &&
+        inputScreen &&
+        resumed &&
+        !managementVisible &&
+        trustedDialogDepth == 0 &&
+        hasSession
+}
+
+/** IME detection fallback for API 28-29 using the visible frame. */
+object ImeVisibility {
+    fun fromVisibleFrame(
+        viewHeight: Int,
+        visibleBottom: Int,
+        threshold: Float = 0.15f,
+    ): Boolean {
+        if (viewHeight <= 0) return false
+        return viewHeight - visibleBottom > viewHeight * threshold
+    }
+}
+
+/**
  * Edge exclusion rectangles for Android's System Gesture Exclusion API.
  *
  * Only the left and right edges are excluded. The bottom area is kept free so

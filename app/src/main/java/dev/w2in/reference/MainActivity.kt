@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -333,6 +334,10 @@ class MainActivity : Activity() {
     private var backMode = BackMode.SINGLE
     private var fullscreenInput = true
     private var gestureProtection = false
+    private lateinit var menuHandle: TextView
+    private var gestureExclusionArmed = false
+    private var lastImeVisible = false
+    private var lastNavBarVisible = true
 
     /**
      * Binds one WebView runtime to one session generation. A bridge call from an
@@ -363,7 +368,11 @@ class MainActivity : Activity() {
         backMode = BackMode.fromPref(prefs.getString("back_mode", null))
         gestureProtection = prefs.getBoolean("gesture_protection", false)
         buildUi()
-        window.decorView.post { applyDisplayMode() }
+        window.decorView.post {
+            lastImeVisible = isImeVisible()
+            lastNavBarVisible = navigationBarVisible()
+            applyDisplayMode()
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -408,6 +417,7 @@ class MainActivity : Activity() {
         resumed = true
         webView.onResume()
         session?.setForeground(!managementVisible)
+        armGestureExclusionIfPossible()
         updateStatus()
         window.decorView.post { applyDisplayMode() }
     }
@@ -416,6 +426,8 @@ class MainActivity : Activity() {
         // Releasing held input and rejecting further input while in the background
         // keeps package timers from driving the remote computer off-screen.
         resumed = false
+        clearGestureExclusion()
+        resetBackSequence()
         session?.setForeground(false)
         cancelHaptics()
         webView.onPause()
@@ -468,6 +480,7 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) {
+            resetBackSequence()
             session?.releaseAll("window lost focus")
         } else {
             applyDisplayMode()
@@ -482,7 +495,7 @@ class MainActivity : Activity() {
             "back: screen=$boxScreen management=$managementVisible mode=${backMode.prefValue}",
         )
         if (boxScreen != BoxScreen.INPUT) {
-            backPolicy.reset()
+            resetBackSequence()
             when (boxScreen) {
                 BoxScreen.MANAGEMENT -> showInput()
                 BoxScreen.INPUT_ADMIN, BoxScreen.SETTINGS -> showManagement(BoxScreen.MANAGEMENT)
@@ -544,29 +557,47 @@ class MainActivity : Activity() {
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             }
         }
-        updateGestureExclusion(immersive = !showBars)
+        updateGestureExclusion()
+        updateMenuHandle()
+    }
+
+    private fun armGestureExclusionIfPossible() {
+        gestureExclusionArmed = !managementVisible &&
+            boxScreen == BoxScreen.INPUT &&
+            session != null
+        updateGestureExclusion()
+    }
+
+    private fun clearGestureExclusion() {
+        gestureExclusionArmed = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ::webView.isInitialized) {
+            webView.systemGestureExclusionRects = emptyList()
+        }
     }
 
     /**
      * Excludes narrow left/right edge bands while an Input is running and the
      * user enabled protection. The bottom band is kept free for Home.
-     * API 29+; in sticky immersive mode the system's 200dp limit is lifted.
+     * API 29+. The system's 200dp limit is lifted while the navigation bar is
+     * stickily hidden (immersive), so the actual bar visibility is used.
      */
-    private fun updateGestureExclusion(
-        immersive: Boolean = !managementVisible && fullscreenInput,
-    ) {
+    private fun updateGestureExclusion() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !::webView.isInitialized) return
-        val active = gestureProtection &&
+        val active = gestureExclusionArmed &&
+            gestureProtection &&
+            resumed &&
             boxScreen == BoxScreen.INPUT &&
             !managementVisible &&
             trustedDialogDepth == 0 &&
-            session != null
+            session != null &&
+            webViewUsable &&
+            !isImeVisible()
         val rects = if (active) {
             GestureExclusion.rects(
                 webView.width,
                 webView.height,
                 resources.displayMetrics.density,
-                immersive = immersive,
+                immersive = !navigationBarVisible(),
             ).map { Rect(it.left, it.top, it.right, it.bottom) }
         } else {
             emptyList()
@@ -574,10 +605,47 @@ class MainActivity : Activity() {
         webView.systemGestureExclusionRects = rects
     }
 
+    private fun updateMenuHandle() {
+        if (!::menuHandle.isInitialized) return
+        val show = RuntimeMenuHandle.shouldShow(
+            fullscreen = fullscreenInput,
+            inputScreen = boxScreen == BoxScreen.INPUT,
+            resumed = resumed,
+            managementVisible = managementVisible,
+            trustedDialogDepth = trustedDialogDepth,
+            hasSession = session != null,
+        )
+        menuHandle.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private fun resetBackSequence() {
+        backPolicy.reset()
+        backHint?.cancel()
+        backHint = null
+    }
+
     private fun isImeVisible(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-        val insets = window.decorView.rootWindowInsets ?: return false
-        return insets.isVisible(android.view.WindowInsets.Type.ime())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val insets = window.decorView.rootWindowInsets ?: return false
+            return insets.isVisible(WindowInsets.Type.ime())
+        }
+        val visible = Rect()
+        window.decorView.getWindowVisibleDisplayFrame(visible)
+        return ImeVisibility.fromVisibleFrame(
+            window.decorView.rootView.height,
+            visible.bottom,
+        )
+    }
+
+    /** The 200dp gesture-exclusion limit does not apply while this is false. */
+    private fun navigationBarVisible(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.navigationBars())
+                ?: true
+        } else {
+            @Suppress("DEPRECATION")
+            (window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) == 0
+        }
     }
 
     private fun hideIme() {
@@ -597,6 +665,7 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         window.decorView.post {
+            resetBackSequence()
             applyDisplayMode()
             session?.setViewport(currentViewport())
             updateStatus()
@@ -604,6 +673,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        clearGestureExclusion()
         session?.stop("activity destroyed")
         session = null
         webRuntime?.destroy()
@@ -617,7 +687,17 @@ class MainActivity : Activity() {
         val root = FrameLayout(this)
         root.setOnApplyWindowInsetsListener { view, insets ->
             view.post {
-                if (!isImeVisible()) applyDisplayMode()
+                val ime = isImeVisible()
+                if (ime != lastImeVisible) {
+                    lastImeVisible = ime
+                    resetBackSequence()
+                    applyDisplayMode()
+                }
+                val nav = navigationBarVisible()
+                if (nav != lastNavBarVisible) {
+                    lastNavBarVisible = nav
+                    updateGestureExclusion()
+                }
                 session?.setViewport(currentViewport())
             }
             insets
@@ -640,7 +720,7 @@ class MainActivity : Activity() {
             textSize = 11f
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(0xFFB23A3A.toInt())
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setPadding(dp(48), dp(6), dp(12), dp(6))
             visibility = View.GONE
             setOnClickListener {
                 securityCounts.clear()
@@ -650,6 +730,29 @@ class MainActivity : Activity() {
         root.addView(
             securityView,
             FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP),
+        )
+
+        // Host-owned escape route for full-screen Input. It does not depend on
+        // the Input's JavaScript and is hidden outside the Input screen.
+        menuHandle = TextView(this).apply {
+            text = "≡"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(0x992E6FA0.toInt())
+            }
+            contentDescription = t("management")
+            visibility = View.GONE
+            setOnClickListener { showManagement(BoxScreen.MANAGEMENT) }
+        }
+        root.addView(
+            menuHandle,
+            FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.START).apply {
+                leftMargin = dp(8)
+                topMargin = dp(8)
+            },
         )
 
         management = ScrollView(this).apply {
@@ -779,7 +882,8 @@ class MainActivity : Activity() {
         boxScreen = screen
         management.visibility = View.VISIBLE
         renderManagement()
-        backPolicy.reset()
+        clearGestureExclusion()
+        resetBackSequence()
         applyDisplayMode()
     }
 
@@ -791,6 +895,8 @@ class MainActivity : Activity() {
         endTrustedDialog()
         session?.setForeground(resumed)
         webView.requestFocus()
+        resetBackSequence()
+        armGestureExclusionIfPossible()
         applyDisplayMode()
     }
 
@@ -1030,7 +1136,7 @@ class MainActivity : Activity() {
         ) {
             backMode = if (backMode == BackMode.DOUBLE) BackMode.SINGLE else BackMode.DOUBLE
             prefs.edit().putString("back_mode", backMode.prefValue).apply()
-            backPolicy.reset()
+            resetBackSequence()
             renderManagement()
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
 
@@ -1310,12 +1416,15 @@ class MainActivity : Activity() {
         trustedDialogDepth++
         binding?.hostDialogOpen = true
         session?.releaseAll("trusted dialog")
+        clearGestureExclusion()
+        resetBackSequence()
         applyDisplayMode()
     }
 
     private fun endTrustedDialog() {
         trustedDialogDepth = (trustedDialogDepth - 1).coerceAtLeast(0)
         if (trustedDialogDepth == 0) binding?.hostDialogOpen = false
+        armGestureExclusionIfPossible()
         applyDisplayMode()
     }
 
@@ -1413,6 +1522,8 @@ class MainActivity : Activity() {
         // then rejected even though the WebView object is reused.
         consentDialog?.dismiss()
         consentDialog = null
+        clearGestureExclusion()
+        resetBackSequence()
         val originSubject = WebOriginPolicy.storageSubject(
             pkg.identity.id,
             keyFingerprint(pkg),
@@ -1499,11 +1610,14 @@ class MainActivity : Activity() {
             "loaded ${pkg.identity.id} ${pkg.identity.version} " +
                 "granted=${granted.map { it.wire }} signature=${pkg.signature.verified}",
         )
+        armGestureExclusionIfPossible()
+        applyDisplayMode()
         updateStatus()
     }
 
     private fun ensureWebView() {
         if (webViewUsable) return
+        clearGestureExclusion()
         webContainer.removeAllViews()
         webView = WebView(this).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH, MATCH)
@@ -2146,6 +2260,9 @@ class MainActivity : Activity() {
         pendingDocument = null
         session?.stop(reason)
         session = null
+        clearGestureExclusion()
+        resetBackSequence()
+        updateMenuHandle()
     }
 
     private fun applyPreparedUpdate(
@@ -2910,6 +3027,7 @@ class MainActivity : Activity() {
         if (!::securityView.isInitialized) return
         if (securityCounts.isEmpty()) {
             securityView.visibility = View.GONE
+            updateMenuHandle()
             return
         }
         val text = securityCounts.entries.joinToString("  |  ") { (key, count) ->
@@ -2925,6 +3043,7 @@ class MainActivity : Activity() {
         }
         securityView.text = "Security notices: $text\n(tap to dismiss)"
         securityView.visibility = View.VISIBLE
+        updateMenuHandle()
     }
 
     private fun updateStatus() {
