@@ -62,9 +62,10 @@ mitigation. The conflict remains a known issue.
 
 ## 34.5 Host-owned escape route
 
-In full-screen Input mode, the Box shows a small runtime-owned menu handle
-(`≡`, 36 dp) at the top-left. It is hidden in management, settings, trusted
-dialogs and when the app is not resumed.
+When full-screen Input is running with edge gesture protection enabled, the Box
+shows a small runtime-owned menu handle (`≡`, 36 dp) at the top-left. It is
+hidden in normal full-screen use (gesture protection off), in management,
+settings, trusted dialogs and when the app is not resumed.
 
 - It is a sibling view above the WebView, not Input HTML.
 - It does not depend on the Input's JavaScript.
@@ -72,6 +73,8 @@ dialogs and when the app is not resumed.
 - The Back handler, the transient navigation bar and the Home gesture remain
   available as additional paths.
 - The bottom 48 dp gap alone is therefore not the only recovery route.
+- The handle appears only when gesture protection can make Back harder; normal
+  full-screen Input has no host overlay.
 
 ## 34.6 IME and system bars
 

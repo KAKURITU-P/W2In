@@ -76,7 +76,7 @@ class InputUiPolicyTest {
     }
 
     @Test
-    fun menuHandleOnlyShowsInResumedFullscreenInput() {
+    fun menuHandleOnlyShowsInResumedFullscreenInputWithGestureProtection() {
         assertTrue(
             RuntimeMenuHandle.shouldShow(
                 fullscreen = true,
@@ -85,14 +85,16 @@ class InputUiPolicyTest {
                 managementVisible = false,
                 trustedDialogDepth = 0,
                 hasSession = true,
+                gestureProtection = true,
             ),
         )
-        assertFalse(RuntimeMenuHandle.shouldShow(true, true, false, false, 0, true))
-        assertFalse(RuntimeMenuHandle.shouldShow(false, true, true, false, 0, true))
-        assertFalse(RuntimeMenuHandle.shouldShow(true, false, true, false, 0, true))
-        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, true, 0, true))
-        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, false, 1, true))
-        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, false, 0, false))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, false, 0, true, false))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, false, false, 0, true, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(false, true, true, false, 0, true, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, false, true, false, 0, true, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, true, 0, true, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, false, 1, true, true))
+        assertFalse(RuntimeMenuHandle.shouldShow(true, true, true, false, 0, false, true))
     }
 
     @Test

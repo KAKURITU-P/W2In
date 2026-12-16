@@ -57,12 +57,14 @@ object RuntimeMenuHandle {
         managementVisible: Boolean,
         trustedDialogDepth: Int,
         hasSession: Boolean,
+        gestureProtection: Boolean,
     ): Boolean = fullscreen &&
         inputScreen &&
         resumed &&
         !managementVisible &&
         trustedDialogDepth == 0 &&
-        hasSession
+        hasSession &&
+        gestureProtection
 }
 
 /** IME detection fallback for API 28-29 using the visible frame. */

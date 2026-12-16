@@ -614,6 +614,7 @@ class MainActivity : Activity() {
             managementVisible = managementVisible,
             trustedDialogDepth = trustedDialogDepth,
             hasSession = session != null,
+            gestureProtection = gestureProtection,
         )
         menuHandle.visibility = if (show) View.VISIBLE else View.GONE
     }
@@ -1147,6 +1148,7 @@ class MainActivity : Activity() {
                 gestureProtection = !gestureProtection
                 prefs.edit().putBoolean("gesture_protection", gestureProtection).apply()
                 updateGestureExclusion()
+                updateMenuHandle()
                 renderManagement()
             }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3) })
             managementContent.addView(boxText(t("gesture_protection_note"), 11f))
@@ -1323,7 +1325,7 @@ class MainActivity : Activity() {
             "back_double" to "2 回（800ms 以内）",
             "back_again_hint" to "もう一度 Back でメニューを開きます",
             "gesture_protection" to "画面端のジェスチャー保護",
-            "gesture_protection_note" to "Android 10 以上。左端・右端の限られた領域だけを保護します。Home 操作は妨げません。端末により効果が異なります。",
+            "gesture_protection_note" to "Android 10 以上。左端・右端の限られた領域だけを保護します。Home 操作は妨げません。有効時は左上にメニューボタンを表示します。端末により効果が異なります。",
             "show_guide" to "操作案内を再表示",
             "developer_mode" to "開発者モード",
             "on" to "オン",
@@ -1386,7 +1388,7 @@ class MainActivity : Activity() {
             "back_double" to "2 presses (within 800 ms)",
             "back_again_hint" to "Press Back again to open the menu",
             "gesture_protection" to "Edge gesture protection",
-            "gesture_protection_note" to "Android 10+. Protects a narrow left/right edge only. Does not block Home. Results vary by device.",
+            "gesture_protection_note" to "Android 10+. Protects a narrow left/right edge only. Does not block Home. A menu button appears at the top-left while enabled. Results vary by device.",
             "show_guide" to "Show the guide again",
             "developer_mode" to "Developer mode",
             "on" to "On",
