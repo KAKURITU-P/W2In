@@ -160,8 +160,8 @@ third-party permissions.
 ## Licensing
 
 - Implementation: Apache License 2.0 (`LICENSE`).
-- Specification policy: `WOSP.md` (W2IN Open Specification Policy; no
-  restrictions beyond Apache-2.0).
+- Specification policy: `WOSP.md` (W2IN Open Specification Policy
+  `1.0-draft.1`, Draft; no restrictions beyond Apache-2.0).
 - WingRDP and the VN/FX pads are independent projects and are **not**
   modified or vendored here.
 

@@ -5,15 +5,15 @@ adopt WOSP, does not change its legal effect, and does not add patent
 guarantees. Apache-2.0 remains the license. Legal review is required for the
 patent and trademark questions.
 
-Update 2026-12-15: `WOSP.md` now contains the WOSP 1.0 candidate text, still
-marked Draft. This document is the detailed rationale; `WOSP.md` is the single
-policy text.
+Update 2026-12-16: `WOSP.md` now contains the WOSP `1.0-draft.1` text, still
+marked Draft and prepared for public review. This document is the detailed
+rationale; `WOSP.md` is the single policy text.
 
 Full review: `W2IN-AUDIT-2026-12-15/02-wosp-review.md` (local audit material).
 
 ## 24.1 Position
 
-- Keep WOSP as **Draft** while W2IN is 0.1 Beta.
+- Keep WOSP as **Draft** while `1.0-draft.1` is under public review.
 - Keep the core principle: no restrictions beyond Apache-2.0.
 - Improve scope, change process, versioning and compatibility claims.
 - For patents, state only what Apache-2.0 §3 already provides. Do not promise a
@@ -177,7 +177,9 @@ keep a promise, it must be tied to an owner and legal authority.
 
 ## 24.5 Recommendation
 
-Keep WOSP Draft. Apply the non-legal improvements (scope, unsigned wording,
-claims, contribution process, change process, versioning) in a future revision.
-Leave the patent text as "Apache-2.0 only" until legal review. Adopt WOSP 1.0
-with W2IN 1.0, not now.
+Keep WOSP Draft during the public review of `1.0-draft.1`. The non-legal
+improvements (scope, unsigned wording, claims, contribution process, change
+process, versioning) are now in `WOSP.md`. The patent text remains
+"Apache-2.0 only". Legal items may remain unconfirmed if they are recorded and
+not represented as settled. Adoption is a separate maintainer decision after
+review.
