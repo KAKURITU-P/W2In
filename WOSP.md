@@ -355,6 +355,10 @@ only. This does not cancel or shorten a review already announced. If a review
 was announced, comments remain open until its announced end date unless the
 maintainers publish a reasoned change.
 
+This is a first-adoption-only exception to the review-period and restart rules
+in §8.2, §8.2.1 and §8.2.2. Normal revisions after adoption follow those rules,
+including the 14-day minimum.
+
 This transition is itself a substantive change to the review procedure. It is
 limited to the first adoption and does not create a precedent.
 
