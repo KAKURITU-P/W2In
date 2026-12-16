@@ -202,6 +202,7 @@ third-party permissions.
 - `docs/33-third-party-execution-reports.md` — third-party execution instances vs conformance verification
 - `docs/34-input-display-and-back-settings.md` — Input full-screen, Back mode and gesture-protection settings
 - `docs/notices/` — change notices for the Wiki, SWingRDP and W2In-Pads
+- [`CONTRIBUTORS.md`](CONTRIBUTORS.md) — code and review contributors, founder and maintainer
 - `spec/README.md` — normative index and document classes
 - `spec/CONVENTIONS.md` — MUST/SHOULD/MAY and normative/informative conventions
 - `spec/MIGRATION.md` — migration record for the normative documents
