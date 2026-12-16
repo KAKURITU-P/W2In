@@ -1,6 +1,7 @@
 # 34. Input Display and Back/Gesture Settings
 
-Status: **Implementation record (W2IN Box, Android host side).**
+Status: **Implementation record (W2IN Box, Android host side). Released in
+W2IN Box v1.1.0 (2026-12-16).**
 No W2IN specification, SDK, package format, protocol, manifest or permission
 model change. No Input needs to be rebuilt or re-signed.
 

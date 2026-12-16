@@ -149,16 +149,16 @@ WP-A and WP-C can run in parallel with WP-B preparation. WP-D needs a built APK.
 
 | Item | Required for Stable | Current |
 | --- | --- | --- |
-| Product RC | — | **v1.0.0 candidate prepared (versionCode 13); not published** |
+| Product release | — | **v1.1.0 published Stable/Latest (2026-12-16)** |
 | Representative basic device check | — | v1.0.0-rc.1 reported good; detailed checklist pending |
-| Path hardening GAP | Yes | Fixed in v1.0.0-rc.1 source; device not run |
-| Outbound bounds in APK | Yes | In v1.0.0-rc.1 |
+| Path hardening GAP | Yes | Fixed in v1.0.0 source; device not run |
+| Outbound bounds in APK | Yes | In v1.0.0 and later |
 | Web environment probe | Yes | Probe prepared; not run |
 | Update device flows | Yes or declared | Unverified |
 | Icon screenshots | Yes or declared | Unverified |
 | WebView storage deletion | Yes or declared | Unverified |
 | RDP final injection | Host-dependent | Representative confirmed working (2026-12-15); details not recorded |
-| Reproducible build record | Yes | Partial; the RC build is not confirmed reproducible |
+| Reproducible build record | Yes | Partial; the build is not confirmed reproducible |
 | Accessibility / performance | Declared | Unverified |
 
 ## 30.6 Product version proposal
