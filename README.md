@@ -20,6 +20,14 @@ W2In is the open specification and reference implementation for the W2IN Input s
 
 W2IN is a WebView-based Input platform where Inputs are distributed as `.w2in` packages. This repository contains the normative docs/specification, W2IN Box (Android reference app), tools, and sample Input packages.
 
+## W2IN Box (reference app)
+
+W2IN Box is the Android reference app for installing, managing and running `.w2in` Inputs. It is a reference implementation of the W2IN runtime host, not the W2IN specification itself.
+
+| Input selection | A VN Input running |
+| --- | --- |
+| ![W2IN Box Input selection](docs/images/w2in-box/input-selection.webp) | ![A VN Input running in W2IN Box](docs/images/w2in-box/vn-running.webp) |
+
 ## Version matrix (distinguish these)
 
 | Item | Value / meaning |
@@ -62,6 +70,17 @@ For release/signing/verification procedures, see [docs/13-release-signing.md](do
 - **Signature/trust**: Package verification and trust decisions are security-sensitive. Use official signing procedures and do not commit private keys.
 - **Compatibility boundaries**: Package `specVersion` and session `protocolVersion` are compatibility gates; do not assume forward/backward compatibility beyond what the spec states.
 - **Known limitations**: See [docs/10-limitations.md](docs/10-limitations.md).
+
+### Package management and trust
+
+- **Declared vs verified**: Developer-declared metadata is shown as self-reported, separately from package identity, signature verification and trust state determined by the runtime.
+- **Signature verification**: A valid signature shows the package was signed with the corresponding key. It does not prove the developer's real-world identity and does not guarantee that an Input is safe.
+- **Approved key continuity**: Updates are expected to remain continuous with the signing key you approved. Review any key change before approving.
+- **Permissions**: Requested capabilities are listed for review. Grant only what you understand and trust.
+
+| Package details | Reinstall confirmation |
+| --- | --- |
+| ![Package details with declared and verified information](docs/images/w2in-box/package-details.webp) | ![Reinstall confirmation with signature and permission information](docs/images/w2in-box/reinstall-confirmation.webp) |
 
 ## Related projects
 
