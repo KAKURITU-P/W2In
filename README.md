@@ -1,8 +1,11 @@
 # W2In
 
-[???](README.ja.md) | [Portal](https://kakuritu-p.github.io/W2IN-Family/)
+[日本語](README.ja.md) | [Portal](https://kakuritu-p.github.io/W2IN-Family/)
 
-W2In is the specification and reference implementation repository for the W2IN Input system. It defines the package format, session protocol, trust/permissions model, and provides the W2IN Box reference app and sample packages.
+W2In is the open specification and reference implementation for the W2IN Input system. It lets developers and tool makers build, distribute, and reuse Input panels through a common package format, session protocol, and trust/permission model.
+
+- **Good for**: Developers creating Input packages, hosts/runtimes, or tools that need a shared Input interface.
+- **What you get**: W2IN 1.0 spec docs, W2IN Box reference app, sample packages, and tools for manifest/sign/verify/build workflows.
 
 ## Get started
 
