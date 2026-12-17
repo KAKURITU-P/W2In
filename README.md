@@ -23,7 +23,7 @@ W2IN is a WebView-based Input platform where Inputs are distributed as `.w2in` p
 | --- | --- |
 | W2IN specification | **1.0** (stable line). Reference tag/commit: `spec-v1.0` / `e1abd50` |
 | Package format | **specVersion 0.1** (`w2in/v0.1` manifest/ZIP layout) |
-| Session protocol | **protocolVersion 1.0** (WebSocket session/control/data channel) |
+| Session protocol | **protocolVersion 1** (WebSocket session/control/data channel) |
 | W2IN Box (reference app) | Product releases are published on GitHub Releases (use the latest release links above). Spec/package/protocol versions are managed separately from the app version. |
 
 Do not treat the spec version, package specVersion, session protocolVersion, and Box app version as the same number.
@@ -42,7 +42,7 @@ Do not treat the spec version, package specVersion, session protocolVersion, and
 | --- | --- |
 | Spec baseline | W2IN 1.0 (`docs/03-spec.md`), `spec-v1.0` / `e1abd50` |
 | Package specVersion | 0.1 |
-| ProtocolVersion | 1.0 |
+| protocolVersion | 1 |
 | Reference implementation | W2IN Box (Android), `apps/android/w2inbox` |
 
 ## Usage
