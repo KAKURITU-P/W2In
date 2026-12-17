@@ -26,7 +26,7 @@ W2IN Box は、`.w2in` Input のインストール・管理・実行を行う An
 
 | Input の選択 | VN Input の実行 |
 | --- | --- |
-| ![W2IN Box の Input 選択画面](docs/images/w2in-box/input-selection.webp) | ![W2IN Box で VN Input を実行](docs/images/w2in-box/vn-running.webp) |
+| <img src="docs/images/w2in-box/input-selection.webp" alt="W2IN Box の Input 選択画面" width="220"> | <img src="docs/images/w2in-box/vn-running.webp" alt="W2IN Box で VN Input を実行" width="220"> |
 
 ## バージョンの区別
 
@@ -80,7 +80,7 @@ W2IN Box は、`.w2in` Input のインストール・管理・実行を行う An
 
 | パッケージ情報 | 再インストール確認 |
 | --- | --- |
-| ![申告情報と検証情報を表示したパッケージ詳細](docs/images/w2in-box/package-details.webp) | ![署名と権限情報を含む再インストール確認](docs/images/w2in-box/reinstall-confirmation.webp) |
+| <img src="docs/images/w2in-box/package-details.webp" alt="申告情報と検証情報を表示したパッケージ詳細" width="220"> | <img src="docs/images/w2in-box/reinstall-confirmation.webp" alt="署名と権限情報を含む再インストール確認" width="220"> |
 
 ## 関連プロジェクト
 

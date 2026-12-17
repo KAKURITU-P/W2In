@@ -26,7 +26,7 @@ W2IN Box is the Android reference app for installing, managing and running `.w2i
 
 | Input selection | A VN Input running |
 | --- | --- |
-| ![W2IN Box Input selection](docs/images/w2in-box/input-selection.webp) | ![A VN Input running in W2IN Box](docs/images/w2in-box/vn-running.webp) |
+| <img src="docs/images/w2in-box/input-selection.webp" alt="W2IN Box Input selection" width="220"> | <img src="docs/images/w2in-box/vn-running.webp" alt="A VN Input running in W2IN Box" width="220"> |
 
 ## Version matrix (distinguish these)
 
@@ -80,7 +80,7 @@ For release/signing/verification procedures, see [docs/13-release-signing.md](do
 
 | Package details | Reinstall confirmation |
 | --- | --- |
-| ![Package details with declared and verified information](docs/images/w2in-box/package-details.webp) | ![Reinstall confirmation with signature and permission information](docs/images/w2in-box/reinstall-confirmation.webp) |
+| <img src="docs/images/w2in-box/package-details.webp" alt="Package details with declared and verified information" width="220"> | <img src="docs/images/w2in-box/reinstall-confirmation.webp" alt="Reinstall confirmation with signature and permission information" width="220"> |
 
 ## Related projects
 
