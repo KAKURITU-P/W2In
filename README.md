@@ -5,7 +5,7 @@
 W2In is the open specification and reference implementation for the W2IN Input system. It lets developers and tool makers build, distribute, and reuse Input panels through a common package format, session protocol, and trust/permission model.
 
 - **Good for**: Developers creating Input packages, hosts/runtimes, or tools that need a shared Input interface.
-- **What you get**: W2IN 1.0 spec docs, W2IN Box reference app, sample packages, and tools for manifest/sign/verify/build workflows.
+- **What you get**: W2IN 1.0 spec docs, W2IN Box reference app, sample packages, and the Kotlin/Gradle tools for package keygen/build/inspect.
 
 ## Get started
 
@@ -13,12 +13,12 @@ W2In is the open specification and reference implementation for the W2IN Input s
 - **Direct download**: [W2IN-Box.apk](https://github.com/KAKURITU-P/W2In/releases/latest/download/W2IN-Box.apk)
 - **Checksums**: [SHA256SUMS.txt](https://github.com/KAKURITU-P/W2In/releases/latest/download/SHA256SUMS.txt)
 - **Specification (stable line)**: W2IN 1.0 (`spec-v1.0`, commit `e1abd50`)
-- **Requirements (Box / local build)**: Android Studio / Android SDK for the Box app, Python 3 for tools
+- **Requirements (Box / local build)**: Android Studio / Android SDK and JDK 17 for the Gradle build; Python 3 only for optional helper scripts (schema/conformance checks)
 - **License**: Apache License 2.0
 
 ## Overview
 
-W2IN is a WebView-based Input platform where Inputs are distributed as `.w2in` packages. This repository contains the normative docs/specification, W2IN Box (Android reference app), tools, and sample Input packages.
+W2IN is an open Input platform where Inputs are distributed as `.w2in` packages. HTML/CSS/JS is the main development technology, and the runtime host is not tied to a specific UI stack such as WebView. This repository contains the normative specification, W2IN Box (Android reference app), the Kotlin/Gradle package tools, and sample Input packages.
 
 ## W2IN Box (reference app)
 
@@ -33,19 +33,19 @@ W2IN Box is the Android reference app for installing, managing and running `.w2i
 | Item | Value / meaning |
 | --- | --- |
 | W2IN specification | **1.0** (stable line). Reference tag/commit: `spec-v1.0` / `e1abd50` |
-| Package format | **specVersion 0.1** (`w2in/v0.1` manifest/ZIP layout) |
-| Session protocol | **protocolVersion 1** (WebSocket session/control/data channel) |
+| Package format | **specVersion 0.1** (package format; see `spec/03-package-format.md`) |
+| Session protocol | **protocolVersion 1** (JSON message protocol; independent of the transport) |
 | W2IN Box (reference app) | Product releases are published on GitHub Releases (use the latest release links above). Spec/package/protocol versions are managed separately from the app version. |
 
 Do not treat the spec version, package specVersion, session protocolVersion, and Box app version as the same number.
 
 ## Key features
 
-- **Package format**: `.w2in` ZIP package with `w2in/manifest.json`, assets, optional LICENSE/NOTICE/THIRD_PARTY_NOTICES, and signatures.
-- **Session protocol**: WebSocket-based session with explicit control/data channel separation and `protocolVersion` negotiation.
+- **Package format**: `.w2in` ZIP package with `manifest.json` at the ZIP root, the entry HTML and assets, optional LICENSE/NOTICE/THIRD_PARTY_NOTICES, and optional `META-INF/` signature files.
+- **Session protocol**: JSON message protocol (one message = one JSON object), independent of the transport, with `protocolVersion` negotiation.
 - **Trust and permissions**: Package identity/signature/trust state and capability-based permission model (normative requirements in spec docs).
 - **W2IN Box**: Android reference app for installing/running Inputs and acting as the runtime host.
-- **Samples and tools**: Sample packages and Python tools for manifest/sign/verify/build workflows.
+- **Samples and tools**: Sample packages under `packages/` and the Kotlin/Gradle package tools (`keygen` / `build` / `inspect` in `:tools`).
 
 ## Compatibility
 
@@ -54,13 +54,13 @@ Do not treat the spec version, package specVersion, session protocolVersion, and
 | Spec baseline | W2IN 1.0 (`docs/03-spec.md`), `spec-v1.0` / `e1abd50` |
 | Package specVersion | 0.1 |
 | protocolVersion | 1 |
-| Reference implementation | W2IN Box (Android), `apps/android/w2inbox` |
+| Reference implementation | W2IN Box (Android), `:app` module in `app/` |
 
 ## Usage
 
 - Read the spec index: [docs/03-spec.md](docs/03-spec.md)
-- Build/check sample packages: `python tools/manifest.py --help`, `python tools/sign.py --help`, `python tools/verify.py --help`, `python tools/build.py --help`
-- Build W2IN Box (debug): `cd apps/android/w2inbox` then `./gradlew :app:assembleDebug` (Windows: `gradlew.bat :app:assembleDebug`)
+- Build/sign/inspect packages with the Gradle tools: `./gradlew :tools:run --args="keygen tools/keys dev.w2in.sample"`, `./gradlew :tools:run --args="build packages/sample dist/sample.w2in --key tools/keys/dev.w2in.sample.private --key-id dev.w2in.sample"`, `./gradlew :tools:run --args="inspect dist/sample.w2in"` (Windows: use `gradlew.bat` instead of `./gradlew`)
+- Build W2IN Box (debug): `./gradlew :app:assembleDebug` (Windows: `gradlew.bat :app:assembleDebug`)
 
 For release/signing/verification procedures, see [docs/13-release-signing.md](docs/13-release-signing.md) and [docs/11-verification.md](docs/11-verification.md).
 
