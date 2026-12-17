@@ -6,7 +6,9 @@ W2In is the specification and reference implementation repository for the W2IN I
 
 ## Get started
 
-- **Download (W2IN Box / reference app)**: [Releases](https://github.com/KAKURITU-P/W2In/releases) (check each release for stable/pre-release status)
+- **Download (W2IN Box)**: [Latest release](https://github.com/KAKURITU-P/W2In/releases/latest)
+- **Direct download**: [W2IN-Box.apk](https://github.com/KAKURITU-P/W2In/releases/latest/download/W2IN-Box.apk)
+- **Checksums**: [SHA256SUMS.txt](https://github.com/KAKURITU-P/W2In/releases/latest/download/SHA256SUMS.txt)
 - **Specification (stable line)**: W2IN 1.0 (`spec-v1.0`, commit `e1abd50`)
 - **Requirements (Box / local build)**: Android Studio / Android SDK for the Box app, Python 3 for tools
 - **License**: Apache License 2.0
@@ -22,7 +24,7 @@ W2IN is a WebView-based Input platform where Inputs are distributed as `.w2in` p
 | W2IN specification | **1.0** (stable line). Reference tag/commit: `spec-v1.0` / `e1abd50` |
 | Package format | **specVersion 0.1** (`w2in/v0.1` manifest/ZIP layout) |
 | Session protocol | **protocolVersion 1.0** (WebSocket session/control/data channel) |
-| W2IN Box (reference app) | Product version in this repo is currently **0.1.0-beta.9** (pre-release line; see Releases/CHANGELOG) |
+| W2IN Box (reference app) | Product releases are published on GitHub Releases (use the latest release links above). Spec/package/protocol versions are managed separately from the app version. |
 
 Do not treat the spec version, package specVersion, session protocolVersion, and Box app version as the same number.
 
@@ -71,7 +73,7 @@ For release/signing/verification procedures, see [docs/13-release-signing.md](do
 - [docs/04-protocol.md](docs/04-protocol.md) (session protocol)
 - [docs/05-package-format.md](docs/05-package-format.md) (package format)
 - [docs/06-auth-permissions.md](docs/06-auth-permissions.md) (trust/permissions)
-- [Specification index](docs/03-spec.md)
+- [GitHub Releases](https://github.com/KAKURITU-P/W2In/releases)
 
 ## License and notices
 
