@@ -1,6 +1,6 @@
 # 36. Runtime 独自拡張の推奨設計指針
 
-Status: **非規範的な補助文書（草案）。W2IN 1.0 の規範要件ではない。**
+Status: **非規範的な補助文書（informative）。W2IN 1.0 の規範要件ではない。**
 Date: 2026-12-18
 Class: Informative / design guidance
 
@@ -207,7 +207,7 @@ Input は独自 API の存在を無条件に仮定しない。
 | パッケージ整合性 | 宣言を含む全内容ファイルを検証 |
 | 信頼主体との関連付け | 署名者指紋または未署名 install ID に承認を結び付ける |
 | 権限剥奪 | 次の API 呼び出しから即時反映 |
-| Input 切替 | 旧セッションの保留要求と承認を失効 |
+| Input 切替 | 旧セッションの実効権限と保留要求を失効。永続承認の削除は要求しない |
 | 一時停止・再開 | 再開時にセッションと権限を再確認 |
 | 操作対象の変更 | 保留要求を破棄 |
 | 引数 | 型、範囲、有限数を検証 |
@@ -217,6 +217,20 @@ Input は独自 API の存在を無条件に仮定しない。
 
 具体的な実装方式、上限値、承認ストア形式は Runtime が決める。SWingRDP 固有の数値を
 全 Runtime の必須要件にしない。
+
+Input 切替時の失効は、旧セッションの実効権限と保留要求を無効にする意味である。
+利用者が与えた永続承認を切替のたびに削除することを要求しない。権限剥奪や操作対象の
+変更時は、受付済みで未実行の要求についても、実行直前の有効性を確認する設計を
+推奨する。
+
+### 36.10.1 整合性と署名の区別
+
+W2IN 標準パッケージにおける整合性情報と署名は任意である（`spec/03` §5.5、§5.6）。
+存在する場合の検証は省略しない。
+
+Runtime が独自権限付与の追加条件として完全な整合性確認を要求することは、
+標準パッケージの受理要件を変更することではない。標準パッケージとしての受理と、
+独自拡張を有効化する条件を区別する。
 
 ## 36.11 先行実装事例: SWingRDP と分割GODAN
 
@@ -264,9 +278,37 @@ EasyW2IN などの汎用 Input 制作ツールは、標準 API のみに対応�
 | 実効権限は宣言・承認・実装の積 | `spec/04` §6.3 | 独自権限も同じ考え方。標準権限を迂回しない |
 | 信頼主体は署名鍵または未署名 install ID | `spec/04` §6.12 | 承認を信頼主体に結び付ける |
 | 規格・パッケージ・プロトコル・製品版は独立 | `spec/06` | 拡張契約版も独立 |
+| Runtime は許可された入力と保存だけを公開 | `spec/01` §3.3(4) | 独自 API は制限された抽象操作に限定 |
+| 外部ネットワーク・任意ファイル・ネイティブ API 等を公開しない | `spec/07` §2 | 宣言・承認があっても許可しない |
 
 確認の結果、本指針と W2IN 1.0 の規範要件に矛盾は見つからなかった。
 新たな矛盾が見つかった場合は、規格を無断で改訂せず論点として報告する。
+
+### 36.13.1 独自拡張の機能範囲
+
+独自拡張の宣言・承認は、Runtime が提供する機能を利用するための条件であり、
+ネイティブ権限を新たに発生させるものではない。
+
+許可してはならない例（`spec/01` §3.3、`spec/07` §2 が既に禁止）:
+
+- 任意のファイルアクセス
+- 外部ネットワーク（インターネット、LAN、localhost）
+- 生のネイティブ / Android API や Intent
+- プロセス操作
+- RDP 資格情報・セッション秘密の取得
+- パッケージ間の分離境界の迂回
+- 標準権限・承認手続の迂回
+
+区別:
+
+- **制限された抽象操作**: Runtime が媒介し、範囲・権限・セッションを検証する操作。
+  例: ローカル表示の拡大・移動、触覚、クリップボード書き込み、
+  ホスト UI による文書選択。
+- **汎用的なネイティブ権限の開放**: ファイルシステム、ソケット、プロセス、
+  Android 入力注入、特権サービスへの Binder など。独自拡張として提供しない。
+
+拡張が禁止されたアクセスを必要とする場合は、設計を見直すか拒否する。
+Runtime は、宣言や承認の有無にかかわらず W2IN 1.0 の禁止事項を強制する。
 
 ## 36.14 意図的に統一しなかった事項
 
@@ -297,11 +339,12 @@ EasyW2IN などの汎用 Input 制作ツールは、標準 API のみに対応�
 ## 36.16 参照資料
 
 - W2IN 1.0: https://github.com/KAKURITU-P/W2In/tree/spec-v1.0
-- W2IN 規範索引: `spec/README.md`
+- W2IN 規範索引: https://github.com/KAKURITU-P/W2In/blob/main/spec/README.md
 - SWingRDP Discussion #2: https://github.com/KAKURITU-P/SWingRDP/discussions/2
 - SWingRDP Discussion #3: https://github.com/KAKURITU-P/SWingRDP/discussions/3
-- SWingRDP 拡張 API（英）: `docs/swing-extension-api.md`
-- SWingRDP 拡張 API（日）: `docs/swing-extension-api.ja.md`
-- SWingRDP Schema: `docs/schemas/SWingAPI.schema.json`
-- SWingRDP 実装: `app/src/main/kotlin/dev/swingrdp/w2in/extensions/`
+- SWingRDP 拡張 API（英）: https://github.com/KAKURITU-P/SWingRDP/blob/v1.3.0/docs/swing-extension-api.md
+- SWingRDP 拡張 API（日）: https://github.com/KAKURITU-P/SWingRDP/blob/v1.3.0/docs/swing-extension-api.ja.md
+- SWingRDP Schema: https://github.com/KAKURITU-P/SWingRDP/blob/v1.3.0/docs/schemas/SWingAPI.schema.json
+- SWingRDP 実装: https://github.com/KAKURITU-P/SWingRDP/tree/v1.3.0/app/src/main/kotlin/dev/swingrdp/w2in/extensions
 - 分割GODAN: https://github.com/AoneSenbongi/SplitGODAN
+  - 独自拡張宣言: `godan-w2in/content/extensions/SWingAPI.json`

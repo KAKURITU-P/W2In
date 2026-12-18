@@ -1,6 +1,6 @@
 # 36. Runtime Extension Design Guidance
 
-Status: **Non-normative supplementary document (draft). Not a W2IN 1.0 requirement.**
+Status: **Non-normative supplementary document (informative). Not a W2IN 1.0 requirement.**
 Date: 2026-12-18
 Class: Informative / design guidance
 
@@ -225,7 +225,7 @@ Do not require every Input to be fully compatible with every Runtime.
 | Package integrity | Verify every content file, including declarations |
 | Trust binding | Bind approval to the signer fingerprint or unsigned install ID |
 | Revocation | Effective from the next API call |
-| Input switch | Invalidate the old session's pending requests and approvals |
+| Input switch | Invalidate the old session's effective permissions and pending requests. Do not require deleting persistent approvals |
 | Pause / resume | Re-check session and permission on resume |
 | Target change | Drop pending requests |
 | Arguments | Validate type, range and finiteness |
@@ -235,6 +235,21 @@ Do not require every Input to be fully compatible with every Runtime.
 
 The Runtime decides the exact mechanism, limits and approval-store format.
 Do not turn SWingRDP-specific numbers into requirements for every Runtime.
+
+An Input switch invalidates the old session's effective permissions and
+pending requests. It does not require deleting the user's persistent approvals
+on every switch. On permission revocation or target change, check the validity
+immediately before executing a request that was accepted but not yet executed.
+
+### 36.10.1 Integrity and signature are different
+
+Integrity metadata and signatures are optional in a standard W2IN package
+(`spec/03` §5.5, §5.6). When present, verify them; do not skip verification.
+
+A Runtime requiring complete integrity as an additional condition for its own
+extension permission does not change the standard package acceptance
+requirements. Standard package acceptance and extension activation are
+different decisions.
 
 ## 36.11 Precedent: SWingRDP and Split GODAN
 
@@ -287,9 +302,38 @@ standard API only.
 | Effective permission is declaration ∩ approval ∩ implementation | `spec/04` §6.3 | Extension adds a layer; it does not bypass standard permissions |
 | Trust identity is signer key or unsigned install ID | `spec/04` §6.12 | Approval is bound to it |
 | Specification, package, protocol and product versions are independent | `spec/06` | Extension contract version is independent too |
+| Runtime exposes only allowed input and storage | `spec/01` §3.3(4) | Extension APIs are limited to restricted abstract operations |
+| No external network, arbitrary files, native APIs, etc. | `spec/07` §2 | Not allowed even with a declaration or approval |
 
 No contradiction with W2IN 1.0 was found. If one is found, report it as an
 issue instead of changing the specification without approval.
+
+### 36.13.1 Extension capability boundary
+
+An extension declaration or approval is a condition for using a Runtime-provided
+feature. It does not create native authority.
+
+Not allowed (already prohibited by `spec/01` §3.3 and `spec/07` §2):
+
+- arbitrary file access,
+- external network (internet, LAN, localhost),
+- raw native / Android APIs or intents,
+- process operations,
+- RDP credentials or session secrets,
+- bypassing package isolation,
+- bypassing standard permissions or approval.
+
+Distinguish:
+
+- **Restricted abstract operation**: mediated by the Runtime, with range,
+  permission and session checks. Examples: local display zoom/pan, haptic,
+  clipboard write, document selection through host UI.
+- **Generic native privilege exposure**: filesystem, sockets, processes,
+  Android input injection, Binder to privileged services. Do not provide these
+  as an extension.
+
+If an extension needs prohibited access, redesign it or reject it. The Runtime
+enforces the W2IN 1.0 prohibitions regardless of any declaration or approval.
 
 ## 36.14 Intentionally not unified
 
@@ -321,11 +365,12 @@ These are left to Runtime developers. No central registry is created (§36.9).
 ## 36.16 References
 
 - W2IN 1.0: https://github.com/KAKURITU-P/W2In/tree/spec-v1.0
-- W2IN normative index: `spec/README.md`
+- W2IN normative index: https://github.com/KAKURITU-P/W2In/blob/main/spec/README.md
 - SWingRDP Discussion #2: https://github.com/KAKURITU-P/SWingRDP/discussions/2
 - SWingRDP Discussion #3: https://github.com/KAKURITU-P/SWingRDP/discussions/3
-- SWingRDP extension API (English): `docs/swing-extension-api.md`
-- SWingRDP extension API (Japanese): `docs/swing-extension-api.ja.md`
-- SWingRDP schema: `docs/schemas/SWingAPI.schema.json`
-- SWingRDP implementation: `app/src/main/kotlin/dev/swingrdp/w2in/extensions/`
+- SWingRDP extension API (English): https://github.com/KAKURITU-P/SWingRDP/blob/v1.3.0/docs/swing-extension-api.md
+- SWingRDP extension API (Japanese): https://github.com/KAKURITU-P/SWingRDP/blob/v1.3.0/docs/swing-extension-api.ja.md
+- SWingRDP schema: https://github.com/KAKURITU-P/SWingRDP/blob/v1.3.0/docs/schemas/SWingAPI.schema.json
+- SWingRDP implementation: https://github.com/KAKURITU-P/SWingRDP/tree/v1.3.0/app/src/main/kotlin/dev/swingrdp/w2in/extensions
 - Split GODAN: https://github.com/AoneSenbongi/SplitGODAN
+  - Extension declaration: `godan-w2in/content/extensions/SWingAPI.json`
