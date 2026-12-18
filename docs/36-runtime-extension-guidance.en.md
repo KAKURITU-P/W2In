@@ -5,7 +5,7 @@ Date: 2026-12-18
 Class: Informative / design guidance
 
 - W2IN baseline: W2IN 1.0 (`spec-v1.0`, `e1abd50`), also checked against main `4d9b467`.
-- Precedent: SWingRDP (`v1.3.0-beta.5` line, checked commit `2da2f00`).
+- Precedent: SWingRDP v1.3.0 (published 2026-12-18).
 - Third-party Input: Split GODAN 0.1.9 (checked commit `97cdb53`).
 - Japanese: [36-runtime-extension-guidance.md](36-runtime-extension-guidance.md)
 
@@ -86,6 +86,10 @@ content/
 - Declarations are ordinary content files and are covered by integrity and
   signature verification.
 
+`content/extensions/` is a recommendation, not a placement required by W2IN
+1.0. A Runtime may define another safe relative path, but should avoid reserved
+areas and keep the declaration covered as ordinary content.
+
 Illustrative examples (formats differ by Runtime):
 
 ```json
@@ -152,6 +156,10 @@ Recommendations:
 - Standard operations still need their standard permissions.
 - The approval screen should show the extension provider, permission meaning,
   impact and unsupported behaviour.
+
+The SWingRDP approval store and contract management are examples, not a
+requirement for every Runtime. Each Runtime may choose its own mechanism with
+equivalent guarantees.
 
 ## 36.7 API exposure and namespaces
 
@@ -238,7 +246,14 @@ Do not turn SWingRDP-specific numbers into requirements for every Runtime.
 | Split GODAN use | Checks `describe()` and `permissions.approved`; keeps standard UI otherwise | Third-party Input |
 | Representative zoom operation | Reported confirmed on an Android device in an RDP connection | Device confirmation (details not recorded) |
 | SWingRDP JVM tests | Declaration, approval, session, rate-limit and related tests exist | Automated tests |
+| SWingRDP v1.3.0 | Published as a Stable Release on 2026-12-18 | Published |
 | All-device / all-operation verification | Not done | Unverified |
+
+The representative's device confirmation shows that a zoom operation worked. It
+does not individually verify the extension API call path itself
+(authorization, error handling, fallback, rate limiting and so on). SWingRDP's
+JVM tests cover part of the Runtime path, not the whole call path of a
+third-party Input.
 
 Acknowledgement: thanks to **AoneSenbongi** for developing Split GODAN and
 proposing the Input-side extension API for local display control. Discussion #3
@@ -286,25 +301,21 @@ issue instead of changing the specification without approval.
 - Priority when several Runtimes are supported.
 - Whether to adopt a shared API contract.
 - Approval UI appearance.
+- Approval migration between Runtimes (not in this revision).
+- A new common extension descriptor (not in this revision).
 
-These are left to Runtime developers.
+These are left to Runtime developers. No central registry is created (§36.9).
 
 ## 36.15 Open issues
 
 1. Whether `content/extensions/` should be the long-term convention or each
    Runtime should be free to define another path.
 2. Approval UI when several Runtime declarations exist.
-3. Whether approvals can migrate between Runtimes (currently each Runtime
-   manages its own).
-4. Who performs systematic third-party Input conformance testing. An execution
+3. Who performs systematic third-party Input conformance testing. An execution
    report is not a conformance result.
-5. Whether a common extension descriptor (name and contract version only) is
-   useful without a common permission schema.
-6. How much EasyW2IN should display or generate for extensions.
-7. No `v1.3.0` final SWingRDP tag was visible through `git ls-remote` on
-   2026-12-18. Release status needs separate confirmation.
-8. No Split GODAN 0.1.9 tag was found. The checked manifest says 0.1.9.
-9. Device, input type and RDP target of the representative zoom confirmation
+4. How much EasyW2IN should display or generate for extensions.
+5. No Split GODAN 0.1.9 tag was found. The checked manifest says 0.1.9.
+6. Device, input type and RDP target of the representative zoom confirmation
    were not recorded.
 
 ## 36.16 References
