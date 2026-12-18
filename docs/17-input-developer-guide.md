@@ -392,3 +392,17 @@ A package may claim:
 
 only for features it actually implements. See `docs/03-spec.md` and
 `docs/04-protocol.md` for the normative rules.
+
+## 17.16 Runtime-specific extensions
+
+W2IN does not define Runtime-specific extension APIs. A Runtime may provide
+its own namespaced API and declaration file inside the package. If you use one:
+
+- feature-detect the API, contract version and approval state,
+- keep the standard W2IN UI working when it is unavailable,
+- never treat a declaration or capability as a permission grant,
+- do not put extension permissions in the W2IN manifest.
+
+See `docs/36-runtime-extension-guidance.md` (Japanese) or
+`docs/36-runtime-extension-guidance.en.md` (English). This is non-normative
+guidance, not a W2IN conformance requirement.
