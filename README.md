@@ -96,8 +96,7 @@ For release/signing/verification procedures, see [docs/13-release-signing.md](do
 - [docs/05-package-format.md](docs/05-package-format.md) (package format)
 - [docs/06-auth-permissions.md](docs/06-auth-permissions.md) (trust/permissions)
 - [spec/README.md](spec/README.md) (normative index)
-- [docs/36-runtime-extension-guidance.en.md](docs/36-runtime-extension-guidance.en.md) (Runtime extension design guidance)
-- [docs/36-runtime-extension-guidance.md](docs/36-runtime-extension-guidance.md) (Japanese version of the same guidance)
+- [docs/36-runtime-extension-guidance.md](docs/36-runtime-extension-guidance.md) (Runtime extension design guidance, English)
 - [GitHub Releases](https://github.com/KAKURITU-P/W2In/releases)
 
 ## License and notices

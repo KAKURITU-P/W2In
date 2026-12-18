@@ -96,8 +96,7 @@ W2IN Box は、`.w2in` Input のインストール・管理・実行を行う An
 - [docs/05-package-format.md](docs/05-package-format.md)（パッケージ形式）
 - [docs/06-auth-permissions.md](docs/06-auth-permissions.md)（信頼/権限）
 - [spec/README.md](spec/README.md)（規範索引）
-- [docs/36-runtime-extension-guidance.md](docs/36-runtime-extension-guidance.md)（Runtime 独自拡張の推奨設計指針）
-- [docs/36-runtime-extension-guidance.en.md](docs/36-runtime-extension-guidance.en.md)（英語版）
+- [docs/36-runtime-extension-guidance.md](docs/36-runtime-extension-guidance.md)（Runtime 独自拡張の推奨設計指針・英語）
 - [GitHub Releases](https://github.com/KAKURITU-P/W2In/releases)
 
 ## ライセンスと帰属

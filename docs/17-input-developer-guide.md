@@ -403,6 +403,5 @@ its own namespaced API and declaration file inside the package. If you use one:
 - never treat a declaration or capability as a permission grant,
 - do not put extension permissions in the W2IN manifest.
 
-See `docs/36-runtime-extension-guidance.md` (Japanese) or
-`docs/36-runtime-extension-guidance.en.md` (English). This is non-normative
+See `docs/36-runtime-extension-guidance.md` (English). This is non-normative
 guidance, not a W2IN conformance requirement.
